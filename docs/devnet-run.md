@@ -301,6 +301,35 @@ proof also created an ordinary ErgoScript fee output, and both were validated in
 the same transaction by the same node. ErgoScript is bypassed for predicate boxes,
 not removed from the node.
 
+### 6.7 Regression against the Phase 0 baseline `[E]`
+
+The full node suite, the same command CI runs, after the Phase 3 changes:
+
+```
+sbt -batch -Denv=test "++2.12.20" test
+
+[info] Run completed in 10 minutes, 36 seconds.
+[info] Total number of tests run: 803
+[info] Suites: completed 87, aborted 0
+[info] Tests: succeeded 803, failed 0, canceled 0, ignored 2, pending 0
+[info] All tests passed.
+```
+
+| Suite | Phase 0 baseline | After Phase 3 |
+|---|---|---|
+| ergo (node) | 87 suites, 803 tests, 0 failed, 2 ignored | 87 suites, 803 tests, 0 failed, 2 ignored |
+| ergo-core | 20 suites, 108 tests | 32 suites, 132 tests (24 new Modulus properties) |
+
+**Zero regressions.** The node suite result is identical to the baseline in
+`docs/baseline.md` section 5, including the same two ignored tests. Routing
+validation through `ModulusInterpreter` did not disturb a single existing
+assertion, which is the point of subclassing rather than editing
+`ErgoTransaction.verifyInput`. Full log in
+`docs/baseline-logs/03-phase3-node-suite.txt`.
+
+Still not run, here or at baseline: the Docker-dependent `it:test` and `it2:test`
+suites, for the reason in `docs/baseline.md` section 6.
+
 ## 7. Reproducing the end to end flow
 
 `devnet/e2e.sh` runs sections 6.2 to 6.5 unattended:
