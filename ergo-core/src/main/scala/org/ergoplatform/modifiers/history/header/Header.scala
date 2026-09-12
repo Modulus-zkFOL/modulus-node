@@ -56,7 +56,8 @@ case class Header(override val version: Header.Version,
                   powSolution: AutolykosSolution,
                   override val votes: Array[Byte], //3 bytes
                   override val unparsedBytes: Array[Byte],
-                  override val sizeOpt: Option[Int] = None) extends HeaderWithoutPow(version, parentId, ADProofsRoot, stateRoot, transactionsRoot, timestamp,
+                  override val sizeOpt: Option[Int] = None)
+  extends HeaderWithoutPow(version, parentId, ADProofsRoot, stateRoot, transactionsRoot, timestamp,
   nBits, height, extensionRoot, votes, unparsedBytes) with PreHeader with BlockSection {
 
   override def serializedId: Array[Header.Version] = Algos.hash(bytes)
@@ -71,6 +72,23 @@ case class Header(override val version: Header.Version,
 
   lazy val transactionsId: ModifierId = NonHeaderBlockSection.computeId(BlockTransactions.modifierTypeId, id, transactionsRoot)
 
+  /** Digest of this block's Modulus proofs section, read out of [[unparsedBytes]].
+    *
+    * Those bytes are Ergo's own slot for header fields a version does not yet
+    * understand, and they are serialized inside the without-pow section, so this
+    * commitment is already covered by the Autolykos preimage without adding a
+    * fixed field that would make every historical Ergo header unparseable. */
+  lazy val proofsRootOpt: Option[Digest32] = Header.proofsRootOf(unparsedBytes)
+
+  /** Whether this block commits to a zkFOL proofs section. */
+  lazy val hasProofs: Boolean = proofsRootOpt.isDefined
+
+  /** Id of this block's Modulus proofs section. Meaningful only when [[hasProofs]]. */
+  lazy val proofsId: ModifierId =
+    NonHeaderBlockSection.computeId(
+      org.ergoplatform.modulus.BlockProofs.modifierTypeId, id,
+      proofsRootOpt.getOrElse(Header.NoProofsRoot))
+
   lazy val extensionId: ModifierId = NonHeaderBlockSection.computeId(Extension.modifierTypeId, id, extensionRoot)
 
   override def minerPk: EcPointType = powSolution.pk
@@ -79,12 +97,16 @@ case class Header(override val version: Header.Version,
     * Expected identifiers of the block sections corresponding to this header
     */
   @nowarn
-  lazy val sectionIds: Seq[(NetworkObjectTypeId.Value, ModifierId)] =
-    Array(
+  lazy val sectionIds: Seq[(NetworkObjectTypeId.Value, ModifierId)] = {
+    val base = Array(
       (ADProofs.modifierTypeId, ADProofsId),
       (BlockTransactions.modifierTypeId, transactionsId),
       (Extension.modifierTypeId, extensionId)
     )
+    // The proofs section is requested only when the header commits to one, so a
+    // block of plain transactions schedules exactly the downloads Ergo would.
+    if (hasProofs) base :+ ((org.ergoplatform.modulus.BlockProofs.modifierTypeId, proofsId)) else base
+  }
 
   /**
     * Expected identifiers of the block sections corresponding to this header,
@@ -127,6 +149,27 @@ object Header extends ApiCodecs {
   /**
     * Block version during mainnet launch
     */
+  /** Placeholder root for a block with no proofs section. Never appears on the
+    * wire: a block without predicate spends carries no Modulus header bytes at
+    * all, so a plain block is byte for byte what Ergo would produce. */
+  val NoProofsRoot: Digest32 = Digest32 @@ Array.fill(32)(0: Byte)
+
+  /** Tag opening the Modulus region of `unparsedBytes`. */
+  val ModulusHeaderTag: Byte = 0x01
+
+  /** The Modulus header bytes committing to a proofs section digest. */
+  def modulusHeaderBytes(proofsRoot: Digest32): Array[Byte] =
+    ModulusHeaderTag +: (proofsRoot: Array[Byte])
+
+  /** Read a proofs section digest out of a header's `unparsedBytes`, if it carries
+    * one. Total: any other content, including none, yields `None`. */
+  def proofsRootOf(unparsedBytes: Array[Byte]): Option[Digest32] =
+    if (unparsedBytes != null && unparsedBytes.length == 33 && unparsedBytes(0) == ModulusHeaderTag) {
+      Some(Digest32 @@ java.util.Arrays.copyOfRange(unparsedBytes, 1, 33))
+    } else {
+      None
+    }
+
   val InitialVersion: Byte = 1
 
   /**

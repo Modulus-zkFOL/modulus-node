@@ -15,7 +15,8 @@ import scorex.util.ModifierId
 case class ErgoFullBlock(header: Header,
                          blockTransactions: BlockTransactions,
                          extension: Extension,
-                         adProofs: Option[ADProofs])
+                         adProofs: Option[ADProofs],
+                         blockProofs: Option[org.ergoplatform.modulus.BlockProofs] = None)
   extends TransactionsCarryingBlockSection {
 
   override type M = ErgoFullBlock
@@ -30,7 +31,8 @@ case class ErgoFullBlock(header: Header,
 
   lazy val mandatoryBlockSections: Seq[NonHeaderBlockSection] = Seq(blockTransactions, extension)
 
-  lazy val blockSections: Seq[NonHeaderBlockSection] = adProofs.toSeq ++ mandatoryBlockSections
+  lazy val blockSections: Seq[NonHeaderBlockSection] =
+    adProofs.toSeq ++ blockProofs.toSeq ++ mandatoryBlockSections
 
   lazy val toSeq: Seq[BlockSection] = header +: blockSections
 

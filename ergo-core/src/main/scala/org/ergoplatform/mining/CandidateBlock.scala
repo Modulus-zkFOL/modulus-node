@@ -16,7 +16,12 @@ case class CandidateBlock(parentOpt: Option[Header],
                           transactions: Seq[ErgoTransaction],
                           timestamp: Header.Timestamp,
                           extension: ExtensionCandidate,
-                          votes: Array[Byte]) {
+                          votes: Array[Byte],
+                          // Modulus: zkFOL proofs of the predicate spends in `transactions`.
+                          // They are committed by Header.proofsRoot and delivered as a
+                          // BlockProofs section, so they never enter the transactions
+                          // section and never count against maxBlockSize.
+                          blockProofs: Seq[Array[Byte]] = Seq.empty) {
 
   override def toString: String = s"CandidateBlock(${this.asJson})"
 

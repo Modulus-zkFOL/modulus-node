@@ -70,11 +70,21 @@ trait FullBlockSectionProcessor extends BlockSectionProcessor with FullBlockProc
     typedModifierById[Header](m.headerId).flatMap { h =>
       getOrRead[BlockTransactions](h.transactionsId).flatMap { txs =>
         getOrRead[Extension](h.extensionId).flatMap { e =>
-          if (!requireProofs) {
-            Some(ErgoFullBlock(h, txs, e, None))
-          } else {
-            getOrRead[ADProofs](h.ADProofsId).flatMap { p =>
-              Some(ErgoFullBlock(h, txs, e, Some(p)))
+          // A header that commits to a proofs section is not a full block until
+          // that section is in hand, exactly as with AD proofs in digest mode.
+          val proofsOpt: Option[Option[org.ergoplatform.modulus.BlockProofs]] =
+            if (h.hasProofs) {
+              getOrRead[org.ergoplatform.modulus.BlockProofs](h.proofsId).map(Some(_))
+            } else {
+              Some(None)
+            }
+          proofsOpt.flatMap { bp =>
+            if (!requireProofs) {
+              Some(ErgoFullBlock(h, txs, e, None, bp))
+            } else {
+              getOrRead[ADProofs](h.ADProofsId).map { p =>
+                ErgoFullBlock(h, txs, e, Some(p), bp)
+              }
             }
           }
         }

@@ -60,8 +60,13 @@ object HeaderSerializer extends ErgoSerializer[Header] {
     // If this byte > 0, we read new fields but do nothing, as semantics of the fields is not known.
     val unparsedBytes = if (version > Header.InitialVersion) {
       val newFieldsSize = r.getUByte()
-      if (newFieldsSize > 0 && version > Header.Interpreter60Version) {
-        // new bytes could be added only for block version >= 5
+      if (newFieldsSize > 0) {
+        // Modulus retains these bytes at every version rather than only above
+        // block version 5. Upstream discards them so that an old node stays in
+        // consensus across a soft fork it does not understand; Modulus carries
+        // its proofs section commitment here, so dropping them would lose the
+        // commitment. A fresh chain whose nodes all run one version has nothing
+        // to stay compatible with.
         r.getBytes(newFieldsSize)
       } else {
         Array.emptyByteArray

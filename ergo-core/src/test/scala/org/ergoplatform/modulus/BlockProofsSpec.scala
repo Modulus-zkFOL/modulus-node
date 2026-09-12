@@ -153,61 +153,90 @@ class BlockProofsSpec extends ErgoCorePropertyTest {
     goodProof.length should be > 32
   }
 
+
   ///////////////////////////////////////////////////////////
-  //          The block's commitment to its proofs         //
+  //        The header's commitment to its proofs          //
   ///////////////////////////////////////////////////////////
 
-  private def extensionWith(fields: Seq[(Array[Byte], Array[Byte])]) =
-    org.ergoplatform.modifiers.history.extension.Extension(headerId, fields)
+  import org.ergoplatform.modifiers.history.header.{Header, HeaderSerializer}
+  import org.ergoplatform.utils.generators.ErgoCoreGenerators._
 
-  property("a block with proofs commits to their digest under the Modulus key") {
-    forAll(proofsGen.suchThat(_.nonEmpty)) { proofs =>
-      val section = BlockProofs(headerId, proofs)
-      val candidate = ModulusExtension.commitProofs(
-        org.ergoplatform.modifiers.history.extension.ExtensionCandidate(Seq.empty), section)
-      val ext = extensionWith(candidate.fields)
-      ModulusExtension.proofsDigest(ext).map(_.toSeq) shouldBe Some(section.digest.toSeq)
-      ModulusExtension.proofsMatchCommitment(ext, Some(section)) shouldBe true
+  /** Modulus runs block version 4. The commitment rides in `unparsedBytes`, which
+    * the serializer writes only above `Header.InitialVersion`, so any version at
+    * or below 1 cannot carry it. That is a real constraint on the mechanism and
+    * the last property below pins it. */
+  private val ModulusBlockVersion: Byte = 4
+
+  property("a header round-trips its proofs root") {
+    forAll(defaultHeaderGen, proofsGen.suchThat(_.nonEmpty)) { (h, proofs) =>
+      val root = BlockProofs.digest(proofs)
+      val withProofs = h.copy(version = ModulusBlockVersion, unparsedBytes = Header.modulusHeaderBytes(root))
+      val parsed = HeaderSerializer.parseBytes(HeaderSerializer.toBytes(withProofs))
+      parsed.proofsRootOpt.map(_.toSeq) shouldBe Some(root.toSeq)
+      parsed.hasProofs shouldBe true
     }
   }
 
-  property("a block with no proofs carries no Modulus field at all") {
-    val candidate = ModulusExtension.commitProofs(
-      org.ergoplatform.modifiers.history.extension.ExtensionCandidate(Seq.empty),
-      BlockProofs.empty(headerId))
-    candidate.fields shouldBe empty
-    ModulusExtension.proofsMatchCommitment(extensionWith(Seq.empty), None) shouldBe true
-    ModulusExtension.proofsMatchCommitment(extensionWith(Seq.empty), Some(BlockProofs.empty(headerId))) shouldBe true
+  property("a header with no proofs says so and schedules no proofs download") {
+    forAll(defaultHeaderGen) { h =>
+      val plain = h.copy(version = ModulusBlockVersion, unparsedBytes = Array.emptyByteArray)
+      plain.hasProofs shouldBe false
+      plain.sectionIds.map(_._1) should not contain BlockProofs.modifierTypeId
+      // and it still round-trips
+      HeaderSerializer.parseBytes(HeaderSerializer.toBytes(plain)).hasProofs shouldBe false
+    }
   }
 
-  property("a mismatched proofs section is refused") {
-    val section = BlockProofs(headerId, Seq(goodProof))
-    val other = BlockProofs(headerId, Seq(Array[Byte](1, 2, 3)))
-    val ext = extensionWith(Seq(ModulusExtension.commitmentField(section.digest)))
-    ModulusExtension.proofsMatchCommitment(ext, Some(other)) shouldBe false
+  property("a header with proofs schedules the proofs section for download") {
+    forAll(defaultHeaderGen, proofsGen.suchThat(_.nonEmpty)) { (h, proofs) =>
+      val withProofs = h.copy(version = ModulusBlockVersion, unparsedBytes = Header.modulusHeaderBytes(BlockProofs.digest(proofs)))
+      withProofs.sectionIds.map(_._1) should contain(BlockProofs.modifierTypeId)
+      withProofs.sectionIds.toMap.apply(BlockProofs.modifierTypeId) shouldBe withProofs.proofsId
+    }
   }
 
-  property("a commitment with no section supplied is refused") {
-    val section = BlockProofs(headerId, Seq(goodProof))
-    val ext = extensionWith(Seq(ModulusExtension.commitmentField(section.digest)))
-    ModulusExtension.proofsMatchCommitment(ext, None) shouldBe false
+  property("a plain Ergo header is unaffected and carries no Modulus bytes") {
+    forAll(defaultHeaderGen) { h =>
+      val plain = h.copy(version = ModulusBlockVersion, unparsedBytes = Array.emptyByteArray)
+      Header.proofsRootOf(plain.unparsedBytes) shouldBe None
+      plain.hasProofs shouldBe false
+    }
   }
 
-  property("a non-empty section with no commitment is refused") {
-    ModulusExtension.proofsMatchCommitment(
-      extensionWith(Seq.empty), Some(BlockProofs(headerId, Seq(goodProof)))) shouldBe false
+  property("the proofs root is inside the proof of work preimage") {
+    forAll(defaultHeaderGen, proofsGen.suchThat(_.nonEmpty)) { (h, proofs) =>
+      val a = h.copy(version = ModulusBlockVersion, unparsedBytes = Array.emptyByteArray)
+      val b = h.copy(version = ModulusBlockVersion, unparsedBytes = Header.modulusHeaderBytes(BlockProofs.digest(proofs)))
+      // bytesWithoutPow is what Autolykos hashes; changing the root must change it
+      HeaderSerializer.bytesWithoutPow(a).toSeq should not be HeaderSerializer.bytesWithoutPow(b).toSeq
+      a.id should not be b.id
+    }
   }
 
-  property("a commitment of the wrong width is ignored, not trusted") {
-    val ext = extensionWith(Seq((ModulusExtension.ProofsDigestKey, Array[Byte](1, 2, 3))))
-    ModulusExtension.proofsDigest(ext) shouldBe None
+  property("a substituted proofs section cannot match the header's section id") {
+    forAll(defaultHeaderGen) { h =>
+      // the section digest is a function of its contents alone, so there is no
+      // circularity: commit the digest, then the header id fixes the section id
+      val committed = h.copy(version = ModulusBlockVersion, unparsedBytes = Header.modulusHeaderBytes(BlockProofs.digest(Seq(goodProof))))
+      val real = BlockProofs(committed.id, Seq(goodProof))
+      val fake = BlockProofs(committed.id, Seq(Array[Byte](1, 2, 3)))
+
+      committed.proofsId shouldBe real.id
+      committed.proofsId should not be fake.id
+    }
   }
 
-  property("the Modulus key space does not collide with Ergo's") {
-    ModulusExtension.KeySpace should not be org.ergoplatform.modifiers.history.extension.Extension.SystemParametersPrefix
-    ModulusExtension.KeySpace should not be org.ergoplatform.modifiers.history.extension.Extension.InterlinksVectorPrefix
-    ModulusExtension.KeySpace should not be org.ergoplatform.modifiers.history.extension.Extension.ValidationRulesPrefix
-    ModulusExtension.ProofsDigestKey.length shouldBe org.ergoplatform.modifiers.history.extension.Extension.FieldKeySize
-    32 should be <= org.ergoplatform.modifiers.history.extension.Extension.FieldValueMaxSize
+  property("block version 1 and below cannot carry the commitment") {
+    forAll(defaultHeaderGen, proofsGen.suchThat(_.nonEmpty)) { (h, proofs) =>
+      val bytes = Header.modulusHeaderBytes(BlockProofs.digest(proofs))
+      Seq[Byte](0, 1).foreach { v =>
+        val tooOld = h.copy(version = v, unparsedBytes = bytes)
+        // the serializer drops them at these versions, so the commitment is lost
+        HeaderSerializer.parseBytes(HeaderSerializer.toBytes(tooOld)).hasProofs shouldBe false
+      }
+      // and from version 2 upward it survives
+      val ok = h.copy(version = 2, unparsedBytes = bytes)
+      HeaderSerializer.parseBytes(HeaderSerializer.toBytes(ok)).hasProofs shouldBe true
+    }
   }
 }

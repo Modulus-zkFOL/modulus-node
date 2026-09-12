@@ -39,6 +39,7 @@ import sigma.{Coll, Colls}
 import scala.annotation.tailrec
 import scala.concurrent.duration._
 import scala.util.{Failure, Random, Success, Try}
+import org.ergoplatform.modulus.BlockProofs
 
 /** Responsible for generating block candidates and validating solutions.
   * It is observing changes of history, utxo state, mempool and newly applied blocks
@@ -1064,9 +1065,18 @@ object CandidateGenerator extends ScorexLogging {
       height,
       extensionRoot,
       candidate.votes,
-      Array.emptyByteArray
+      modulusHeaderBytes(candidate)
     )
   }
+
+  /** The Modulus header bytes for this candidate: a commitment to its proofs
+    * section, or nothing at all when it carries no predicate spends. */
+  private def modulusHeaderBytes(candidate: CandidateBlock): Array[Byte] =
+    if (candidate.blockProofs.isEmpty) {
+      Array.emptyByteArray
+    } else {
+      Header.modulusHeaderBytes(BlockProofs.digest(candidate.blockProofs))
+    }
 
   /**
     * Assemble `ErgoFullBlock` using candidate block and provided pow solution.
@@ -1076,7 +1086,10 @@ object CandidateGenerator extends ScorexLogging {
     val adProofs = ADProofs(header.id, candidate.adProofBytes)
     val blockTransactions = BlockTransactions(header.id, candidate.version, candidate.transactions)
     val extension = Extension(header.id, candidate.extension.fields)
-    new ErgoFullBlock(header, blockTransactions, extension, Some(adProofs))
+    val proofs =
+      if (candidate.blockProofs.isEmpty) None
+      else Some(BlockProofs(header.id, candidate.blockProofs))
+    new ErgoFullBlock(header, blockTransactions, extension, Some(adProofs), proofs)
   }
 
 }

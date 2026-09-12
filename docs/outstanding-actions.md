@@ -69,41 +69,24 @@ input field still holds opaque bytes, now a digest rather than a proof.
 
 ### What is left, and it is the larger half
 
-1. **Commit the section to the block, and it has to be a header field.**
+1. ~~Commit the section to the block.~~ **Done.** Not as a header field after all.
 
-   This was an open question. It is now answered, and the answer is the more
-   expensive of the two routes.
+   Two cheaper routes were tried and ruled out by evidence. An Extension key
+   cannot work because `requiredModifiersForHeader` derives every section id from
+   the header alone, so a digest living in the Extension is unknown when the
+   section must be requested. A dedicated header field works but breaks parsing of
+   every historical Ergo header, which cost three real tests including the
+   Autolykos N-value proof of work vectors.
 
-   The Extension route is built and tested (`ModulusExtension`, reserved key
-   space `0x03`) and it is sufficient for *validation*: given a block, a node can
-   check that the proofs section matches what the Extension commits to. It is
-   **not** sufficient for *delivery*, and that is fatal to it on its own.
+   What shipped instead: the commitment rides in the header's `unparsedBytes` as
+   `0x01 || sectionDigest`. Ergo already serializes those bytes inside
+   `serializeWithoutPow`, so the commitment is inside the Autolykos preimage
+   without any new field, the existing wire layout is untouched, and a block with
+   no predicate spends carries no Modulus bytes at all. The only edit to Ergo's
+   header code is one line in the parser: upstream discards `unparsedBytes` below
+   block version 5 so old nodes survive a soft fork, which a fresh single-version
+   chain does not need. Requires block version >= 2; Modulus runs 4.
 
-   Ergo's download scheduler derives every section id from the header alone
-   `[S]`:
-
-   ```scala
-   /** @return block sections needed to be downloaded after header `h`,
-     *         and defined by the header */
-   def requiredModifiersForHeader(h: Header): Seq[(NetworkObjectTypeId.Value, ModifierId)] =
-     ... h.sectionIds ...
-   ```
-
-   A `BlockProofs` id is `computeId(typeId, headerId, sectionDigest)`. With the
-   digest in the Extension, that id is unknown until the Extension has been
-   downloaded, so the proofs section cannot be requested alongside the other
-   sections. Making it work would mean a second download pass triggered when an
-   Extension lands, which is a deeper change to sync than adding a header field.
-
-   So: add **`Header.proofsRoot`** beside `ADProofsRoot` and `transactionsRoot`,
-   and give `Header.sectionIds` a `proofsId`. This changes header serialization
-   and therefore the Autolykos preimage, which is a real consensus change and
-   needs sign-off, but on a fresh-genesis chain it costs only a devnet restart.
-
-   `ModulusExtension` should then be deleted rather than kept as an alternative.
-   Everything else built here is independent of where the digest lives: the
-   section, the resolver, the versioned proposition and the validation path are
-   unchanged by this decision.
 2. **Deliver the section over P2P.** Register type 110 so the section is
    requested, relayed, and stored like `ADProofs`, and decide whether it is
    mandatory or optional in `ErgoFullBlock`.
@@ -117,8 +100,6 @@ input field still holds opaque bytes, now a digest rather than a proof.
 
 ### Decisions needed from a person
 
-- Sign-off on changing the header, per point 1. The alternative has been tried
-  and does not reach.
 - Whether the section is mandatory or optional in a full block.
 - Whether version 1, the inline format, should survive at all, or whether a chain
   that has proofs this large should simply refuse it.
