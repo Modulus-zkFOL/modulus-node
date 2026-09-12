@@ -23,6 +23,12 @@ as the binary artifact `org.scorexfoundation:sigma-state_2.12:6.0.6`.
 | 4 | 2 | reserved byte | `0xBC` is reserved as the Modulus proposition marker. It is an opcode with no serializer in sigma 6.0.6, chosen as the midpoint of the largest contiguous undefined-opcode run (184 to 192). Modulus must never register a serializer for it. | yes | [E] |
 | 5 | 2 | reserved var | Context extension variable `0x00` is reserved for Modulus public inputs, as `ByteArrayConstant`. Ids 126 (pay-to-script-hash) and 127 (storage rent) were already taken upstream. | yes | [S] |
 | 6 | 2 | input format | Modulus spends carry raw zkFOL proof bytes in `Input.spendingProof.proof`, no envelope, ceiling 65535 bytes. **Not a serialization change**: the field is already an opaque length-prefixed byte string. | yes, new spend rule | [E] |
+| 7 | 3 | validation path | The three sites that construct an interpreter (`ErgoState.scala:111`, `UtxoStateReader.scala:53`, `CandidateGenerator.scala:957`) now build a `ModulusInterpreter`, which answers a predicate spend from the `PredicateVerifier` and passes everything else to `ErgoInterpreter` unchanged. ErgoScript is bypassed for predicate boxes, not removed. | yes | [E] |
+| 8 | 3 | spend rule | A box whose proposition is a Modulus predicate commitment and whose spending proof is non-empty is admitted by the `PredicateVerifier` alone and never reaches the ErgoTree path. This closes the common case of the soft-fork anyone-can-spend trap recorded under Phase 1. | yes | [E] |
+| 9 | 3 | spend rule | A predicate spend is charged a flat cost of 10000, `ErgoInterpreter.interpreterInitCost`, capping a block at 100 predicate spends at the default `maxBlockCost`. Provisional pending a measured verification latency. | yes | [E] |
+| 10 | 3 | startup | `ErgoApp` installs the node's `PredicateVerifier` from `<dataDir>/modulus-test-vectors.txt`, and defaults to rejecting every predicate spend when the file is absent. Logged at warn either way. | yes, nodes with different files disagree | [E] |
+| 11 | 3 | network | Devnet magic bytes are `[77, 79, 68, 85]`, ASCII `MODU`, distinct from every Ergo network, so a Modulus node cannot handshake with Ergo. | yes | [E] |
+| 12 | 3 | devnet config | `allowLocal = true` and no `declaredAddress`, both required for a loopback multi-node network. Config only, no code change. See `docs/devnet-run.md` section 5. | no | [E] |
 
 ## Phase 0 notes
 
@@ -67,3 +73,23 @@ trap in particular now applies to real code: Modulus propositions are
 `UnparsedErgoTree`, which is exactly the shape that becomes anyone-can-spend if the
 rejecting validation rule is ever disabled by vote. Closing that is Phase 3 work
 and is the first item in `docs/verifier-boundary.md` section 6.
+
+
+## Phase 3 notes
+
+The devnet run is documented in `docs/devnet-run.md` with raw captures in
+`docs/devnet-evidence/`. Consensus parameters were deliberately left alone:
+`minerRewardDelay` stays at Ergo's 720 and the run waits for it rather than
+shortening it, because waiting costs less than a divergence.
+
+The Phase 1 pending entries are now resolved as follows.
+
+- **Soft-fork trap: narrowed, not closed.** Row 8 removes it for every predicate
+  spend with a non-empty proof. An empty-proof spend is still delegated to
+  `ErgoInterpreter` so storage rent survives, and upstream's recovery path from a
+  throwing storage rent check can still reach the ErgoTree path. Unreachable on a
+  chain that never disables a validation rule. The durable fix, refusing
+  rule-disabling votes, is not done.
+- **Storage rent: preserved.** `ModulusInterpreter` delegates every empty-proof
+  spend to `ErgoInterpreter`, so `checkExpiredBox` and its context variable 127
+  discriminator are untouched rather than reimplemented.

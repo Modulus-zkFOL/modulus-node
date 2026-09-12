@@ -1,0 +1,55 @@
+FUNDS AVAILABLE at height 725
+
+=== 0. predicate address ===
+commitment : 0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20
+ergoTree   : 0822bc010102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20
+address    : 5B5t77QMB5NWL6LZxRYQ9msdbYm2DB1LKi2H8Dmmhd7ZbVAZUNxcEwA2
+
+=== 1. pay 10 Erg to the predicate address ===
+"e16f417d9fa533af163cc7b21a9efd997a25cadc6b1af79fad4e972c7c5f641c"
+
+=== 2. find the predicate box in that transaction ===
+predicate box: 5ef47f79aa6655086cce89ae241ebf71e46b1f048c89b8f39a29dfc5c1e82985
+
+=== 3. wait for the funding transaction to confirm ===
+{
+  "boxId" : "5ef47f79aa6655086cce89ae241ebf71e46b1f048c89b8f39a29dfc5c1e82985",
+  "value" : 10000000000,
+  "ergoTree" : "0822bc010102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+  "assets" : [
+  ],
+  "creationHeight" : 726,
+  "additionalRegisters" : {
+    
+  },
+  "transactionId" : "e16f417d9fa533af163cc7b21a9efd997a25cadc6b1af79fad4e972c7c5f641c",
+  "index" : 0
+}
+
+paying back to : 3Wz9PETw1mfkNGtH9WdUqbzmNxmmYx2MuuYSEUKxzs9yG3yTpshB
+creationHeight : 729
+
+=== 4. INVALID proof, submitted to the mempool ===
+HTTP 400
+{
+  "error" : 400,
+  "reason" : "bad.request",
+  "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. eaf4c3d7437a0396c408c67947571487718787a80a6db69a68c6765b670bada8: #0 => Success((false,10000))"
+}
+
+=== 5. VALID proof, submitted to the mempool ===
+HTTP 400
+spend txid: {error:400,reason:bad.request,detail:Minfeenotmet:0.001ergsrequired,0.0ergsgiven}
+
+=== 6. wait for the spend to confirm (box leaves the UTXO set) ===
+utxo/byId after spend: HTTP 404  (404 means spent)
+
+=== 7. node heights: node3 has no vectors and must stall on the block ===
+node1: height 799 best bf433c72f6b4eb08
+node2: height 791 best cff7b7998057f234
+node3: height 788 best 9dab98d45149c984
+
+=== SUMMARY ===
+invalid proof at mempool : HTTP 400 (expect 400)
+valid proof at mempool   : HTTP 400 (expect 200)
+predicate box after spend: HTTP 404 (expect 404)

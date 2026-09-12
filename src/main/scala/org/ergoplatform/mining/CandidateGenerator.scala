@@ -22,6 +22,7 @@ import org.ergoplatform.nodeView.mempool.ErgoMemPoolReader
 import org.ergoplatform.nodeView.state.{ErgoState, ErgoStateContext, StateType, UtxoStateReader}
 import org.ergoplatform.settings.{ErgoSettings, ErgoValidationSettingsUpdate, Parameters}
 import org.ergoplatform.sdk.wallet.Constants.MaxAssetsPerBox
+import org.ergoplatform.modulus.ModulusInterpreter
 import org.ergoplatform.wallet.interpreter.ErgoInterpreter
 import org.ergoplatform.{ErgoBox, ErgoBoxCandidate, ErgoTreePredef, Input}
 import scorex.crypto.hash.Digest32
@@ -953,7 +954,7 @@ object CandidateGenerator extends ScorexLogging {
       s"Assembling a block candidate for block #$nextHeight from ${transactions.length} transactions available"
     )
 
-    val verifier: ErgoInterpreter = ErgoInterpreter(upcomingContext.currentParameters)
+    val verifier: ErgoInterpreter = ModulusInterpreter(upcomingContext.currentParameters)
 
     @tailrec
     def loop(

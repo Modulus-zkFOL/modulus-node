@@ -9,6 +9,7 @@ import org.ergoplatform.nodeView.mempool.ErgoMemPoolReader
 import org.ergoplatform.settings.{Algos, ErgoSettings}
 import org.ergoplatform.settings.Algos.HF
 import org.ergoplatform.wallet.boxes.ErgoBoxSerializer
+import org.ergoplatform.modulus.ModulusInterpreter
 import org.ergoplatform.wallet.interpreter.ErgoInterpreter
 import org.ergoplatform.validation.MalformedModifierError
 import scorex.crypto.authds.avltree.batch.{Lookup, PersistentBatchAVLProver, VersionedLDBAVLStorage}
@@ -49,7 +50,7 @@ trait UtxoStateReader extends ErgoStateReader with UtxoSetSnapshotPersistence {
                        costLimit: Int,
                        interpreterOpt: Option[ErgoInterpreter]): Try[Int] = {
     val parameters = context.currentParameters.withBlockCost(costLimit)
-    val verifier = interpreterOpt.getOrElse(ErgoInterpreter(parameters))
+    val verifier = interpreterOpt.getOrElse(ModulusInterpreter(parameters))
 
     tx.statelessValidity().flatMap { _ =>
       val boxesToSpend = tx.inputs.flatMap(i => boxById(i.boxId))

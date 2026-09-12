@@ -1,5 +1,11 @@
 package org.ergoplatform.modulus
 
+import scorex.util.encode.Base16
+
+import java.io.File
+import scala.io.Source
+import scala.util.Try
+
 /**
   * A [[PredicateVerifier]] that accepts exactly the triples it was given and
   * rejects everything else.
@@ -34,4 +40,50 @@ object TestVectorPredicateVerifier {
 
   /** A verifier that rejects everything. */
   val rejectAll: TestVectorPredicateVerifier = apply()
+
+  /** Name of the vectors file a node loads from its data directory at startup. */
+  val FileName: String = "modulus-test-vectors.txt"
+
+  /**
+    * Load vectors from a file: one per line, three Base16 fields separated by
+    * whitespace, being commitment, public inputs and proof. Blank lines and lines
+    * starting with `#` are ignored. Public inputs and proof may be empty, written
+    * as `-`.
+    *
+    * Deliberately not JSON: the format has to be read identically by every node on
+    * the network, and three hex fields per line leaves nothing to interpret.
+    */
+  def fromFile(file: File): Try[TestVectorPredicateVerifier] = Try {
+    val source = Source.fromFile(file, "UTF-8")
+    val lines = try source.getLines().toList finally source.close()
+
+    val vectors = lines.zipWithIndex.flatMap { case (raw, i) =>
+      val line = raw.trim
+      if (line.isEmpty || line.startsWith("#")) {
+        None
+      } else {
+        line.split("\\s+").toList match {
+          case c :: pi :: pr :: Nil =>
+            val commitment = PredicateCommitment
+              .fromBytes(hex(c, i, "commitment"))
+              .fold(e => throw new IllegalArgumentException(s"line ${i + 1}: ${e.getMessage}"), identity)
+            Some((commitment.bytes.toSeq, hex(pi, i, "public inputs").toSeq, hex(pr, i, "proof").toSeq))
+          case other =>
+            throw new IllegalArgumentException(
+              s"line ${i + 1}: expected 3 whitespace separated fields, got ${other.size}")
+        }
+      }
+    }.toSet
+
+    new TestVectorPredicateVerifier(vectors)
+  }
+
+  private def hex(field: String, line: Int, name: String): Array[Byte] =
+    if (field == "-") {
+      Array.emptyByteArray
+    } else {
+      Base16.decode(field).fold(
+        _ => throw new IllegalArgumentException(s"line ${line + 1}: $name is not Base16: $field"),
+        identity)
+    }
 }

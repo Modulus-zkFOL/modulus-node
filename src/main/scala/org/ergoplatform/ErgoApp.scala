@@ -26,6 +26,8 @@ import scorex.util.ScorexLogging
 import java.net.InetSocketAddress
 import scala.concurrent.{ExecutionContext, Future}
 import scala.io.{Codec, Source}
+import org.ergoplatform.modulus.{ModulusVerifier, TestVectorPredicateVerifier}
+import scala.util.{Failure, Success}
 
 /**
   * Ergo reference protocol client application runnable from command line
@@ -42,6 +44,7 @@ class ErgoApp(args: Args) extends ScorexLogging {
     "API key hash must be set"
   )
   log.info(s"Working directory: ${ergoSettings.directory}")
+  ErgoApp.installPredicateVerifier(ergoSettings.directory)
   log.info(s"Secret directory: ${ergoSettings.walletSettings.secretStorage.secretDir}")
 
   implicit private def scorexSettings: ScorexSettings = ergoSettings.scorexSettings
@@ -300,6 +303,34 @@ object ErgoApp extends ScorexLogging {
     reason: CoordinatedShutdown.Reason = InternalShutdown
   )(implicit system: ActorSystem): Future[Done] =
     CoordinatedShutdown(system).run(reason)
+
+  /**
+    * Install this node's predicate verifier, from `<dataDir>/modulus-test-vectors.txt`.
+    *
+    * Every node on a network must answer predicate spends identically, so the file
+    * has to be the same on all of them. The path is derived from the data directory
+    * rather than taken from configuration so there is one obvious place to look.
+    *
+    * When the file is absent the reject-everything default stands: a node that
+    * cannot check predicates refuses them rather than admitting them. That is the
+    * right outcome for a node with no verifier, and it is logged at warn so it is
+    * never a silent one.
+    */
+  def installPredicateVerifier(dataDir: String): Unit = {
+    val file = new java.io.File(dataDir, TestVectorPredicateVerifier.FileName)
+    if (file.exists()) {
+      TestVectorPredicateVerifier.fromFile(file) match {
+        case Success(verifier) =>
+          ModulusVerifier.install(verifier)
+          log.warn(s"Modulus STUB verifier installed from $file with ${verifier.size} test " +
+            s"vectors. This proves nothing and must never run on a network holding value.")
+        case Failure(e) =>
+          throw new IllegalArgumentException(s"Cannot read $file: ${e.getMessage}", e)
+      }
+    } else {
+      log.warn(s"No $file, so every Modulus predicate spend will be rejected.")
+    }
+  }
 
   def main(args: Array[String]): Unit = {
     argParser.parse(args, Args()).foreach { argsParsed =>
