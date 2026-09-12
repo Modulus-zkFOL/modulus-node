@@ -310,13 +310,66 @@ A minimal Modulus spend, one input and one output:
 A 32-byte-commitment box is 73 bytes end to end, confirmed through the real box
 serializer with a stable box id `[E]`.
 
-### 3.5 The constraint this format inherits
+### 3.5 The constraint this format inherits, now measured
 
-`MaxBlockSizeDefault` is 512 KiB `[S]` and a proof may be up to 65535 bytes, so a
-worst-case block holds about 8 predicate spends. If real zkFOL proofs land near
-that ceiling, either the block size parameter or the proof size has to move. This
-cannot be resolved here: it needs a measured proof size from the zkFOL side, and
-it is the first question to answer in Phase 4.
+**This is the finding that most affects the design, and it is bad news.**
+
+zkFOL proofs do not fit the input proof field at realistic trace sizes. Measured
+by proving a per-row AIR through the real Zinc+ prover `[E]`:
+
+| num_vars | rows | cols | proof_bytes | prove_ms | verify_ms | fits 65535? | per 512 KiB block |
+|---|---|---|---|---|---|---|---|
+| 6 | 64 | 4 | 40680 | 5.5 | 2.6 | yes | ~12 |
+| 8 | 256 | 4 | 56624 | 7.4 | 3.3 | yes, barely | ~9 |
+| 10 | 1024 | 4 | **100216** | 12.1 | 6.0 | **no** | ~5 |
+| 10 | 1024 | 8 | **106760** | 16.1 | 5.5 | **no** | ~4 |
+| 12 | 4096 | 8 | **260944** | 42.3 | 13.2 | **no** | ~2 |
+
+Provenance: zkFOL `b6866d60`, zinc-plus rev `b87cbc7c`, rustc 1.91.0, cargo
+release profile, `parallel` on and `simd` off, on an Intel Xeon at 2.80GHz with
+4 cores and 16 GiB, the host in `docs/baseline.md` section 3. Harness:
+`native/zkfol_zinc_plus/src/measure.rs` in the zkFOL repository, run with
+`cargo test --release -- --nocapture --test-threads=1 measure`.
+
+Read carefully, because the caveats matter:
+
+- The constraint proved is `col0 + col1 = 0` per row, not a real predicate.
+  Proof size in this system is governed by trace shape, `num_vars` and column
+  count, rather than by constraint complexity, so these figures are
+  representative **for size**. They are not a real zkFOL predicate end to end:
+  the Elixir frontend could not be run here because `repo.hex.pm` and
+  `builds.hex.pm` are blocked by egress policy, so the trace was constructed
+  directly at the Rust layer.
+- Timings are from one run on a shared 4 core container and should be treated as
+  order of magnitude, not as benchmarks.
+- Proof size has a large floor. Even 64 rows costs 40680 bytes, already two
+  thirds of the whole input proof field, so the problem is a constant, not just
+  growth.
+
+**Consequences.**
+
+1. The single digit millisecond latency budget in section 1 is **met** for small
+   traces: 2.6 to 6.0 ms up to 1024 rows. That assumption survives.
+2. The 65535 byte input proof field is **not** viable. It is exceeded somewhere
+   between 256 and 1024 trace rows, which is a small predicate.
+3. Even ignoring the field limit, 512 KiB blocks hold only a handful of
+   predicate spends. Block throughput is bounded by proof size, not by cost.
+
+None of the fixes are free, and all of them need sign-off:
+
+- **Widen the proof field.** `ProverResult.serializer` writes the length with
+  `putUShort`, capping it at 65535 `[S]`. Changing it to `putUInt` is a
+  serialization change, the exact category the project brief says to ask about
+  first.
+- **Move proofs out of the input.** Carry them in a separate block section, the
+  way Ergo already carries `ADProofs`, leaving a digest in the input. Larger
+  change, but it stops proofs counting against transaction size.
+- **Raise `MaxBlockSize`.** It is a voted consensus parameter with a hard
+  `MaxBlockSizeMax` of 1 MiB `[S]`, so this buys a factor of two at most.
+- **Shrink the proof.** A prover-side question about PCS parameters, outside this
+  repository.
+
+The first two are real options; the third is not enough on its own.
 
 ## 4. The stub
 

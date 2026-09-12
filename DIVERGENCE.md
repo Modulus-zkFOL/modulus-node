@@ -93,3 +93,29 @@ The Phase 1 pending entries are now resolved as follows.
 - **Storage rent: preserved.** `ModulusInterpreter` delegates every empty-proof
   spend to `ErgoInterpreter`, so `checkExpiredBox` and its context variable 127
   discriminator are untouched rather than reimplemented.
+
+## Measured proof size, and what it forces
+
+zkFOL proofs measured through the real Zinc+ prover `[E]`, harness in
+`native/zkfol_zinc_plus/src/measure.rs` of the zkFOL repository:
+
+| rows | proof_bytes | fits the 65535 byte input proof field? |
+|---|---|---|
+| 64 | 40680 | yes |
+| 256 | 56624 | yes, barely |
+| 1024 | 100216 | **no** |
+| 4096 | 260944 | **no** |
+
+Entries 3 and 6 of the table above assume a proof fits `Input.spendingProof.proof`
+with no serialization change. **That assumption does not survive measurement** for
+anything beyond a few hundred trace rows. The encoding is still correct and still
+needs no format change; the field is simply too narrow to hold a real proof.
+
+No change has been made in response. Every available fix (widening the length
+prefix from `putUShort` to `putUInt`, moving proofs into their own block section,
+raising `MaxBlockSize`) is either a serialization change or a consensus parameter
+change, both of which need sign-off. Recorded here so the gap is visible rather
+than discovered later.
+
+Verification latency is the good half: 2.6 to 6.0 ms up to 1024 rows, inside the
+single digit millisecond budget the `PredicateVerifier` contract assumes.

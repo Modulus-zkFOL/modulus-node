@@ -1,0 +1,17 @@
+     Running unittests src/lib.rs (target/release/deps/zkfol_zinc_plus-91b2781086ebd674)
+
+running 1 test
+test measure::proof_size_and_latency ... 
+backend: zinc-plus, cargo profile release
+ num_vars       rows    cols    proof_bytes     prove_ms    verify_ms
+        6         64       4          40680          5.5          2.6   fits in the input proof field, ~12 per 512 KiB block
+        8        256       4          56624          7.4          3.3   fits in the input proof field, ~9 per 512 KiB block
+       10       1024       4         100216         12.1          6.0   TOO BIG in the input proof field, ~5 per 512 KiB block
+       10       1024       8         106760         16.1          5.5   TOO BIG in the input proof field, ~4 per 512 KiB block
+       12       4096       8         260944         42.3         13.2   TOO BIG in the input proof field, ~2 per 512 KiB block
+
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+EXIT=0
