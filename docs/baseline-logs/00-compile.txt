@@ -1,0 +1,318 @@
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/root/.ccr/java-truststore.p12 -Djavax.net.ssl.trustStorePassword=changeit -Djavax.net.ssl.trustStoreType=PKCS12 -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=41645 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+[info] [launcher] getting org.scala-sbt sbt 1.11.1  (this may take some time)...
+[info] [launcher] getting Scala 2.12.20 (for sbt)...
+[info] welcome to sbt 1.11.1 (Private Build Java 1.8.0_502)
+[info] loading settings for project ergo-build from plugins.sbt...
+[info] loading project definition from /home/user/work/ergo/project
+/home/user/work/ergo/build.sbt:303: warning: value IntegrationTest in trait LibraryManagementSyntax is deprecated (since 1.9.0): Create a separate subproject for testing instead
+lazy val It2Test = config("it2") extend (IntegrationTest, Test)
+                                         ^
+/home/user/work/ergo/build.sbt:40: warning: method in in trait ScopingSetting is deprecated (since 1.5.0): `in` is deprecated; migrate to slash syntax - https://www.scala-sbt.org/1.x/docs/Migrating-from-sbt-013x.html#slash
+publishArtifact in (Compile, packageDoc) := false
+                ^
+/home/user/work/ergo/build.sbt:174: warning: lazy value itSettings in object Defaults is deprecated (since 1.9.0): Create a separate subproject instead of using IntegrationTest and in addition avoid using itSettings
+Defaults.itSettings
+         ^
+/home/user/work/ergo/build.sbt:175: warning: value IntegrationTest in trait LibraryManagementSyntax is deprecated (since 1.9.0): Create a separate subproject for testing instead
+configs(IntegrationTest extend Test)
+        ^
+/home/user/work/ergo/build.sbt:176: warning: value IntegrationTest in trait LibraryManagementSyntax is deprecated (since 1.9.0): Create a separate subproject for testing instead
+inConfig(IntegrationTest)(Seq(
+         ^
+/home/user/work/ergo/build.sbt:205: warning: value IntegrationTest in trait LibraryManagementSyntax is deprecated (since 1.9.0): Create a separate subproject for testing instead
+  val configMainNet = (IntegrationTest / resourceDirectory).value / "mainnetTemplate.conf"
+                       ^
+/home/user/work/ergo/build.sbt:204: warning: value IntegrationTest in trait LibraryManagementSyntax is deprecated (since 1.9.0): Create a separate subproject for testing instead
+  val configTestNet = (IntegrationTest / resourceDirectory).value / "testnetTemplate.conf"
+                       ^
+/home/user/work/ergo/build.sbt:203: warning: value IntegrationTest in trait LibraryManagementSyntax is deprecated (since 1.9.0): Create a separate subproject for testing instead
+  val configDevNet = (IntegrationTest / resourceDirectory).value / "devnetTemplate.conf"
+                      ^
+[info] loading settings for project ergo from build.sbt...
+[info] loading settings for project avldb from build.sbt...
+[info] loading settings for project ergoCore from build.sbt...
+[info] loading settings for project ergoWallet from build.sbt...
+[info] set current project to ergo (in build file:/home/user/work/ergo/)
+[warn] there are 4 keys that are not used by any other settings/tasks:
+[warn]  
+[warn] * ThisBuild / publishMavenStyle
+[warn]   +- /home/user/work/ergo/ergo-wallet/build.sbt:22
+[warn] * ergo / IntegrationTest / semanticdbTargetRoot
+[warn]   +- /home/user/work/ergo/build.sbt:174
+[warn] * ergo / It2 / semanticdbTargetRoot
+[warn]   +- /home/user/work/ergo/build.sbt:305
+[warn] * ergo / Linux / configuration
+[warn]   +- /home/user/work/ergo/build.sbt:166
+[warn]  
+[warn] note: a setting might still be used by a command; to exclude a key from this `lintUnused` check
+[warn] either append it to `Global / excludeLintKeys` or call .withRank(KeyRanks.Invisible) on the key
+[info] Executing in batch mode. For better performance use sbt's shell
+[info] Setting Scala version to 2.12.20 on 5 projects.
+[info] Reapplying settings...
+[info] set current project to ergo (in build file:/home/user/work/ergo/)
+[info] compiling 14 Scala sources and 1 Java source to /home/user/work/ergo/avldb/target/scala-2.12/classes ...
+[info] compiling 30 Scala sources and 3 Java sources to /home/user/work/ergo/ergo-wallet/target/scala-2.12/classes ...
+[info] done compiling
+[info] done compiling
+[info] compiling 109 Scala sources to /home/user/work/ergo/ergo-core/target/scala-2.12/classes ...
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/http/api/ApiCodecs.scala:3:27: Unused import
+[warn] import cats.syntax.either._
+[warn]                           ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/http/api/ApiCodecs.scala:4:33: Unused import
+[warn] import sigmastate.utils.Helpers._
+[warn]                                 ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/mining/AutolykosSolution.scala:3:27: Unused import
+[warn] import cats.syntax.either._
+[warn]                           ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/mining/AutolykosSolution.scala:4:33: Unused import
+[warn] import sigmastate.utils.Helpers._
+[warn]                                 ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/mining/ProofOfUpcomingTransactions.scala:3:27: Unused import
+[warn] import cats.syntax.either._
+[warn]                           ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/mining/ProofOfUpcomingTransactions.scala:4:33: Unused import
+[warn] import sigmastate.utils.Helpers._
+[warn]                                 ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/ErgoFullBlock.scala:3:27: Unused import
+[warn] import cats.syntax.either._
+[warn]                           ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/ErgoFullBlock.scala:4:33: Unused import
+[warn] import sigmastate.utils.Helpers._
+[warn]                                 ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/ADProofs.scala:3:27: Unused import
+[warn] import cats.syntax.either._
+[warn]                           ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/ADProofs.scala:4:33: Unused import
+[warn] import sigmastate.utils.Helpers._
+[warn]                                 ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/BlockTransactions.scala:3:27: Unused import
+[warn] import cats.syntax.either._
+[warn]                           ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/BlockTransactions.scala:4:33: Unused import
+[warn] import sigmastate.utils.Helpers._
+[warn]                                 ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/extension/Extension.scala:3:27: Unused import
+[warn] import cats.syntax.either._
+[warn]                           ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/extension/Extension.scala:4:33: Unused import
+[warn] import sigmastate.utils.Helpers._
+[warn]                                 ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/header/Header.scala:3:27: Unused import
+[warn] import cats.syntax.either._
+[warn]                           ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/header/Header.scala:4:33: Unused import
+[warn] import sigmastate.utils.Helpers._
+[warn]                                 ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/header/Header.scala:15:44: Unused import
+[warn] import org.ergoplatform.wallet.interpreter.ErgoInterpreter
+[warn]                                            ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/NipopowProof.scala:3:27: Unused import
+[warn] import cats.syntax.either._
+[warn]                           ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/NipopowProof.scala:4:33: Unused import
+[warn] import sigmastate.utils.Helpers._
+[warn]                                 ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/PoPowHeader.scala:3:27: Unused import
+[warn] import cats.syntax.either._
+[warn]                           ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/PoPowHeader.scala:4:33: Unused import
+[warn] import sigmastate.utils.Helpers._
+[warn]                                 ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/settings/ChainSettings.scala:3:27: Unused import
+[warn] import cats.syntax.either._  // needed for Scala 2.11
+[warn]                           ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/settings/ChainSettings.scala:4:33: Unused import
+[warn] import sigmastate.utils.Helpers._
+[warn]                                 ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/validation/ModifierValidator.scala:3:27: Unused import
+[warn] import cats.syntax.either._
+[warn]                           ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/validation/ModifierValidator.scala:4:33: Unused import
+[warn] import sigmastate.utils.Helpers._
+[warn]                                 ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/ADProofs.scala:109:28: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]     val size = r.getUInt().toIntExact
+[warn]                            ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/ADProofs.scala:109:18: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]     val size = r.getUInt().toIntExact
+[warn]                  ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/BlockTransactions.scala:166:34: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]     val verOrCount = r.getUInt().toIntExact
+[warn]                                  ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/BlockTransactions.scala:166:24: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]     val verOrCount = r.getUInt().toIntExact
+[warn]                        ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/BlockTransactions.scala:181:29: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]       txCount = r.getUInt().toIntExact
+[warn]                             ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/BlockTransactions.scala:181:19: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]       txCount = r.getUInt().toIntExact
+[warn]                   ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/header/HeaderSerializer.scala:56:30: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]     val height = r.getUInt().toIntExact
+[warn]                              ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/header/HeaderSerializer.scala:56:20: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]     val height = r.getUInt().toIntExact
+[warn]                    ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/NipopowProof.scala:219:25: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]     val m = r.getUInt().toIntExact
+[warn]                         ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/NipopowProof.scala:219:15: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]     val m = r.getUInt().toIntExact
+[warn]               ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/NipopowProof.scala:220:25: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]     val k = r.getUInt().toIntExact
+[warn]                         ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/NipopowProof.scala:220:15: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]     val k = r.getUInt().toIntExact
+[warn]               ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/NipopowProof.scala:221:34: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]     val prefixSize = r.getUInt().toIntExact
+[warn]                                  ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/NipopowProof.scala:221:24: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]     val prefixSize = r.getUInt().toIntExact
+[warn]                        ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/NipopowProof.scala:223:30: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]       val size = r.getUInt().toIntExact
+[warn]                              ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/NipopowProof.scala:223:20: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]       val size = r.getUInt().toIntExact
+[warn]                    ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/NipopowProof.scala:226:38: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]     val suffixHeadSize = r.getUInt().toIntExact
+[warn]                                      ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/NipopowProof.scala:226:28: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]     val suffixHeadSize = r.getUInt().toIntExact
+[warn]                            ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/NipopowProof.scala:228:34: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]     val suffixSize = r.getUInt().toIntExact
+[warn]                                  ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/NipopowProof.scala:228:24: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]     val suffixSize = r.getUInt().toIntExact
+[warn]                        ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/NipopowProof.scala:230:30: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]       val size = r.getUInt().toIntExact
+[warn]                              ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/NipopowProof.scala:230:20: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]       val size = r.getUInt().toIntExact
+[warn]                    ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/PoPowHeader.scala:160:34: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]     val headerSize = r.getUInt().toIntExact
+[warn]                                  ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/PoPowHeader.scala:160:24: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]     val headerSize = r.getUInt().toIntExact
+[warn]                        ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/PoPowHeader.scala:162:32: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]     val linksQty = r.getUInt().toIntExact
+[warn]                                ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/PoPowHeader.scala:162:22: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]     val linksQty = r.getUInt().toIntExact
+[warn]                      ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/PoPowHeader.scala:164:43: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]     val interlinksProofSize = r.getUInt().toIntExact
+[warn]                                           ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/popow/PoPowHeader.scala:164:33: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]     val interlinksProofSize = r.getUInt().toIntExact
+[warn]                                 ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/network/PeerSpec.scala:84:30: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]       val port = r.getUInt().toIntExact
+[warn]                              ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/network/PeerSpec.scala:84:20: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]       val port = r.getUInt().toIntExact
+[warn]                    ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/network/message/InvSpec.scala:40:29: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]     val count = r.getUInt().toIntExact
+[warn]                             ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/network/message/InvSpec.scala:40:19: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]     val count = r.getUInt().toIntExact
+[warn]                   ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/network/message/ModifiersSpec.scala:52:29: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]     val count = r.getUInt().toIntExact // 8 bytes
+[warn]                             ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/network/message/ModifiersSpec.scala:52:19: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]     val count = r.getUInt().toIntExact // 8 bytes
+[warn]                   ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/network/message/ModifiersSpec.scala:57:37: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]       val objBytesCnt = r.getUInt().toIntExact
+[warn]                                     ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/network/message/ModifiersSpec.scala:57:27: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]       val objBytesCnt = r.getUInt().toIntExact
+[warn]                           ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/network/message/NipopowProofSpec.scala:23:33: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]     val proofSize = r.getUInt().toIntExact
+[warn]                                 ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/network/message/NipopowProofSpec.scala:23:23: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]     val proofSize = r.getUInt().toIntExact
+[warn]                       ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/network/peer/LocalAddressPeerFeature.scala:33:28: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]     val port = r.getUInt().toIntExact
+[warn]                            ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/network/peer/LocalAddressPeerFeature.scala:33:18: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]     val port = r.getUInt().toIntExact
+[warn]                  ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/nodeView/state/VotingData.scala:41:34: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]       r.getByte() -> r.getUInt().toIntExact
+[warn]                                  ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/nodeView/state/VotingData.scala:41:24: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]       r.getByte() -> r.getUInt().toIntExact
+[warn]                        ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/settings/ErgoValidationSettingsUpdate.scala:43:30: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]     val disabledRulesNum = r.getUInt().toInt
+[warn]                              ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/settings/ErgoValidationSettingsUpdate.scala:51:30: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]     val statusUpdatesNum = r.getUInt().toInt
+[warn]                              ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/settings/Parameters.scala:459:30: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]     val height = r.getUInt().toIntExact
+[warn]                              ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/settings/Parameters.scala:459:20: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]     val height = r.getUInt().toIntExact
+[warn]                    ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/settings/Parameters.scala:460:35: method toIntExact in class LongOps is deprecated: Use Reader#getUIntExact() instead
+[warn]     val tableLength = r.getUInt().toIntExact
+[warn]                                   ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/settings/Parameters.scala:460:25: method getUInt in class Reader is deprecated: Use getUIntExact() instead
+[warn]     val tableLength = r.getUInt().toIntExact
+[warn]                         ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/http/api/ApiCodecs.scala:197:4: @nowarn annotation does not suppress any warnings
+[warn]   @nowarn
+[warn]    ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/http/api/ApiCodecs.scala:283:4: @nowarn annotation does not suppress any warnings
+[warn]   @nowarn
+[warn]    ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/http/api/ApiCodecs.scala:325:4: @nowarn annotation does not suppress any warnings
+[warn]   @nowarn
+[warn]    ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/http/api/ApiCodecs.scala:406:4: @nowarn annotation does not suppress any warnings
+[warn]   @nowarn
+[warn]    ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/BlockTransactions.scala:35:2: @nowarn annotation does not suppress any warnings
+[warn] @nowarn
+[warn]  ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/BlockTransactions.scala:127:4: @nowarn annotation does not suppress any warnings
+[warn]   @nowarn
+[warn]    ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/extension/ExtensionCandidate.scala:46:4: @nowarn annotation does not suppress any warnings
+[warn]   @nowarn
+[warn]    ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/extension/ExtensionSerializer.scala:22:4: @nowarn annotation does not suppress any warnings
+[warn]   @nowarn
+[warn]    ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/history/header/Header.scala:81:4: @nowarn annotation does not suppress any warnings
+[warn]   @nowarn
+[warn]    ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/modifiers/mempool/ErgoTransaction.scala:179:4: @nowarn annotation does not suppress any warnings
+[warn]   @nowarn
+[warn]    ^
+[warn] /home/user/work/ergo/ergo-core/src/main/scala/org/ergoplatform/settings/Parameters.scala:158:4: @nowarn annotation does not suppress any warnings
+[warn]   @nowarn
+[warn]    ^
+[warn] 84 warnings found
+[info] done compiling
+[success] Total time: 20 s, completed Sep 12, 2026 3:56:18 PM
+[success] Total time: 0 s, completed Sep 12, 2026 3:56:18 PM
+[success] Total time: 0 s, completed Sep 12, 2026 3:56:18 PM
+[info] compiling 181 Scala sources to /home/user/work/ergo/target/scala-2.12/classes ...
+[info] done compiling
+[success] Total time: 28 s, completed Sep 12, 2026 3:56:46 PM
+EXIT=0

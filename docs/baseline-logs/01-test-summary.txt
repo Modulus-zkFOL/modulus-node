@@ -1,0 +1,1216 @@
+[info] welcome to sbt 1.11.1 (Private Build Java 1.8.0_502)
+[info] loading settings for project ergo-build from plugins.sbt...
+[info] loading project definition from /home/user/work/ergo/project
+[info] loading settings for project ergo from build.sbt...
+[info] loading settings for project avldb from build.sbt...
+[info] loading settings for project ergoCore from build.sbt...
+[info] loading settings for project ergoWallet from build.sbt...
+[info] set current project to ergo (in build file:/home/user/work/ergo/)
+[warn] there are 4 keys that are not used by any other settings/tasks:
+[warn]  
+[warn] * ThisBuild / publishMavenStyle
+[warn]   +- /home/user/work/ergo/ergo-wallet/build.sbt:22
+[warn] * ergo / IntegrationTest / semanticdbTargetRoot
+[warn]   +- /home/user/work/ergo/build.sbt:174
+[warn] * ergo / It2 / semanticdbTargetRoot
+[warn]   +- /home/user/work/ergo/build.sbt:305
+[warn] * ergo / Linux / configuration
+[warn]   +- /home/user/work/ergo/build.sbt:166
+[warn]  
+[warn] note: a setting might still be used by a command; to exclude a key from this `lintUnused` check
+[warn] either append it to `Global / excludeLintKeys` or call .withRank(KeyRanks.Invisible) on the key
+[info] Setting Scala version to 2.12.20 on 5 projects.
+[info] Reapplying settings...
+[info] set current project to ergo (in build file:/home/user/work/ergo/)
+[info] compiling 11 Scala sources to /home/user/work/ergo/avldb/target/scala-2.12/test-classes ...
+[info] done compiling
+[info] ByteArrayUtilsSpec:
+[info] - compare works properly
+[info] - putInt
+[info] - putShort
+[info] - mergeByteArrays
+[info] LDBVersionedStoreSpecification:
+[info] - LDBVersionedStore
+[info] VersionedLDBAVLStorageStatefulSpecification:
+[info] - LDBAVLStorage: rollback in stateful environment
+[info] LDBVersionedStoreSpec:
+[info] - last version correct && versionIdExists && rollbackVersions
+[info] - processAll && getWithFilter
+[info] - alter keepVersions
+[info] AVLStorageWithPersistentProverSpec:
+[info] - Proof Digest should equal Actual Digest after mods application. 32-bytes values at genesis, then 128
+[info] - Modifiers should be found in storage after sequential application of modifiers of variable size.
+[info] VersionedLDBAVLStorageSpecification:
+[info] - Persistence AVL batch prover - parallel read-write
+[info] - Persistence AVL batch prover - blockchain workflow
+[info] - Persistence AVL batch prover - rollback
+[info] - Persistence AVL batch prover - basic test
+[info] - Persistence AVL batch prover - rollback version
+[info] - Persistence AVL batch prover - remove single random element from a large set
+[info] - Persistence AVL batch prover - save additional info
+[info] - dumping snapshot
+[info] Run completed in 38 seconds, 330 milliseconds.
+[info] Total number of tests run: 19
+[info] Suites: completed 6, aborted 0
+[info] Tests: succeeded 19, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 48 s, completed Sep 12, 2026 3:58:19 PM
+[info] compiling 18 Scala sources and 2 Java sources to /home/user/work/ergo/ergo-wallet/target/scala-2.12/test-classes ...
+[info] done compiling
+[info] ReplaceCompactCollectBoxSelectorSpec:
+[info] - compress() done properly
+[info] - replace() - no candidates
+[info] - replace() done - partial replacement
+[info] - replace() done - full replacement
+[info] - compact() and replace() under select()
+[info] - dust collection under select()
+[info] AssetUtilsSpec:
+[info] - mergeAssets
+[info] - subtractAssets
+[info] ExtendedPublicKeySpec:
+[info] - key tree derivation from seed (test vectors from BIP32 check)
+[info] - path derivation (test vectors from BIP32 check)
+[info] - 1627 BIP32 key derivation fix (31 bit child key)
+[info] - public key tree derivation from seed (test vectors from BIP32 check)
+[info] - derived public tree corresponds to private tree
+[info] ErgoSignatureSpec:
+[info] - sign/verify
+[info] - always produce signature of fixed length
+[info] TransactionBuilderSpec:
+[info] - token minting
+[info] - token burning
+[info] - no fees
+[info] - change goes to fee, but no outFee box
+[info] - paymentTransaction rejects invalid input ids
+[info] - multiPaymentTransaction rejects invalid input ids
+[info] DerivationPathSpec:
+[info] - derivation from encoded path
+[info] - nextPath - new default derivation
+[info] - nextPath - old derivation
+[info] - equality of old derivation
+[info] - master key derivation
+[info] - isEip3 correctly distinguishing
+[info] ExtendedSecretKeySpec:
+[info] - key tree derivation from seed (test vectors from BIP32 check)
+[info] - path derivation (test vectors from BIP32 check)
+[info] - 1627 BIP32 key derivation fix (31 bit child key)
+[info] EncryptionSpec:
+[info] - AES encryption/decryption
+[info] - AES encryption/decryption - failure on corrupted data decryption
+[info] DefaultBoxSelectorSpec:
+[info] - returns error when it is impossible to select coins
+[info] - properly selects coins - simple case with no assets
+[info] - properly selects coins - assets w. 1 change box
+[info] - properly selects coins - assets w. multiple change boxes
+[info] - Size of a box with MaxAssetsPerBox tokens should not cross MaxBoxSize
+[info] - Select boxes such that change boxes are grouped by MaxAssetsPerBox
+[info] - i1644: should collect needed inputs when needed for change in presence of assets
+[info] - Properly handle EIP-27
+[info] ErgoUnsafeProverSpec:
+[info] - should produce the same proof as a fully-functional prover
+[info] SerializationSpec:
+[info] - DerivationPath serialization
+[info] - TrackedBox serialization
+[info] - ExtendedSecretKey serialization
+[info] - ExtendedPublicKey serialization
+[info] JsonSecretStorageSpec:
+[info] - initialization and unlock
+[info] - secrets erasure on lock
+[info] - restore from mnemonic
+[info] - pre 1627 key derivation is used for loaded storage with missing usePre1627KeyDerivation
+[info] ErgoProvingInterpreterSpec:
+[info] - should produce proofs with primitive secrets
+[info] - should produce a signature with enough hints given - 2-out-of-3 case
+[info] - should sign 50 simple inputs with default cost limit
+[info] - should produce hints
+[info] MnemonicSpec:
+[info] - should pass https://github.com/trezor/python-mnemonic/blob/master/vectors.json
+[info] - should pass https://github.com/bip32JP/bip32JP.github.io/blob/master/test_JP_BIP39.json
+[info] - should generate mnemonic for all Entropy configurations
+[info] - should return the same mnemonic given the same entropy
+[info] Run completed in 2 seconds, 249 milliseconds.
+[info] Total number of tests run: 57
+[info] Suites: completed 14, aborted 0
+[info] Tests: succeeded 57, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 8 s, completed Sep 12, 2026 3:58:27 PM
+[info] compiling 29 Scala sources to /home/user/work/ergo/ergo-core/target/scala-2.12/test-classes ...
+[warn] /home/user/work/ergo/ergo-core/src/test/scala/org/ergoplatform/mining/AutolykosPowSchemeSpec.scala:10:27: Unused import
+[warn] import cats.syntax.either._
+[warn]                           ^
+[warn] /home/user/work/ergo/ergo-core/src/test/scala/org/ergoplatform/modifiers/history/AdProofSpec.scala:6:34: Unused import
+[warn] import org.ergoplatform.settings.Constants
+[warn]                                  ^
+[warn] /home/user/work/ergo/ergo-core/src/test/scala/org/ergoplatform/modifiers/mempool/ErgoTransactionSpec.scala:4:27: Unused import
+[warn] import cats.syntax.either._
+[warn]                           ^
+[warn] /home/user/work/ergo/ergo-core/src/test/scala/org/ergoplatform/modifiers/mempool/ErgoTransactionSpec.scala:5:33: Unused import
+[warn] import sigmastate.utils.Helpers._
+[warn]                                 ^
+[warn] /home/user/work/ergo/ergo-core/src/test/scala/org/ergoplatform/modifiers/mempool/ErgoTransactionSpec.scala:8:34: Unused import
+[warn] import org.ergoplatform.settings._
+[warn]                                  ^
+[warn] /home/user/work/ergo/ergo-core/src/test/scala/org/ergoplatform/modifiers/mempool/ErgoTransactionSpec.scala:15:24: Unused import
+[warn] import sigmastate.eval._
+[warn]                        ^
+[warn] /home/user/work/ergo/ergo-core/src/test/scala/org/ergoplatform/modifiers/mempool/ErgoTransactionSpec.scala:16:30: Unused import
+[warn] import sigma.util.Extensions.SigmaBooleanOps
+[warn]                              ^
+[warn] /home/user/work/ergo/ergo-core/src/test/scala/org/ergoplatform/serialization/JsonSerializationCoreSpec.scala:15:27: Unused import
+[warn] import cats.syntax.either._
+[warn]                           ^
+[warn] /home/user/work/ergo/ergo-core/src/test/scala/org/ergoplatform/settings/VotingSpecification.scala:3:33: Unused import
+[warn] import sigmastate.utils.Helpers._ // needed for Scala 2.11
+[warn]                                 ^
+[warn] /home/user/work/ergo/ergo-core/src/test/scala/org/ergoplatform/settings/VotingSpecification.scala:127:9: local val h22 in value <local VotingSpecification> is never used
+[warn]     val h22 = defaultHeaderGen.sample.get.copy(height = 2, votes = votes2, version = 0: Byte)
+[warn]         ^
+[warn] 10 warnings found
+[info] done compiling
+[info] HeaderSerializationSpecification:
+[info] - Header simple parsing - block version 1
+[info] - Header simple parsing - block version 2
+[info] ReemissionRulesSpec:
+[info] - reemission rules test vectors !!! IGNORED !!!
+[info] - reemissionBoxProp - spending path
+[info] - reemissionBoxProp - merging path
+[info] PoPowHeaderSpec:
+[info] - Check interlinks proof should be true
+[info] - Check invalid interlinks proof should be false
+[info] ExtensionCandidateTest:
+[info] - proofFor should return a valid proof for an existing value
+[info] - batchProofFor should return a valid proof for a set of existing values
+[info] - batchProofFor should return None for a empty fields
+[info] ModePeerFeatureSpecification:
+[info] - additional bytes can be added
+[info] - serialization of too big byte array fails
+[info] DifficultyAdjustmentSpecification:
+[info] - nextRecalculationHeight vectors
+[info] - heightsForNextRecalculation vectors
+[info] - previousHeadersRequiredForRecalculation() should return correct heights required for recalculation
+[info] - previousHeadersRequiredForRecalculation() with Epoch = 1
+[info] - previousHeadersRequiredForRecalculation() should return previous block if there should not be difficulty recalculation
+[info] - previousHeadersRequiredForRecalculation() should return as much block heights as possible
+[info] - previousHeadersRequiredForRecalculation() should generate valid heights for calculate()
+[info] - calculate() should require correct heights
+[info] - calculate() should decrease difficulty if block time interval is higher than expected
+[info] - interpolate() vectors
+[info] - interpolate() for constant hashrate
+[info] - interpolate() for linear hashrate growth
+[info] - calculate() for different epoch lengths and constant hashrate
+[info] - calculate() for different epoch lengths and linear hashrate
+[info] DifficultySerializerSpecification:
+[info] - external vectors from BitcoinJ
+[info] LiteClientExamples:
+[info] - Example client code for tx proof
+[info] BlockTransactionsSpec:
+[info] - Correct Merkle proofs are generated
+[info] AutolykosPowSchemeSpec:
+[info] - generated solution should be valid
+[info] - calcN test vectors
+[info] - test vectors for first increase in N value (height 614,400)
+[info] - test vector - invalid solution
+[info] ErgoTransactionSpec:
+[info] - serialization vector
+[info] - context extension with neg id
+[info] - context extension with neg and pos ids
+[info] VotingSpecification:
+[info] - correct rule ids
+[info] - .toExtensionCandidate && .parseExtension
+[info] - ErgoValidationSettings toExtension/fromExtension roundtrip
+[info] - voting for non-existing parameter - before block version V4
+[info] - voting for non-existing parameter - on and after block version V4
+[info] - simple voting - start - conditions
+[info] - simple voting - decrease - start - conditions
+[info] - soft fork - w. activation
+[info] - soft fork - unsuccessful voting
+[info] - hardfork - v2 - activation
+[info] AdProofSpec:
+[info] - verify should be success in simple case
+[info] - verify should be failed if first operation is missed
+[info] - verify should be failed if last operation is missed
+[info] - verify should be failed if there are more operations than expected
+[info] - verify should be failed if there are illegal operation
+[info] - verify should be failed if there are operations in different order
+[info] - verify should be failed if there are more proof bytes that needed !!! IGNORED !!!
+[info] - verify should be failed if there are less proof bytes that needed
+[info] - verify should be failed if there are different proof bytes
+[info] - proof is deterministic
+[info] SerializationCoreTests:
+[info] - Header serialization
+[info] - ErgoStateContext serialization
+[info] - Extension serialization
+[info] - ErgoTransactionGen serialization
+[info] - ErgoTransaction .bytes
+[info] - ErgoSyncInfo v1 serialization
+[info] - ErgoSyncInfo v2 serialization
+[info] - ErgoHeader serialization
+[info] - BlockTransactions serialization
+[info] - ADProofs serialization
+[info] - ModeFeature serialization
+[info] - ErgoValidationSettings serialization
+[info] - ErgoValidationSettingsUpdate serialization
+[info] ContextExtensionSpec:
+[info] - ContextExtension deserialization rejects negative var id
+[info] - ContextExtension serialization writes var id byte raw
+[info] - ContextExtension valid ids round-trip
+[info] - ErgoTransaction parsing rejects negative context extension var id
+[info] JsonSerializationCoreSpec:
+[info] - ErgoBox should be converted into json correctly
+[info] - TrackedBox should be serialized to json
+[info] - json-encoded dlog secret is always about 32 bytes
+[info] - dlog secret roundtrip
+[info] - dht secret roundtrip
+[info] - secret proof decoder should reject invalid hex without throwing
+[info] LaunchParametersSpec:
+[info] - MainnetLaunchParameters should have default block version
+[info] - MainnetLaunchParameters should have empty validation settings update
+[info] - MainnetLaunchParameters should have height 0
+[info] - TestnetLaunchParameters should have block version set to Interpreter60Version
+[info] - TestnetLaunchParameters should have validation settings update with rules 215 and 409
+[info] - TestnetLaunchParameters should have empty status updates
+[info] - TestnetLaunchParameters should have height 0
+[info] - DevnetLaunchParameters should have block version set to Interpreter50Version
+[info] - DevnetLaunchParameters should have empty validation settings update
+[info] - DevnetLaunchParameters should have height 0
+[info] - Devnet60LaunchParameters should have block version set to Interpreter60Version
+[info] - Devnet60LaunchParameters should have empty validation settings update
+[info] - Devnet60LaunchParameters should have height 0
+[info] - all launch parameters should have valid height
+[info] - TestnetLaunchParameters should differ from MainnetLaunchParameters
+[info] - Devnet60LaunchParameters should have same block version as TestnetLaunchParameters
+[info] - DevnetLaunchParameters should have different block version than Devnet60LaunchParameters
+[info] - parameters table should contain BlockVersion for all launch parameters
+[info] HandshakeSpecification:
+[info] - handshake test vectors
+[info] PeerSpecSerializerSpec:
+[info] - All variants of peer spec should be serialized and deserialized successfully
+[info] ModifierErrorSpec:
+[info] - ParentHeaderNotFoundError should extend RecoverableModifierError
+[info] - ParentHeaderNotFoundError should not be fatal
+[info] - ParentHeaderNotFoundError should store parent header id
+[info] - ParentHeaderNotFoundError message should contain parent id
+[info] - ParentHeaderNotFoundError should have correct modifierId and modifierTypeId
+[info] - ParentHeaderNotFoundError should be a NoStackTrace exception
+[info] - ParentHeaderNotFoundError info should indicate recoverable failure
+[info] - MalformedModifierError should be fatal
+[info] - RecoverableModifierError should not be fatal
+[info] - MultipleErrors should be fatal if any contained error is fatal
+[info] - ModifierError info should contain correct fatality indicator
+[info] Run completed in 6 seconds, 103 milliseconds.
+[info] Total number of tests run: 108
+[info] Suites: completed 20, aborted 0
+[info] Tests: succeeded 108, failed 0, canceled 0, ignored 2, pending 0
+[info] All tests passed.
+[success] Total time: 14 s, completed Sep 12, 2026 3:58:41 PM
+[info] compiling 140 Scala sources to /home/user/work/ergo/target/scala-2.12/test-classes ...
+[info] done compiling
+[info] ErgoStateSpecification:
+[info] - applyModifier() - double spending
+[info] - stateContext should be the same for Utxo and Digest states
+[info] - generateGenesisUtxoState & generateGenesisDigestState are compliant
+[info] - ErgoState.boxChanges() should generate operations in the same order
+[info] - ErgoState.boxChanges() double spend attempt
+[info] - ErgoState.stateChanges()
+[info] - ErgoState.execTransactions()
+[info] - ErgoState.execTransactions() - invalid 6.0 spending after 6.0 activation
+[info] ScanApiRouteSpec:
+[info] - should register a scan
+[info] - should deregister a scan
+[info] - should list registered scans
+[info] - should reject scan ids outside Short range
+[info] - should list unspent boxes for a scan with lower constraint
+[info] - should list unspent boxes for a scan with upper constraint
+[info] - should list unspent boxes for a scan with upper and lower constraints
+[info] - should list unspent and unconfirmed boxes for a scan with lower constraint
+[info] - should list spent boxes for a scan with lower constraint
+[info] - should list spent boxes for a scan with upper constraint
+[info] - should list spent boxes boxes for a scan with upper and lower constraints
+[info] - should fail when maxInclusionHeight is specified and we consider unconfirmed
+[info] - should stop tracking a box
+[info] - should generate scan for p2s rule
+[info] ErgoWalletSpec:
+[info] - assets in WalletDigest are deterministic against serialization
+[info] - do not use inputs spent in off-chain transaction
+[info] - Generate asset issuing transaction
+[info] - Generate transaction with user-defined input
+[info] - Generate transaction with BurnTokensRequest
+[info] - Generate transaction with PaymentRequest (no tokens) and BurnTokensRequest
+[info] - whitelist set, preserve tokens from auto-burn
+[info] - whitelist empty, auto-burn tokens on arbitrary tx
+[info] - whitelist not set, ignore auto-burn
+[info] - Generate transaction with multiple inputs
+[info] - off-chain scan
+[info] - off-chain box spending
+[info] - off-chain double registration
+[info] - off-chain spending of the on-chain box
+[info] - assets application
+[info] - on-chain box spending (without return)
+[info] - on-chain box spending (with return)
+[info] - off-chain transaction becomes on-chain
+[info] - off-chain spending rollback
+[info] - on-chain rollback
+[info] - on-chain spending rollback
+[info] - on-chain spending with return rollback
+[info] - on-chain spent box to off-chain box rollback
+[info] - single-input transaction generation
+[info] - generate unsigned transaction + sign (single input)
+[info] - co-signing (external secrets) - 2-out-of-2
+[info] - co-signing (external secrets) - 2-out-of-3
+[info] PeerSpecSerializerSpec:
+[info] - All variants of peer spec should be serialized and deserialized successfully
+[info] PeerConnectionHandlerSpecification:
+[info] - abort before a fifth maximum snapshot frame is retained
+[info] - abort before more than 64 outbound messages are buffered
+[info] - account retried and acknowledged writes exactly
+[info] OrderedTxPoolSpec:
+[info] - should keep indexes consistent when a transaction closes a reconvergent family
+[info] - should heal a duplicated ancestor while propagating a new child
+[info] - should self-heal duplicate keys without propagating family weight twice
+[info] - should purge duplicate keys and subtract family weight once on removal
+[info] - should purge duplicate keys and subtract family weight once on invalidation
+[info] - should purge unregistered orphan keys on removal and invalidation
+[info] DigestStateSpecification:
+[info] - reopen
+[info] - validate() - valid block
+[info] - validate() - invalid block
+[info] - applyModifier() - valid block
+[info] - applyModifier() - invalid block
+[info] - rollback & rollback versions
+[info] - validateTransactions() - dataInputs
+[info] ActivePeerFilteringSpecification:
+[info] - time based activity filter
+[info] ErgoSyncTrackerSpecification:
+[info] - getters test
+[info] - peersByStatus should group peers by their chain status
+[info] - peersByStatus should update when peer status changes
+[info] - peersByStatus should return empty for unknown statuses
+[info] PoPowAlgosSpec:
+[info] - PoPowParams rejects invalid minimum chain lengths
+[info] - bestArg rejects a non-positive security parameter without looping
+[info] - updateInterlinks
+[info] - packInterlinks
+[info] - unpackInterlinks
+[info] - proofForInterlinkVector
+[info] - empty proofForInterlinkVector should be None
+[info] - 0 level is always valid for any block
+[info] - lowestCommonAncestor - diverging
+[info] - lowestCommonAncestor - the same
+[info] - bestArg - always equal for equal proofs
+[info] - bestArg - always greater for better proof
+[info] - isBetterThan - marginally longer chain should be better
+[info] - isBetterThan - a disconnected prefix chain should not win
+[info] - hasValidConnections - ensures a connected prefix chain
+[info] - hasValidConnections - ensures a connected suffix chain
+[info] - hasValidConnections - ensures prefix.last & suffix.head are linked
+[info] ScriptsSpec:
+[info] - simple operations without cryptography
+[info] - simple crypto
+[info] - predef scripts
+[info] ScanningPredicateSerializerSpecification:
+[info] - complex or roundtrip
+[info] - complex and roundtrip
+[info] PopowProcessorSpecification:
+[info] - popow proof application
+[info] - popow proof application rejects headers failing real Autolykos validation
+[info] WalletProfileSpec:
+[info] - fromLabel getting profiles properly
+[info] ScanSpecification:
+[info] - external scan req json serialization roundtrip
+[info] - external scan json serialization roundtrip
+[info] ErgoStateContextSpec:
+[info] - Header votes
+[info] - Extension validation
+[info] - Block with malformed extension application
+[info] - upcoming() exposes the same previous headers as full-block validation context
+[info] - simplifiedUpcoming() exposes the same previous headers as full-block validation context
+[info] InfoApiRoutesSpec:
+[info] - should return info
+[info] - should should return non-exponential difficulty in json response
+[info] difficulty
+[info] - should be encoded with non-exponential form
+[info] LocalPeerFilteringSpecification:
+[info] - local addresses are correctly classified
+[info] LDBKVStoreSpec:
+[info] - put/get/getAll/delete
+[info] - record rewriting
+[info] - last key in range
+[info] EmissionApiRouteSpec:
+[info] - should get correct emission values
+[info] JsonSerializationSpec:
+[info] - PopowProof roundtrip
+[info] - unsignedErgoTransaction roundtrip
+[info] - ErgoFullBlock should be encoded into JSON and decoded back correctly
+[info] - PaymentRequest should be serialized to json
+[info] - BurnTokensRequest should be serialized to json
+[info] - AssetIssueRequest should be serialized to json
+[info] - transactionSigningRequest roundtrip
+[info] NipopowApiRoutesSpec:
+[info] - should return proof for min superchain & suffix length
+[info] - should proof request with invalid minimum and suffix length
+[info] - should reject proof request when minimum and suffix length overflow
+[info] - should proof request with missing headerId
+[info] - should proof request with invalid headerId
+[info] - should return proof for min superchain & suffix length & header id
+[info] - should get popow header by id
+[info] - should get popow header by height
+[info] ModifiersSpecification:
+[info] - modifiers message reference parser
+[info] WalletVarsSpec:
+[info] - .withProver init
+[info] PoPowAlgosWithDBSpec:
+[info] - proof(chain) is equivalent to proof(histReader)
+[info] - proof(histReader) for a header in the past
+[info] ErgoNodeVotingSpecification:
+[info] - Parameters should be defined at the beginning of the epoch
+[info] SnapshotsDbSpecification:
+[info] - snapshotsInfo round-trip
+[info] - pruneSnapshots choosing snapshots correctly
+[info] ErgoPeersApiRouteSpec:
+[info] - should return all peers
+[info] - should return connected peers
+[info] VerifyNonADHistorySpecification:
+[info] - block sections application in incorrect order
+[info] - full chain status updating
+[info] - bootstrap from headers and last full blocks
+[info] - nextModifiersToDownload
+[info] - append header as genesis
+[info] - append header as genesis - via applyHeaderChain
+[info] - append header to genesis - 2
+[info] - Appended headers and transactions blocks to best chain in tx history
+[info] ErgoHttpServiceSpec:
+[info] - should log served queries at DEBUG level
+[info] - should log the query string, and log unmatched paths with the status they were rejected with
+[info] - should log nothing when the logger is not at DEBUG level
+[info] - should not change the response when logging is enabled
+[info] ErgoNodeTransactionSpec:
+[info] - monotonic creation height
+[info] - a valid transaction is valid
+[info] - ergo preservation law holds
+[info] - impossible to create a negative-value output
+[info] - impossible to overflow ergo tokens
+[info] - assets preservation law holds
+[info] - impossible to create an asset of negative amount
+[info] - impossible to create an asset of zero amount
+[info] - impossible to overflow an asset value
+[info] - stateful validation should catch false proposition
+[info] - assets usage correctly affects transaction total cost
+[info] - spam simulation (transaction validation cost with too many tokens exceeds block limit)
+[info] - transaction with too many inputs should be rejected
+[info] - transaction cost
+[info] - cost accumulated correctly across inputs
+[info] - Execution of 6.0 Ergoscript - v3 tree
+[info] - Execution of 6.0 Ergoscript reducing to false
+[info] - 6.0 execution of unparsed Ergoscript reducing to false
+[info] - Box can't contain 6.0 data types in registers
+[info] NipopowVerifierSpec:
+[info] - processes new proofs
+[info] - rejects proofs with invalid security parameters
+[info] - returns when a duplicate invalid proof is processed
+[info] BlockSectionValidationSpecification:
+[info] - BlockTransactions - proof byte changed - v.1
+[info] - BlockTransactions - proof byte changed - v.2
+[info] - BlockTransactions commons check
+[info] - ADProofs validation
+[info] - Extension validation
+[info] MempoolAuditorSpec:
+[info] - should remove transactions which become invalid
+[info] - should rebroadcast transactions correctly
+[info] NetworkControllerSpec:
+[info] - incomingLimit should equal max(maxConnections / 2, maxConnections - OutgoingConnections)
+[info] - incomingLimit with maxConnections=30 should be 22
+[info] - incomingLimit with small maxConnections should prefer half
+[info] - incoming connections count should be correct for mixed directions
+[info] - incoming connection should be accepted when below limit
+[info] - incoming connection should be denied when at limit
+[info] - blacklisting should close exactly the live connections for the banned IP
+[info] - blacklisting should match by IP when the exact socket is absent
+[info] - outgoing connection should be accepted when total below maxConnections
+[info] - outgoing connection scheduling should not exceed maxConnections
+[info] - outgoing connection scheduler should respect maxConnections
+[info] - duplicate incoming connection should be rejected with Close
+[info] - outgoing connection should bypass incoming limit check
+[info] PeerFilteringRuleSpecification:
+[info] - syncv2 filter
+[info] - utxo set snapshot filter
+[info] - nipopow support filter
+[info] KvStoreReaderSpec:
+[info] - getRange works properly
+[info] ErgoBoxSerializerSpec:
+[info] - ErgoBox serialization
+[info] - creation height overflow
+[info] ErgoMinerSpec:
+[info] - should not include too costly transactions
+[info] - should not freeze while mempool is full
+[info] - should include only one transaction from 2 spending the same box
+[info] - should prepare external candidate
+[info] - should include mandatory transactions
+[info] ErgoMemPoolSpec:
+[info] - should accept valid transaction
+[info] - should respect given sorting order
+[info] - should decline already contained transaction
+[info] - should reject double-spending transaction if it is paying no more than one already sitting in the pool
+[info] - should decline transactions invalidated earlier
+[info] - should decline transactions not meeting min fee
+[info] - should invalidate or reject invalid transaction
+[info] - should accept only unique transactions
+[info] - should drop less prioritized transaction in case of pool overflow
+[info] - should Accept output of pooled transactions
+[info] - should accept chained unconfirmed transactions with minted tokens (issue #1448)
+[info] - should consider families for replacement policy
+[info] - should correctly remove transaction from pool and rebuild families
+[info] - should correctly remove doublespents of a transaction from pool
+[info] - should return results take / getAll / getAllPrioritized sorted by priority
+[info] - should add removed transaction to mempool statistics
+[info] - should not recommend fee below node minimal fee
+[info] - should not let idle uptime dominate expected wait time
+[info] - should put not adding transaction twice
+[info] - should reject v7 tree spending
+[info] - should accept v6 tree
+[info] - should reject v6 tree reducing to false
+[info] - should return random transactions
+[info] - should track invalidated transactions
+[info] - should reject blacklisted transactions
+[info] - should decline transaction with missing UTXOs
+[info] - should replace multiple double-spending transactions when new one pays more
+[info] - should not produce duplicate ids when stale registry entry prevents proper removal
+[info] - should detect double spend after replace-by-fee replacement
+[info] ErgoBaseApiRouteSpec:
+[info] - should reject modifier ids with invalid byte length
+[info] WalletScanLogicSpec:
+[info] - extractWalletOutputs properly extracts
+[info] - extractWalletOutputs filters out boxes with dust
+[info] - scanBlockTransactions
+[info] - external scan prioritized over payments one if walletInteraction = off, otherwise shared
+[info] - scan with forced flag is sharing boxes with the p2k-wallet
+[info] UtxoStateSpecification:
+[info] - Founders box workflow
+[info] - Founders should be able to spend genesis founders box
+[info] - Correct genesis state
+[info] - extractEmissionBox() should extract correct box
+[info] - fromBoxHolder
+[info] - proofsForTransactions
+[info] - concurrent applyModifier() and proofsForTransactions()
+[info] - proofsForTransactions() to be deterministic
+[info] - applyTransactions() - simple case for transaction with dataInputs
+[info] - applyTransactions() - dataInputs intersect with inputs
+[info] - applyTransactions() - simple case
+[info] - applyTransactions() - a transaction is spending an output created by a previous transaction
+[info] - applyTransactions() - no double-spend of an output created in a block is possible
+[info] - proofsForTransactions() does not change state digest
+[info] - proofsForTransactions() fails if a transaction is spending an output created by a follow-up transaction
+[info] - applyModifier() - valid full block
+[info] - applyModifier() - invalid block
+[info] - applyModifier() - valid full block after invalid one
+[info] - 2 forks switching
+[info] - rollback n blocks and apply again
+[info] - applyTransactions() - failing transaction id is tagged in the validation error
+[info] ExpiringApproximateCacheSpec:
+[info] - should behave as fixed sized FIFO collection of bloom filters
+[info] - should have a fixed size expiring cache before bloom filters
+[info] - should overflow properly
+[info] ErgoSanityDigest:
+[info] - NodeViewSynchronizer: SuccessfulTransaction
+[info] - NodeViewSynchronizer: FailedTransaction
+[info] - NodeViewSynchronizer: SyntacticallySuccessfulModifier
+[info] - NodeViewSynchronizer: SyntacticallyFailedModification
+[info] - NodeViewSynchronizer: SemanticallySuccessfulModifier
+[info] - NodeViewSynchronizer: SemanticallyFailedModification
+[info] - NodeViewSynchronizer: Message: SyncInfoSpec !!! IGNORED !!!
+[info] - NodeViewSynchronizer: GetNipopowProof
+[info] - NodeViewSynchronizer: Message: InvSpec
+[info] - NodeViewSynchronizer: Message: RequestModifierSpec
+[info] - NodeViewSynchronizer: Message: Non-Asked Modifiers from Remote
+[info] - NodeViewSynchronizer: Message: Asked Modifiers from Remote
+[info] - NodeViewSynchronizer: Message - CheckDelivery -  Do not penalize if delivered
+[info] - NodeViewSynchronizer: GetSnapshotInfo
+[info] - NodeViewSynchronizer: GetManifest
+[info] - NodeViewSynchronizer: GetSnapshotChunk
+[info] - StateTests: apply modifier
+[info] - StateTests: do not apply same valid modifier twice
+[info] - StateTests: do not apply invalid modifier
+[info] - StateTests: apply valid modifier after rollback
+[info] - StateTests: application after rollback is possible
+[info] - Size of mempool should increase when adding a non-present transaction
+[info] - Size of mempool should not increase when adding a present transaction
+[info] - Size of mempool should increase when adding a collection of non-present transactions without duplicates (with check)
+[info] - Size of mempool should increase for a number of unique non-present transactions when adding a collection of non-present txs with duplicates (with check)
+[info] - Size of mempool should not increase when adding a collection of present transactions (with check)
+[info] - Size of mempool should increase when adding a collection of non-present transactions without duplicates (without check)
+[info] - Size of mempool should increase for a number of unique non-present transactions when adding a collection of non-present transactions with duplicates (without check)
+[info] - Size of mempool should not increase when adding a collection of present transactions (without check)
+[info] - Size of mempool should decrease when removing a present transaction
+[info] - Size of mempool should not decrease when removing a non-present transaction
+[info] - Present transactions should be available by id
+[info] - Non-present transactions should not be available by id
+[info] - Mempool should contain present transactions
+[info] - Mempool should not contain non-present transactions
+[info] - Present transactions should be obtained by their ids
+[info] - Non-present transactions should not be obtained by their ids
+[info] - Required number of transactions should be taken from mempool
+[info] - Maximum number of transactions that can be taken should equals mempool size
+[info] - Transactions once added to block should be removed from Mempool
+[info] - HistoryTests: applicable with valid modifier
+[info] - HistoryTests: append valid modifier
+[info] - HistoryTests: contain valid modifier after appending
+[info] - HistoryTests: find valid modifier after appending by modifierId
+[info] - HistoryTests: report semantically validation after appending valid modifier
+[info] - HistoryTests: not applicable with invalid modifier
+[info] - HistoryTests: not append invalid modifier
+[info] - HistoryTests: not contain invalid modifier after appending
+[info] - HistoryTests: not finds valid modifier after appending by modifierId
+[info] NetworkTypeSpec:
+[info] NetworkType.MainNet
+[info] - should have correct verboseName
+[info] - should be marked as mainnet
+[info] - should use mainnet address prefix
+[info] NetworkType.TestNet
+[info] - should have correct verboseName
+[info] - should be marked as testnet
+[info] - should use testnet address prefix
+[info] NetworkType.Tests
+[info] - should have correct verboseName
+[info] - should be marked as testnet
+[info] - should use testnet address prefix
+[info] NetworkType.DevNet
+[info] - should have correct verboseName
+[info] - should not be marked as mainnet or testnet
+[info] - should use devnet address prefix
+[info] NetworkType.DevNet60
+[info] - should have correct verboseName
+[info] - should not be marked as mainnet or testnet
+[info] - should use devnet address prefix
+[info] NetworkType.all
+[info] - should include main network types
+[info] - should not include Tests (synthetic type)
+[info] - should not include DevNet60
+[info] NetworkType.fromString
+[info] - should recognize 'mainnet'
+[info] - should recognize 'testnet'
+[info] - should recognize 'devnet'
+[info] - should recognize 'devnet60'
+[info] - should return None for invalid name
+[info] - should be case-sensitive
+[info] - should return None for empty string
+[info] NetworkType equality
+[info] - should work correctly for same types
+[info] - should work correctly for different types
+[info] ScanningPredicateJsonCodecsSpecification:
+[info] - json roundtrip for generated predicate
+[info] - complex or roundtrip
+[info] - complex and roundtrip
+[info] - example from EIP-1
+[info] - example from EIP-1 w. explicit register
+[info] ExpirationSpecification:
+[info] - successful spending w. same value
+[info] - successful spending w. invalid ergotree
+[info] - successful spending w. max spending
+[info] - unsuccessful spending due too big storage fee charged
+[info] - unsuccessful spending when more time passed than storage period and charged more than K*storagePeriod
+[info] - too early spending
+[info] - script changed spending w. same value
+[info] - script changed tokens w. same value
+[info] - script changed register w. same value
+[info] - spending of whole coin when its value no more than storage fee
+[info] - destructing the whole box when its value no more than storage fee
+[info] PrunedNodeViewHolderSpec:
+[info] - pruned chain bootstrapping - blocksToKeep = -1 - all the blocks are to be applied to the state
+[info] - pruned chain bootstrapping - blocksToKeep = 3 - first 9 blocks out of 20 are not to be applied to the state
+[info] - pruned chain bootstrapping - blocksToKeep = 15 - all the blocks are to be applied to the state
+[info] - pruned chain bootstrapping - total = 30, blocksToKeep = 15 - first 9 blocks are not to be applied to the state
+[info] ErgoModifiersCacheSpec:
+[info] - cache size is within limits
+[info] - cache is proposing a reasonable candidate to enhance history
+[info] - cache is proposing proper candidate during forking
+[info] DeliveryTrackerSpec:
+[info] - tracker should accept requested modifiers, turn them into received and clear them
+[info] - tracker should return Held status for modifiers in history
+[info] - tracker should return correct status precedence
+[info] ErgoSanityUTXO:
+[info] - NodeViewSynchronizer: SuccessfulTransaction
+[info] - NodeViewSynchronizer: FailedTransaction
+[info] - NodeViewSynchronizer: SyntacticallySuccessfulModifier
+[info] - NodeViewSynchronizer: SyntacticallyFailedModification
+[info] - NodeViewSynchronizer: SemanticallySuccessfulModifier
+[info] - NodeViewSynchronizer: SemanticallyFailedModification
+[info] - NodeViewSynchronizer: Message: SyncInfoSpec !!! IGNORED !!!
+[info] - NodeViewSynchronizer: GetNipopowProof
+[info] - NodeViewSynchronizer: Message: InvSpec
+[info] - NodeViewSynchronizer: Message: RequestModifierSpec
+[info] - NodeViewSynchronizer: Message: Non-Asked Modifiers from Remote
+[info] - NodeViewSynchronizer: Message: Asked Modifiers from Remote
+[info] - NodeViewSynchronizer: Message - CheckDelivery -  Do not penalize if delivered
+[info] - NodeViewSynchronizer: GetSnapshotInfo
+[info] - NodeViewSynchronizer: GetManifest
+[info] - NodeViewSynchronizer: GetSnapshotChunk
+[info] - StateTests: apply modifier
+[info] - StateTests: do not apply same valid modifier twice
+[info] - StateTests: do not apply invalid modifier
+[info] - StateTests: apply valid modifier after rollback
+[info] - StateTests: application after rollback is possible
+[info] - Size of mempool should increase when adding a non-present transaction
+[info] - Size of mempool should not increase when adding a present transaction
+[info] - Size of mempool should increase when adding a collection of non-present transactions without duplicates (with check)
+[info] - Size of mempool should increase for a number of unique non-present transactions when adding a collection of non-present txs with duplicates (with check)
+[info] - Size of mempool should not increase when adding a collection of present transactions (with check)
+[info] - Size of mempool should increase when adding a collection of non-present transactions without duplicates (without check)
+[info] - Size of mempool should increase for a number of unique non-present transactions when adding a collection of non-present transactions with duplicates (without check)
+[info] - Size of mempool should not increase when adding a collection of present transactions (without check)
+[info] - Size of mempool should decrease when removing a present transaction
+[info] - Size of mempool should not decrease when removing a non-present transaction
+[info] - Present transactions should be available by id
+[info] - Non-present transactions should not be available by id
+[info] - Mempool should contain present transactions
+[info] - Mempool should not contain non-present transactions
+[info] - Present transactions should be obtained by their ids
+[info] - Non-present transactions should not be obtained by their ids
+[info] - Required number of transactions should be taken from mempool
+[info] - Maximum number of transactions that can be taken should equals mempool size
+[info] - Transactions once added to block should be removed from Mempool
+[info] - HistoryTests: applicable with valid modifier
+[info] - HistoryTests: append valid modifier
+[info] - HistoryTests: contain valid modifier after appending
+[info] - HistoryTests: find valid modifier after appending by modifierId
+[info] - HistoryTests: report semantically validation after appending valid modifier
+[info] - HistoryTests: not applicable with invalid modifier
+[info] - HistoryTests: not append invalid modifier
+[info] - HistoryTests: not contain invalid modifier after appending
+[info] - HistoryTests: not finds valid modifier after appending by modifierId
+[info] TransactionApiRouteSpec:
+[info] - should post transaction
+[info] - should fail when posting invalid transaction
+[info] - should post chained transactions
+[info] - should check transaction
+[info] - should get unconfirmed txs from mempool
+[info] - should get unconfirmed from mempool using limit and offset
+[info] - should return unconfirmed tx by output ergoTree from mempool
+[info] - should return unconfirmed tx by input ergoTree from mempool
+[info] - should return unconfirmed tx by absent ergoTree from mempool
+[info] - should return unconfirmed tx by id from mempool
+[info] - should return unconfirmed tx by absent id from mempool
+[info] - should return 200 if unconfirmed tx is present
+[info] - should return 404 if unconfirmed absent tx is present
+[info] - should return unconfirmed input by boxId from mempool
+[info] - should return unconfirmed output by boxId from mempool
+[info] - should return unconfirmed output by ergoTree from mempool
+[info] - should return unconfirmed output by tokenId from mempool
+[info] - should reject box and token ids with invalid byte length
+[info] - should return unconfirmed outputs by exact same registers
+[info] - should return unconfirmed outputs by subset of registers
+[info] - should not return unconfirmed output by registers when one missing
+[info] - should not return unconfirmed outputs by registers with only key match
+[info] - should not return unconfirmed outputs by empty registers
+[info] BlocksApiRouteSpec:
+[info] - should get last blocks
+[info] - should post block correctly
+[info] - should get last headers
+[info] - should get block at height
+[info] - should get chain slice
+[info] - should reject chain slice ranges above the maximum headers limit
+[info] - should get block by header id
+[info] - should get blocks by header ids
+[info] - should get header by header id
+[info] - should get transactions by header id
+[info] WalletApiRouteSpec:
+[info] - should generate arbitrary transaction
+[info] - should get balances
+[info] - should get unconfirmed balances
+[info] - should generate & send arbitrary transaction
+[info] - should fail when sent transaction is invalid
+[info] - should sign a transaction
+[info] - should generate & send payment transaction
+[info] - should fail when payment is invalid
+[info] - should return addresses
+[info] - should initialize wallet
+[info] - should restore wallet
+[info] - should not restore wallet without key derivation method specified
+[info] - should unlock wallet
+[info] - should check wallet
+[info] - should lock wallet
+[info] - should rescan wallet post
+[info] - should rescan wallet post with fromHeight
+[info] - should derive new key according to a provided path
+[info] - should derive next key
+[info] - should return wallet boxes
+[info] - should return wallet boxes with lower constraint
+[info] - should return wallet boxes with upper constraint
+[info] - should return wallet boxes with both lower and upper constraint
+[info] - should return unspent wallet boxes
+[info] - should return wallet transactions
+[info] - should return wallet transactions by scanId
+[info] - should return wallet transactions by scanId including unconfirmed txs
+[info] - should reject invalid transactionsByScanId values
+[info] - should get lock status
+[info] ElementPartitionerSpecification:
+[info] - elements should be evenly distributed in buckets limited by bucket size
+[info] - elements should never reach max elements
+[info] - bucket should contain less elements than minElementsPerBucket only if not enough elements is available
+[info] - empty buckets or elements cannot be partitioned
+[info] - 0 or negative count of elements to fetch cannot be partitioned
+[info] - less or equal elements than buckets should return one element per bucket
+[info] - elements should be distributed into bucket-types
+[info] - minElementsPerBucket constraint should not be used if there is less elements available
+[info] MessageSerializerSpecification:
+[info] - message serializer rejects negative payload length
+[info] - message serializer accepts max payload length as an incomplete message
+[info] - message serializer rejects payload length above max
+[info] - message serializer waits for header before checking payload length
+[info] ErgoNodeViewHolderSpec:
+[info] - check chain is healthy - State: digest, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - check genesis state - State: digest, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - check history after genesis - State: digest, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - apply valid block header - State: digest, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - do not apply block headers in invalid order - State: digest, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - apply valid block as genesis - State: digest, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - apply full blocks after genesis - State: digest, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - add transaction to memory pool - State: digest, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - apply statefully invalid full block - State: digest, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - switching for a better chain - State: digest, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - UTXO state should generate adProofs and put them in history - State: digest, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - check chain is healthy - State: digest, Verify Transactions: false, PoPoW Bootstrap: true
+[info] - check genesis state - State: digest, Verify Transactions: false, PoPoW Bootstrap: true
+[info] - check history after genesis - State: digest, Verify Transactions: false, PoPoW Bootstrap: true
+[info] - apply valid block header - State: digest, Verify Transactions: false, PoPoW Bootstrap: true
+[info] - do not apply block headers in invalid order - State: digest, Verify Transactions: false, PoPoW Bootstrap: true
+[info] - apply valid block as genesis - State: digest, Verify Transactions: false, PoPoW Bootstrap: true
+[info] - apply full blocks after genesis - State: digest, Verify Transactions: false, PoPoW Bootstrap: true
+[info] - add transaction to memory pool - State: digest, Verify Transactions: false, PoPoW Bootstrap: true
+[info] - apply statefully invalid full block - State: digest, Verify Transactions: false, PoPoW Bootstrap: true
+[info] - switching for a better chain - State: digest, Verify Transactions: false, PoPoW Bootstrap: true
+[info] - UTXO state should generate adProofs and put them in history - State: digest, Verify Transactions: false, PoPoW Bootstrap: true
+[info] - check chain is healthy - State: digest, Verify Transactions: false, PoPoW Bootstrap: false
+[info] - check genesis state - State: digest, Verify Transactions: false, PoPoW Bootstrap: false
+[info] - check history after genesis - State: digest, Verify Transactions: false, PoPoW Bootstrap: false
+[info] - apply valid block header - State: digest, Verify Transactions: false, PoPoW Bootstrap: false
+[info] - do not apply block headers in invalid order - State: digest, Verify Transactions: false, PoPoW Bootstrap: false
+[info] - apply valid block as genesis - State: digest, Verify Transactions: false, PoPoW Bootstrap: false
+[info] - apply full blocks after genesis - State: digest, Verify Transactions: false, PoPoW Bootstrap: false
+[info] - add transaction to memory pool - State: digest, Verify Transactions: false, PoPoW Bootstrap: false
+[info] - apply statefully invalid full block - State: digest, Verify Transactions: false, PoPoW Bootstrap: false
+[info] - switching for a better chain - State: digest, Verify Transactions: false, PoPoW Bootstrap: false
+[info] - UTXO state should generate adProofs and put them in history - State: digest, Verify Transactions: false, PoPoW Bootstrap: false
+[info] - check chain is healthy - State: digest, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - check genesis state - State: digest, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - check history after genesis - State: digest, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - apply valid block header - State: digest, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - do not apply block headers in invalid order - State: digest, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - apply valid block as genesis - State: digest, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - apply full blocks after genesis - State: digest, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - add transaction to memory pool - State: digest, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - apply statefully invalid full block - State: digest, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - switching for a better chain - State: digest, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - UTXO state should generate adProofs and put them in history - State: digest, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - check chain is healthy - State: utxo, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - check genesis state - State: utxo, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - check history after genesis - State: utxo, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - apply valid block header - State: utxo, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - do not apply block headers in invalid order - State: utxo, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - apply valid block as genesis - State: utxo, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - apply full blocks after genesis - State: utxo, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - add transaction to memory pool - State: utxo, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - apply statefully invalid full block - State: utxo, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - switching for a better chain - State: utxo, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - UTXO state should generate adProofs and put them in history - State: utxo, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - check chain is healthy - State: utxo, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - check genesis state - State: utxo, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - check history after genesis - State: utxo, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - apply valid block header - State: utxo, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - do not apply block headers in invalid order - State: utxo, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - apply valid block as genesis - State: utxo, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - apply full blocks after genesis - State: utxo, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - add transaction to memory pool - State: utxo, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - apply statefully invalid full block - State: utxo, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - switching for a better chain - State: utxo, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - UTXO state should generate adProofs and put them in history - State: utxo, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - NodeViewHolder start from inconsistent state - State: digest, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - apply payload in incorrect order (excluding extension) - State: digest, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - Do not apply txs with wrong header id - State: digest, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - Do not apply wrong adProofs - State: digest, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - SemanticallyFailedModification carries failing transaction id - State: digest, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - txScriptFailure carries failing transaction id - State: digest, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - NodeViewHolder start from inconsistent state - State: digest, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - apply payload in incorrect order (excluding extension) - State: digest, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - Do not apply txs with wrong header id - State: digest, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - Do not apply wrong adProofs - State: digest, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - SemanticallyFailedModification carries failing transaction id - State: digest, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - txScriptFailure carries failing transaction id - State: digest, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - NodeViewHolder start from inconsistent state - State: utxo, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - apply payload in incorrect order (excluding extension) - State: utxo, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - Do not apply txs with wrong header id - State: utxo, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - Do not apply wrong adProofs - State: utxo, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - SemanticallyFailedModification carries failing transaction id - State: utxo, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - txScriptFailure carries failing transaction id - State: utxo, Verify Transactions: true, PoPoW Bootstrap: true
+[info] - NodeViewHolder start from inconsistent state - State: utxo, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - apply payload in incorrect order (excluding extension) - State: utxo, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - Do not apply txs with wrong header id - State: utxo, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - Do not apply wrong adProofs - State: utxo, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - SemanticallyFailedModification carries failing transaction id - State: utxo, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - txScriptFailure carries failing transaction id - State: utxo, Verify Transactions: true, PoPoW Bootstrap: false
+[info] - do not apply genesis block header if it's not equal to genesisId from config
+[info] - apply genesis block header if it's equal to genesisId from config
+[info] - apply forks that include genesis block
+[info] - apply invalid genesis header
+[info] - apply syntactically invalid genesis block
+[info] - apply semantically invalid genesis block
+[info] - extractFailedTxId should extract failing transaction id from validation error shapes
+[info] UtxoApiRouteSpec:
+[info] - should get utxo box with /byId
+[info] - should get mempool box with withPool/byId
+[info] - should get all mempool boxes with withPool/byIds
+[info] - should not found utxo box with /byId
+[info] - should get utxo box with /byIdBinary
+[info] - should not found utxo box with /byIdBinary
+[info] - should get pool box with /withPool/byIdBinary
+[info] - should /genesis returns 3 boxes
+[info] - should get serialized proof for given boxes
+[info] ErgoSettingsSpecification:
+[info] - should keep data user home  by default
+[info] - should read default settings
+[info] - should read user settings from json file
+[info] - should read user settings from HOCON file
+[info] - scorex.restApi.publicUrl should be valid
+[info] - localOnly config key should fallback to allowLocal
+[info] - allowLocal should take precedence over localOnly
+[info] WalletRegistrySpec:
+[info] - should read unspent wallet boxes
+[info] - should read spent wallet boxes
+[info] - should read confirmed wallet boxes
+[info] - should read wallet transactions
+[info] - should update historical boxes when `keepSpentBoxes = true`
+[info] - should updateOnBlock() in correct way - only outputs
+[info] - should updateOnBlock() in correct way - outputs spent
+[info] - should putBox/getBox/removeBox
+[info] - should putBox/removeBox - 2 versions
+[info] - should putBoxes/getBoxes/removeBoxes
+[info] - should putTx/getTx/getAllTxs/removeTxs
+[info] - should putTxs/getAllTxs
+[info] - should putIndex/digest/updateIndex
+[info] - should update scans correctly
+[info] - should get unspent boxes by height from/to inclusive
+[info] - should remove application from a box correctly
+[info] - should remove box-scan correspondence and then rollback - one app
+[info] - should remove box-scan correspondence and then rollback - multiple apps
+[info] - should compose keys correctly
+[info] RequestModifiersSpecification:
+[info] - requestModifiers reference parser
+[info] HistoryStorageSpec:
+[info] - Write Read Remove
+[info] UtilsApiRouteSpec:
+[info] - should derive address from ErgoTree (p2s)
+[info] - should validate correct p2s address
+[info] - should validate incorrect address (p2s)
+[info] - should derive address from ErgoTree (p2sh)
+[info] - should validate correct p2sh address
+[info] - should validate incorrect address (p2sh)
+[info] - should do correct raw/address roundtrip (p2pk)
+[info] - should derive address from ErgoTree (p2pk)
+[info] - should validate correct p2pk address
+[info] - should validate incorrect address (p2pk)
+[info] UtxoSetSnapshotProcessorSpecification:
+[info] - registerManifestToDownload + getUtxoSetSnapshotDownloadPlan + getChunkIdsToDownload
+[info] ScriptApiRouteSpec:
+[info] - should execute script with context
+[info] - should generate valid P2SAddress form source
+[info] - should generate valid P2SHAddress form source
+[info] - should get through address <-> ergoTree round-trip
+[info] - should address <-> bytes roundtrip via addressToBytes
+[info] - should generate addresses with different tree versions
+[info] - should handle tree version 2 for P2SH address
+[info] - should generate consistent addresses for same script and version
+[info] - should generate different addresses for different tree versions
+[info] - should handle P2SH with tree version 1 (should still use version 0)
+[info] - should generate p2sAddress without api_key when auth is enabled
+[info] - should generate p2shAddress without api_key when auth is enabled
+[info] SerializationTests:
+[info] - Serializers should be defined for all block sections
+[info] - WalletDigest serialization
+[info] - PoPowProof serialization
+[info] CandidateGeneratorSpec:
+[info] - should provider candidate to internal miner and verify and apply his solution
+[info] - should recover when locally mined block is invalidated by node view holder
+[info] - should recover when locally mined block is invalidated by full block id
+[info] - should let multiple miners compete
+[info] - should cache candidate until newly mined block is applied
+[info] - should regenerate candidate periodically
+[info] - should accept solution for previous candidate after regeneration
+[info] - should pool transactions should be removed from pool when block is mined
+[info] - should 6.0 pool transactions should be added to 6.0 block
+[info] - should use custom miner public key when provided via optPk
+[info] - should use default minerPk when optPk is None
+[info] - should generate different candidates for different optPk values
+[info] - should handle optPk with empty transactions
+[info] - should ignore cached candidate when forced = true
+[info] - should preserve previous candidate when forced regeneration occurs
+[info] - should handle multiple consecutive forced regenerations correctly
+[info] - should return cached candidate immediately when forced = false
+[info] - should accept solution for previous candidate after forced regeneration triggered by mempool
+[info] - should exclude applied transactions from stale mempool and not eliminate them
+[info] - should discard candidate when history and state are out of sync
+[info] CandidateGeneratorPropSpec:
+[info] - minersRewardAtHeight test vectors
+[info] - collect reward from emission box only
+[info] - collect reward from transaction fees only
+[info] - filter out double spend txs
+[info] - should only collect valid transactions
+[info] - should not be able to spend recent fee boxes
+[info] - collect reward from both emission box and fees
+[info] - stale emission tx is invalidated when its box was spent by concurrently applied block
+[info] - mempool transactions spent by applied block are invalidated at next candidate assembly
+[info] - zero-fee transactions are collected without creating fee transaction
+[info] - excludeAppliedTxs filters transactions of the applied best block only
+[info] - isChainSynced compares best full block id with state context last header id
+[info] - it should calculate average block mining time from creation timestamps
+[info] SegmentSpec:
+[info] - correct slicing in getFromSegments
+[info] - correct ordering in getFromSegments
+[info] ErgoSyncInfoSpecification:
+[info] - sync info v1 reference parser
+[info] VerifyADHistorySpecification:
+[info] - Forks that include genesis block
+[info] - ErgoModifiersCache.findCandidateKey() should find headers in case of forks
+[info] - should not be able to apply blocks older than blocksToKeep
+[info] - proofs and transactions application in random order with forks
+[info] - apply proofs that link incomplete chain
+[info] - bootstrap from headers and last full blocks
+[info] - syncInfo()
+[info] - reportModifierIsValid should set isSemanticallyValid() result
+[info] - reportModifierIsInvalid should set isSemanticallyValid() result for all linked modifiers
+[info] - reportModifierIsInvalid should mark invalid all forks containing this header
+[info] - reportModifierIsInvalid should return blocks to rollback and to process
+[info] - reportModifierIsInvalid for non-last block in best chain without better forks
+[info] - Report invalid for best full block
+[info] - prune old blocks test
+[info] - process fork from genesis
+[info] - process fork from existing chain
+[info] - Appended full blocks to best chain in full history
+[info] InvSpecification:
+[info] - inv reference parser
+[info] VersionedStoreSpec:
+[info] - rollback (1 version back)
+[info] - rollback (2 versions back)
+[info] - Outdated versions pruning
+[info] NonVerifyADHistorySpecification:
+[info] - Should calculate difficulty correctly
+[info] - lastHeaders() should return correct number of blocks
+[info] - lastHeaders() should be sorted
+[info] - History.isInBestChain
+[info] - Compare headers chain
+[info] - continuationIds() on forks
+[info] - continuationIds() for empty ErgoSyncInfo should contain ids of all headers
+[info] - continuationIds() for smaller chain should contain ids of next headers in our chain
+[info] - continuationHeaderChains()
+[info] - chainToHeader()
+[info] - commonBlockThenSuffixes()
+[info] - Append headers to best chain in history
+[info] - bestHeadersAfter returns correct number of headers
+[info] MiningApiRouteSpec:
+[info] - should return requested candidate
+[info] - should process external solution
+[info] - should display miner pk
+[info] - should return candidate with valid custom miner public key
+[info] - should return candidate without api_key when auth is enabled
+[info] - should return reward address without api_key when auth is enabled
+[info] - should return reward public key without api_key when auth is enabled
+[info] - should accept solution without api_key when auth is enabled
+[info] - should reject candidateWithTxs without api_key when auth is enabled
+[info] - should encode and decode MiningRequest correctly
+[info] ExtraIndexerSpecification:
+[info] - skips a duplicate applied block without blocking later blocks
+[info] - transactions
+[info] - boxes
+[info] - addresses
+[info] - templates
+[info] - tokens
+[info] - alternating gens and rollbacks
+[info] - multiple gens before rollback
+[info] - consecutive rollbacksGenerate to 10
+[info] - rollback to 1
+[info] - random gens and rollbacks
+[info] - indexes replacement blocks after rolling back an orphan block
+[info] - resumes catch-up from a deferred state on FullBlockApplied
+[info] ErgoNodeViewSynchronizerSpecification:
+[info] - NodeViewSynchronizer: Message: SyncInfoSpec V2 - younger peer
+[info] - NodeViewSynchronizer: Message: InvSpec - header next to the best one is requested via RequestModifier
+[info] - NodeViewSynchronizer: receiving valid header
+[info] - NodeViewSynchronizer: apply continuation header from syncV2 and download its block
+[info] - NodeViewSynchronizer: receiving out-of-order header should request it again
+[info] - NodeViewSynchronizer: syncV2 should retry header after recoverable failure
+[info] - NodeViewSynchronizer: longer fork is applied and shorter is not
+[info] - NodeViewSynchronizer: Message: SyncInfoSpec V2 - older peer
+[info] - NodeViewSynchronizer: Message: SyncInfoSpec V2 - unknown peer
+[info] - NodeViewSynchronizer: Message: SyncInfoSpec V2 - forked peer
+[info] - NodeViewSynchronizer: RecoverableFailedModification with ParentHeaderNotFoundError should request parent header
+[info] - NodeViewSynchronizer: RecoverableFailedModification without ParentHeaderNotFoundError should just set Unknown
+[info] - NodeViewSynchronizer: RecoverableFailedModification with ParentHeaderNotFoundError should not request if parent already known
+[info] - NodeViewSynchronizer: RecoverableFailedModification with ParentHeaderNotFoundError should warn when no older peers
+[info] - NodeViewSynchronizer: checkDelivery should not crash with empty peer candidates
+[info] - NodeViewSynchronizer: checkDelivery should fallback to Equal peers after many attempts
+[info] - NodeViewSynchronizer: checkDelivery should set non-header modifier to Unknown after max attempts
+[info] - NodeViewSynchronizer: checkDelivery should invalidate header after max attempts
+[info] - NodeViewSynchronizer: syncV2 should skip header already in history
+[info] - NodeViewSynchronizer: syncV2 header should be tracked as Received immediately
+[info] - NodeViewSynchronizer: NewBlockMined should immediately broadcast invs
+[info] - NodeViewSynchronizer: NewBlockMined should prevent duplicate broadcast on LocalBlockApplied
+[info] - NodeViewSynchronizer: LocalBlockApplied should skip broadcast
+[info] - NodeViewSynchronizer: RemoteBlockApplied should broadcast invs
+[info] - NodeViewSynchronizer: NewBlockMined should broadcast invs for newly mined block
+[info] - NodeViewSynchronizer: LocalBlockApplied and RemoteBlockApplied should perform cleanup
+[info] ScanningPredicateSpecification:
+[info] - equals - p2pk
+[info] - equals - miner prop
+[info] - contains - p2pk
+[info] - contains - miner prop
+[info] - containsAsset
+[info] - and
+[info] - or
+[info] - and - complex case #1 - with deserialization
+[info] HeadersSpec:
+[info] - Any field change should lead to different id
+[info] SnapshotsInfoSpecification:
+[info] - makeEmpty / nonEmpty / withNewManifest
+[info] WalletStorageSpec:
+[info] - should add and read derivation paths
+[info] - should add and read public keys
+[info] - should add, remove and read scans
+[info] - should always increase ids
+[info] DeliveryTrackerSpec:
+[info] - tracker should accept modifiers directly as received via setReceivedDirectly
+[info] - tracker should accept requested modifiers, turn them into received and clear them
+[info] MiningRequestSpec:
+[info] MiningRequest
+[info] - should decode valid JSON with empty transactions
+[info] - should fail decoding when pk is missing
+[info] - should fail decoding when txs is missing
+[info] - should fail decoding when both fields are missing
+[info] - should fail decoding with invalid pk type
+[info] - should fail decoding with invalid txs type
+[info] - should encode to JSON correctly
+[info] - should preserve transaction order when encoding/decoding
+[info] OffChainRegistrySpec:
+[info] - should calculate indexes correctly on offchain transaction
+[info] - should calculate indexes correctly on a block
+[info] ErgoWalletServiceSpec:
+[info] - restoring wallet should fail if pruning is enabled
+[info] - it should prepare unsigned transaction
+[info] - it should generate valid box candidates from payment request
+[info] - it should generate valid box candidates from asset issue requests
+[info] - it should get scan confirmed and unconfirmed transactions
+[info] - it should get spent and unspent wallet boxes
+[info] - it should generate signed and unsigned transaction
+[info] - asset issuance should be independent of burn request order
+[info] - it should process unlock using preEip3Derivation
+[info] - it should process unlock without preEip3Derivation
+[info] - it should lock/unlock wallet
+[info] - it should derive private key correctly
+[info] - key derivation after init wallet
+[info] - key derivation after restoring wallet
+[info] FixedSizeApproximateCacheQueueSpec:
+[info] - should create fixed size amount of caches
+[info] - should create different types of caches based on reaching approx threshold
+[info] Run completed in 10 minutes, 39 seconds.
+[info] Total number of tests run: 803
+[info] Suites: completed 87, aborted 0
+[info] Tests: succeeded 803, failed 0, canceled 0, ignored 2, pending 0
+[info] All tests passed.
+[success] Total time: 667 s (0:11:07.0), completed Sep 12, 2026 4:09:48 PM
+PIPESTATUS_SBT=0
