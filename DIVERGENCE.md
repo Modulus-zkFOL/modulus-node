@@ -29,6 +29,10 @@ as the binary artifact `org.scorexfoundation:sigma-state_2.12:6.0.6`.
 | 10 | 3 | startup | `ErgoApp` installs the node's `PredicateVerifier` from `<dataDir>/modulus-test-vectors.txt`, and defaults to rejecting every predicate spend when the file is absent. Logged at warn either way. | yes, nodes with different files disagree | [E] |
 | 11 | 3 | network | Devnet magic bytes are `[77, 79, 68, 85]`, ASCII `MODU`, distinct from every Ergo network, so a Modulus node cannot handshake with Ergo. | yes | [E] |
 | 12 | 3 | devnet config | `allowLocal = true` and no `declaredAddress`, both required for a loopback multi-node network. Config only, no code change. See `docs/devnet-run.md` section 5. | no | [E] |
+| 13 | 4 | block format | New block section `BlockProofs` (type id 110) carrying the block's zkFOL proofs beside its transactions, content addressed by Blake2b256 digest and prunable like `ADProofs`. Outside the `maxBlockSize` budget, which bounds `blockTransactions.size` alone. | yes | [E] |
+| 14 | 4 | box format | Modulus proposition version `0x02`: the input's spending proof field holds a 32 byte proof digest and the proof travels in the `BlockProofs` section. Version `0x01`, proof inline, still accepted. Proposition stays 36 bytes; **no Ergo serialization format changed**. | yes | [E] |
+| 15 | 4 | spend rule | A version 2 spend resolves its proof through a `ProofResolver` and the resolved bytes are rechecked against the digest that named them, so a resolver cannot substitute a different proof. Unresolvable means refused. | yes | [E] |
+| 16 | 4 | block format | A block commits to its `BlockProofs` section by writing the section digest into the `Extension` under reserved key space `0x03`, key `[0x03,0x00]`. Ergo reserves 0x00, 0x01 and 0x02. The Extension is already committed by `Header.extensionRoot`, so this binds proofs to the header without changing header serialization or the Autolykos preimage. A block with no predicate spends carries no Modulus field, so plain blocks stay byte for byte what Ergo would produce. | yes | [E] |
 
 ## Phase 0 notes
 
@@ -119,3 +123,24 @@ than discovered later.
 
 Verification latency is the good half: 2.6 to 6.0 ms up to 1024 rows, inside the
 single digit millisecond budget the `PredicateVerifier` contract assumes.
+
+
+## Phase 4 notes: proofs beside the transactions
+
+Measurement showed the input proof field is too narrow for real proofs (see the
+section above). The response is to carry proofs in their own block section rather
+than to widen the field, because that also removes proofs from the block's
+transaction budget, which widening does not.
+
+Rows 13 to 15 are the half of that change which lives in validation: the section,
+the referenced proposition format, and resolution. They are built and tested.
+
+The delivery half is **not** built: committing the section to the block, relaying
+it over P2P, carrying proofs through the mempool, and gathering them during block
+assembly. Until that exists a version 2 spend cannot actually travel the network,
+so nothing on the devnet uses it yet and the devnet result in
+`docs/devnet-run.md` is unaffected. `docs/outstanding-actions.md` item 1 is the
+handoff, including the one design decision still open: whether the section is
+committed through a reserved `Extension` key, which needs no header change, or
+through a new `Header.proofsRoot`, which is structurally correct but changes the
+PoW preimage.

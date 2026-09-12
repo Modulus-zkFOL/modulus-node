@@ -77,11 +77,29 @@ class ModulusPredicateSpec extends ErgoCorePropertyTest {
     PredicateProposition.parse(null) shouldBe None
   }
 
-  property("parse rejects a proposition with any header byte altered") {
-    forAll(commitmentGen, Gen.choose(0, 3)) { (c, idx) =>
+  property("parse rejects a proposition with a structural byte altered") {
+    // bytes 0 to 2 are the ErgoTree header, the VLQ length and the marker; any
+    // change to them means this is not a Modulus proposition
+    forAll(commitmentGen, Gen.choose(0, 2)) { (c, idx) =>
       val bytes = PredicateProposition.toBytes(c)
       bytes(idx) = (bytes(idx) + 1).toByte
       PredicateProposition.parse(bytes) shouldBe None
+    }
+  }
+
+  property("parse accepts every known version and rejects the rest") {
+    forAll(commitmentGen) { c =>
+      PredicateProposition.KnownVersions.foreach { v =>
+        PredicateProposition.parseVersioned(PredicateProposition.toBytes(c, v)) shouldBe Some((c, v))
+      }
+      // byte 3 is the version: an unknown one is not a proposition this node reads
+      val bytes = PredicateProposition.toBytes(c)
+      (Byte.MinValue to Byte.MaxValue).map(_.toByte)
+        .filterNot(PredicateProposition.KnownVersions.contains)
+        .foreach { v =>
+          bytes(3) = v
+          PredicateProposition.parse(bytes) shouldBe None
+        }
     }
   }
 

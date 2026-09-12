@@ -54,21 +54,42 @@ object PredicateProposition {
     * opcode on either side. */
   val Marker: Byte = 0xBC.toByte
 
-  /** Format version of the proposition, distinct from the ErgoTree language
-    * version in the header. Governs the commitment encoding and, for now, the
-    * proof encoding with it. */
-  val Version: Byte = 0x01.toByte
+  /** Proposition format version, distinct from the ErgoTree language version in
+    * the header. It governs where the spender's proof lives.
+    *
+    *  - [[VersionInline]]: the input's spending proof field holds the proof.
+    *    Simple, but capped at 65535 bytes by `ProverResult`'s length prefix, and
+    *    the proof counts against the block's transaction budget.
+    *  - [[VersionReferenced]]: the field holds the 32 byte digest of the proof,
+    *    and the proof itself travels in the block's [[BlockProofs]] section. No
+    *    size cap and no competition with transactions for block space.
+    *
+    * Both are accepted. Measured proofs exceed the inline cap beyond a few
+    * hundred trace rows, so referenced is the one that scales. */
+  val VersionInline: Byte = 0x01.toByte
+  val VersionReferenced: Byte = 0x02.toByte
+
+  /** Versions this node will parse. */
+  val KnownVersions: Set[Byte] = Set(VersionInline, VersionReferenced)
+
+  /** Default for newly created propositions. */
+  val Version: Byte = VersionInline
 
   /** Total width of a Modulus proposition. Fixed, because the commitment is. */
   val Length: Int = 2 + BodyLength
 
   /** Encode a commitment as the proposition bytes of a Modulus box. */
-  def toBytes(commitment: PredicateCommitment): Array[Byte] = {
+  def toBytes(commitment: PredicateCommitment): Array[Byte] =
+    toBytes(commitment, Version)
+
+  /** Encode a commitment at a chosen format version. */
+  def toBytes(commitment: PredicateCommitment, version: Byte): Array[Byte] = {
+    require(KnownVersions.contains(version), s"unknown Modulus proposition version $version")
     val out = new Array[Byte](Length)
     out(0) = ErgoTreeHeader
     out(1) = BodyLengthVlq
     out(2) = Marker
-    out(3) = Version
+    out(3) = version
     System.arraycopy(commitment.bytes, 0, out, 4, PredicateCommitment.Length)
     out
   }
@@ -81,13 +102,20 @@ object PredicateProposition {
     * as the discriminator between a predicate spend and a script spend.
     */
   def parse(propositionBytes: Array[Byte]): Option[PredicateCommitment] =
+    parseVersioned(propositionBytes).map(_._1)
+
+  /** As [[parse]], but also returning the proposition's format version, which
+    * says where to find the spender's proof. Total: never throws. */
+  def parseVersioned(propositionBytes: Array[Byte]): Option[(PredicateCommitment, Byte)] =
     if (propositionBytes == null || propositionBytes.length != Length ||
         propositionBytes(0) != ErgoTreeHeader || propositionBytes(1) != BodyLengthVlq ||
-        propositionBytes(2) != Marker || propositionBytes(3) != Version) {
+        propositionBytes(2) != Marker || !KnownVersions.contains(propositionBytes(3))) {
       None
     } else {
-      PredicateCommitment.fromBytes(
-        java.util.Arrays.copyOfRange(propositionBytes, 4, Length)).toOption
+      PredicateCommitment
+        .fromBytes(java.util.Arrays.copyOfRange(propositionBytes, 4, Length))
+        .toOption
+        .map(c => (c, propositionBytes(3)))
     }
 
   /** Whether these proposition bytes lock a Modulus box. */

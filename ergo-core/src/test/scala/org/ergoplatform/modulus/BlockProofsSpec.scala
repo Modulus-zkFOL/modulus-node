@@ -1,0 +1,213 @@
+package org.ergoplatform.modulus
+
+import org.ergoplatform.modifiers.mempool.{ErgoTransaction, UnsignedErgoTransaction}
+import org.ergoplatform.settings.Algos
+import org.ergoplatform.utils.ErgoCorePropertyTest
+import org.ergoplatform.{ErgoBox, ErgoBoxCandidate, Input}
+import org.scalacheck.Gen
+import scorex.util.ModifierId
+import sigma.Colls
+import sigma.ast.{ByteArrayConstant, ErgoTree}
+import sigma.interpreter.{ContextExtension, ProverResult}
+import sigma.serialization.ErgoTreeSerializer
+import sigma.VersionContext
+
+import scala.util.Try
+
+/**
+  * Proofs carried beside the transactions rather than inside them.
+  *
+  * The point of the referenced format is that a proof stops competing with
+  * transactions for the block's 512 KiB budget, because
+  * `ErgoStateContext.appendFullBlock` sizes a block by `blockTransactions.size`
+  * alone. These tests cover the half that is in this repository: the section,
+  * its serializer, and validation resolving a reference back to bytes.
+  */
+class BlockProofsSpec extends ErgoCorePropertyTest {
+
+  import org.ergoplatform.utils.ErgoCoreTestConstants._
+
+  private val BoxValue = 1000000000L
+  private val commitment = PredicateCommitment.fromBytes(Array.tabulate[Byte](32)(i => (i + 1).toByte)).get
+  private val publicInputs = Array[Byte](1, 2, 3, 4)
+  private val goodProof = Array.tabulate[Byte](4096)(i => (i * 7).toByte)
+  private val headerId = ModifierId @@ ("ab" * 32)
+
+  private def withVersions[T](f: => T): T = VersionContext.withVersions(3.toByte, 0.toByte)(f)
+  private val verifier = TestVectorPredicateVerifier((commitment, publicInputs, goodProof))
+
+  private def treeAt(version: Byte): ErgoTree =
+    withVersions(ErgoTreeSerializer.DefaultSerializer
+      .deserializeErgoTree(PredicateProposition.toBytes(commitment, version)))
+
+  private def boxAt(version: Byte): ErgoBox =
+    new ErgoBox(BoxValue, treeAt(version), Colls.emptyColl, Map.empty, ModifierId @@ ("c9" * 32), 0, 0)
+
+  private def validate(box: ErgoBox, proofField: Array[Byte], resolver: ProofResolver): Try[Int] =
+    withVersions {
+      val ext = ContextExtension(Map(ModulusInterpreter.PublicInputsVarId -> ByteArrayConstant(publicInputs)))
+      val input = Input(box.id, ProverResult(proofField, ext))
+      val out = new ErgoBoxCandidate(box.value, box.ergoTree, emptyStateContext.currentHeight)
+      val tx = ErgoTransaction(UnsignedErgoTransaction(IndexedSeq(input), IndexedSeq(out))
+        .toSigned(IndexedSeq(ProverResult(proofField, ext))))
+      val interpreter = new ModulusInterpreter(emptyStateContext.currentParameters, verifier, resolver)
+      tx.statefulValidity(IndexedSeq(box), IndexedSeq.empty, emptyStateContext)(interpreter)
+    }
+
+  ///////////////////////////////////////////////////////////
+  //                     The section                       //
+  ///////////////////////////////////////////////////////////
+
+  private val proofsGen: Gen[Seq[Array[Byte]]] =
+    Gen.choose(0, 6).flatMap(n =>
+      Gen.listOfN(n, Gen.choose(1, 300).map(len => Array.tabulate[Byte](len)(i => (i + len).toByte))))
+
+  property("BlockProofs round-trips through its serializer") {
+    forAll(proofsGen) { proofs =>
+      val section = BlockProofs(headerId, proofs)
+      val parsed = BlockProofsSerializer.parseBytes(BlockProofsSerializer.toBytes(section))
+      parsed.headerId shouldBe headerId
+      parsed.proofs.map(_.toSeq) shouldBe proofs.map(_.toSeq)
+      parsed.digest shouldBe section.digest
+    }
+  }
+
+  property("BlockProofs finds a proof by digest and misses anything else") {
+    forAll(proofsGen) { proofs =>
+      val section = BlockProofs(headerId, proofs)
+      proofs.foreach { p =>
+        section.proofFor(Algos.hash(p)).map(_.toSeq) shouldBe Some(p.toSeq)
+      }
+      section.proofFor(Algos.hash(Array[Byte](-1, -2, -3))) shouldBe None
+    }
+  }
+
+  property("the section digest changes when a proof or its order changes") {
+    val a = Array[Byte](1, 2, 3)
+    val b = Array[Byte](4, 5, 6)
+    BlockProofs(headerId, Seq(a, b)).digest should not be BlockProofs(headerId, Seq(b, a)).digest
+    BlockProofs(headerId, Seq(a)).digest should not be BlockProofs(headerId, Seq(a, b)).digest
+  }
+
+  property("the serializer refuses a hostile proof count") {
+    val w = new scorex.util.serialization.VLQByteBufferWriter(new scorex.util.ByteArrayBuilder())
+    w.putBytes(scorex.util.idToBytes(headerId))
+    w.putUInt((BlockProofsSerializer.MaxProofsPerBlock + 1).toLong)
+    an[Exception] should be thrownBy BlockProofsSerializer.parseBytes(w.result().toBytes)
+  }
+
+  ///////////////////////////////////////////////////////////
+  //              Validation through a reference           //
+  ///////////////////////////////////////////////////////////
+
+  property("a referenced spend validates when the section carries the proof") {
+    val section = BlockProofs(headerId, Seq(goodProof))
+    val r = validate(boxAt(PredicateProposition.VersionReferenced),
+      BlockProofs.proofDigest(goodProof), ProofResolver.fromBlockProofs(section))
+    r.isSuccess shouldBe true
+  }
+
+  property("a referenced spend is refused when the proof is not in the section") {
+    val section = BlockProofs(headerId, Seq(Array[Byte](9, 9, 9)))
+    validate(boxAt(PredicateProposition.VersionReferenced),
+      BlockProofs.proofDigest(goodProof), ProofResolver.fromBlockProofs(section)).isSuccess shouldBe false
+  }
+
+  property("a referenced spend is refused when nothing can resolve it") {
+    validate(boxAt(PredicateProposition.VersionReferenced),
+      BlockProofs.proofDigest(goodProof), ProofResolver.empty).isSuccess shouldBe false
+  }
+
+  property("a resolver cannot substitute different bytes for the named digest") {
+    // a resolver that hands back the wrong proof for every digest it is asked
+    val lying: ProofResolver = (_: Array[Byte]) => Some(goodProof)
+    val otherDigest = BlockProofs.proofDigest(Array[Byte](7, 7, 7))
+    validate(boxAt(PredicateProposition.VersionReferenced), otherDigest, lying).isSuccess shouldBe false
+  }
+
+  property("a referenced spend is refused when the field is not a 32 byte digest") {
+    validate(boxAt(PredicateProposition.VersionReferenced), goodProof,
+      ProofResolver.fromProofs(Seq(goodProof))).isSuccess shouldBe false
+  }
+
+  property("the inline format still works and ignores the resolver") {
+    validate(boxAt(PredicateProposition.VersionInline), goodProof, ProofResolver.empty).isSuccess shouldBe true
+  }
+
+  property("an inline proof does not spend a referenced box") {
+    validate(boxAt(PredicateProposition.VersionReferenced), goodProof, ProofResolver.empty).isSuccess shouldBe false
+  }
+
+  property("the mempool resolver finds proofs submitted loose") {
+    val r = validate(boxAt(PredicateProposition.VersionReferenced),
+      BlockProofs.proofDigest(goodProof), ProofResolver.fromProofs(Seq(Array[Byte](1), goodProof)))
+    r.isSuccess shouldBe true
+  }
+
+  property("a referenced proof costs the transaction nothing in size beyond the digest") {
+    // the whole point: the input carries 32 bytes rather than the proof
+    val inline = PredicateProposition.toBytes(commitment, PredicateProposition.VersionInline)
+    val referenced = PredicateProposition.toBytes(commitment, PredicateProposition.VersionReferenced)
+    inline.length shouldBe referenced.length
+    BlockProofs.proofDigest(goodProof).length shouldBe 32
+    goodProof.length should be > 32
+  }
+
+  ///////////////////////////////////////////////////////////
+  //          The block's commitment to its proofs         //
+  ///////////////////////////////////////////////////////////
+
+  private def extensionWith(fields: Seq[(Array[Byte], Array[Byte])]) =
+    org.ergoplatform.modifiers.history.extension.Extension(headerId, fields)
+
+  property("a block with proofs commits to their digest under the Modulus key") {
+    forAll(proofsGen.suchThat(_.nonEmpty)) { proofs =>
+      val section = BlockProofs(headerId, proofs)
+      val candidate = ModulusExtension.commitProofs(
+        org.ergoplatform.modifiers.history.extension.ExtensionCandidate(Seq.empty), section)
+      val ext = extensionWith(candidate.fields)
+      ModulusExtension.proofsDigest(ext).map(_.toSeq) shouldBe Some(section.digest.toSeq)
+      ModulusExtension.proofsMatchCommitment(ext, Some(section)) shouldBe true
+    }
+  }
+
+  property("a block with no proofs carries no Modulus field at all") {
+    val candidate = ModulusExtension.commitProofs(
+      org.ergoplatform.modifiers.history.extension.ExtensionCandidate(Seq.empty),
+      BlockProofs.empty(headerId))
+    candidate.fields shouldBe empty
+    ModulusExtension.proofsMatchCommitment(extensionWith(Seq.empty), None) shouldBe true
+    ModulusExtension.proofsMatchCommitment(extensionWith(Seq.empty), Some(BlockProofs.empty(headerId))) shouldBe true
+  }
+
+  property("a mismatched proofs section is refused") {
+    val section = BlockProofs(headerId, Seq(goodProof))
+    val other = BlockProofs(headerId, Seq(Array[Byte](1, 2, 3)))
+    val ext = extensionWith(Seq(ModulusExtension.commitmentField(section.digest)))
+    ModulusExtension.proofsMatchCommitment(ext, Some(other)) shouldBe false
+  }
+
+  property("a commitment with no section supplied is refused") {
+    val section = BlockProofs(headerId, Seq(goodProof))
+    val ext = extensionWith(Seq(ModulusExtension.commitmentField(section.digest)))
+    ModulusExtension.proofsMatchCommitment(ext, None) shouldBe false
+  }
+
+  property("a non-empty section with no commitment is refused") {
+    ModulusExtension.proofsMatchCommitment(
+      extensionWith(Seq.empty), Some(BlockProofs(headerId, Seq(goodProof)))) shouldBe false
+  }
+
+  property("a commitment of the wrong width is ignored, not trusted") {
+    val ext = extensionWith(Seq((ModulusExtension.ProofsDigestKey, Array[Byte](1, 2, 3))))
+    ModulusExtension.proofsDigest(ext) shouldBe None
+  }
+
+  property("the Modulus key space does not collide with Ergo's") {
+    ModulusExtension.KeySpace should not be org.ergoplatform.modifiers.history.extension.Extension.SystemParametersPrefix
+    ModulusExtension.KeySpace should not be org.ergoplatform.modifiers.history.extension.Extension.InterlinksVectorPrefix
+    ModulusExtension.KeySpace should not be org.ergoplatform.modifiers.history.extension.Extension.ValidationRulesPrefix
+    ModulusExtension.ProofsDigestKey.length shouldBe org.ergoplatform.modifiers.history.extension.Extension.FieldKeySize
+    32 should be <= org.ergoplatform.modifiers.history.extension.Extension.FieldValueMaxSize
+  }
+}

@@ -6,7 +6,7 @@ import org.ergoplatform.wallet.protocol.Constants
 import sigma.ast.{ByteArrayConstant, ErgoTree}
 import sigmastate.interpreter.Interpreter.{ScriptEnv, VerificationResult}
 
-import scala.util.Try
+import scala.util.{Success, Try}
 
 /**
   * The Ergo interpreter with the Modulus predicate path in front of it.
@@ -39,7 +39,8 @@ import scala.util.Try
   * `docs/devnet-run.md`.
   */
 class ModulusInterpreter(params: BlockchainParameters,
-                         val predicateVerifier: PredicateVerifier)
+                         val predicateVerifier: PredicateVerifier,
+                         val proofResolver: ProofResolver = ProofResolver.empty)
   extends ErgoInterpreter(params) {
 
   override def verify(env: ScriptEnv,
@@ -47,11 +48,36 @@ class ModulusInterpreter(params: BlockchainParameters,
                       context: CTX,
                       proof: Array[Byte],
                       message: Array[Byte]): Try[VerificationResult] =
-    PredicateProposition.parse(exp.bytes) match {
-      case Some(commitment) if !isStorageRentSpend(context, proof) =>
-        verifyPredicate(commitment, context, proof)
+    PredicateProposition.parseVersioned(exp.bytes) match {
+      case Some((commitment, version)) if !isStorageRentSpend(context, proof) =>
+        spendingProof(version, proof) match {
+          case Some(bytes) => verifyPredicate(commitment, context, bytes)
+          case None        => Success((false, ModulusInterpreter.PredicateVerificationCost))
+        }
       case _ =>
         super.verify(env, exp, context, proof, message)
+    }
+
+  /**
+    * The proof this spend is actually offering.
+    *
+    * At [[PredicateProposition.VersionInline]] the input carries the proof. At
+    * [[PredicateProposition.VersionReferenced]] it carries the proof's digest and
+    * the bytes live in the block's [[BlockProofs]] section, so they are fetched
+    * through the resolver and checked against the digest that named them. A
+    * reference that cannot be resolved, or that resolves to bytes hashing to
+    * something else, yields `None` and the spend is refused.
+    */
+  private def spendingProof(version: Byte, proof: Array[Byte]): Option[Array[Byte]] =
+    version match {
+      case PredicateProposition.VersionInline =>
+        Some(proof)
+      case PredicateProposition.VersionReferenced if proof.length == PredicateCommitment.Length =>
+        proofResolver.resolve(proof).filter { bytes =>
+          java.util.Arrays.equals(BlockProofs.proofDigest(bytes), proof)
+        }
+      case _ =>
+        None
     }
 
   /**
@@ -98,9 +124,15 @@ object ModulusInterpreter {
     * latency and is revisited in Phase 4. */
   val PredicateVerificationCost: Long = ErgoInterpreter.interpreterInitCost.toLong
 
-  /** Build an interpreter using the verifier installed on this node. */
+  /** Build an interpreter using the verifier installed on this node, resolving
+    * referenced proofs from nothing. Suitable where no block proofs section is in
+    * hand; a referenced spend is then refused rather than guessed at. */
   def apply(params: BlockchainParameters): ModulusInterpreter =
-    new ModulusInterpreter(params, ModulusVerifier.active)
+    new ModulusInterpreter(params, ModulusVerifier.active, ProofResolver.empty)
+
+  /** Build an interpreter that resolves referenced proofs through `resolver`. */
+  def apply(params: BlockchainParameters, resolver: ProofResolver): ModulusInterpreter =
+    new ModulusInterpreter(params, ModulusVerifier.active, resolver)
 
   /** Public inputs from a context extension, or empty if the spend declares none.
     *
