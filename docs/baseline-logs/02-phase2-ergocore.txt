@@ -1,0 +1,241 @@
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/root/.ccr/java-truststore.p12 -Djavax.net.ssl.trustStorePassword=changeit -Djavax.net.ssl.trustStoreType=PKCS12 -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=44299 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+[info] welcome to sbt 1.11.1 (Private Build Java 1.8.0_502)
+[info] loading settings for project modulus-node-build from plugins.sbt...
+[info] loading project definition from /home/user/modulus-node/project
+[info] loading settings for project ergo from build.sbt...
+[info] loading settings for project avldb from build.sbt...
+[info] loading settings for project ergoCore from build.sbt...
+[info] loading settings for project ergoWallet from build.sbt...
+[info] set current project to ergo (in build file:/home/user/modulus-node/)
+[warn] there are 4 keys that are not used by any other settings/tasks:
+[warn]  
+[warn] * ThisBuild / publishMavenStyle
+[warn]   +- /home/user/modulus-node/ergo-wallet/build.sbt:22
+[warn] * ergo / IntegrationTest / semanticdbTargetRoot
+[warn]   +- /home/user/modulus-node/build.sbt:174
+[warn] * ergo / It2 / semanticdbTargetRoot
+[warn]   +- /home/user/modulus-node/build.sbt:305
+[warn] * ergo / Linux / configuration
+[warn]   +- /home/user/modulus-node/build.sbt:166
+[warn]  
+[warn] note: a setting might still be used by a command; to exclude a key from this `lintUnused` check
+[warn] either append it to `Global / excludeLintKeys` or call .withRank(KeyRanks.Invisible) on the key
+[info] Setting Scala version to 2.12.20 on 5 projects.
+[info] Reapplying settings...
+[info] set current project to ergo (in build file:/home/user/modulus-node/)
+[info] HeaderSerializationSpecification:
+[info] - Header simple parsing - block version 1
+[info] - Header simple parsing - block version 2
+[info] ReemissionRulesSpec:
+[info] - reemission rules test vectors !!! IGNORED !!!
+[info] - reemissionBoxProp - spending path
+[info] - reemissionBoxProp - merging path
+[info] PoPowHeaderSpec:
+[info] - Check interlinks proof should be true
+[info] - Check invalid interlinks proof should be false
+[info] ExtensionCandidateTest:
+[info] - proofFor should return a valid proof for an existing value
+[info] - batchProofFor should return a valid proof for a set of existing values
+[info] - batchProofFor should return None for a empty fields
+[info] ModePeerFeatureSpecification:
+[info] - additional bytes can be added
+[info] - serialization of too big byte array fails
+[info] ModulusPredicateSpec:
+[info] - PredicateCommitment accepts exactly 32 bytes
+[info] - PredicateCommitment rejects null rather than throwing
+[info] - PredicateCommitment compares by value and defends its bytes
+[info] - proposition round-trips and is fixed width
+[info] - parse returns None for non-Modulus bytes and never throws
+[info] - parse rejects a proposition with any header byte altered
+[info] - every proposition parses as UnparsedErgoTree with bytes preserved
+[info] - a Modulus box survives a stock ErgoBox round-trip with a stable id
+[info] - stub accepts exactly its vectors
+[info] - stub rejects a vector with any component changed
+[info] - stub does not let a proof cross between commitments
+[info] - rejectAll rejects everything, including nulls
+[info] DifficultyAdjustmentSpecification:
+[info] - nextRecalculationHeight vectors
+[info] - heightsForNextRecalculation vectors
+[info] - previousHeadersRequiredForRecalculation() should return correct heights required for recalculation
+[info] - previousHeadersRequiredForRecalculation() with Epoch = 1
+[info] - previousHeadersRequiredForRecalculation() should return previous block if there should not be difficulty recalculation
+[info] - previousHeadersRequiredForRecalculation() should return as much block heights as possible
+[info] - previousHeadersRequiredForRecalculation() should generate valid heights for calculate()
+[info] - calculate() should require correct heights
+[info] - calculate() should decrease difficulty if block time interval is higher than expected
+[info] - interpolate() vectors
+[info] - interpolate() for constant hashrate
+[info] - interpolate() for linear hashrate growth
+[info] - calculate() for different epoch lengths and constant hashrate
+[info] - calculate() for different epoch lengths and linear hashrate
+[info] DifficultySerializerSpecification:
+[info] - external vectors from BitcoinJ
+[info] LiteClientExamples:
+[info] - Example client code for tx proof
+[info] BlockTransactionsSpec:
+[info] - Correct Merkle proofs are generated
+[info] AutolykosPowSchemeSpec:
+[info] - generated solution should be valid
+[info] - calcN test vectors
+[info] - test vectors for first increase in N value (height 614,400)
+[info] - test vector - invalid solution
+[info] ErgoTransactionSpec:
+[info] - serialization vector
+[info] - context extension with neg id
+[info] - context extension with neg and pos ids
+[info] VotingSpecification:
+[info] - correct rule ids
+[info] - .toExtensionCandidate && .parseExtension
+[info] - ErgoValidationSettings toExtension/fromExtension roundtrip
+[info] - voting for non-existing parameter - before block version V4
+[info] - voting for non-existing parameter - on and after block version V4
+[info] - simple voting - start - conditions
+[info] - simple voting - decrease - start - conditions
+[info] - soft fork - w. activation
+[info] - soft fork - unsuccessful voting
+[info] - hardfork - v2 - activation
+java.lang.IllegalArgumentException: requirement failed
+	at scala.Predef$.require(Predef.scala:268)
+	at scorex.crypto.authds.avltree.batch.BatchAVLVerifier.$anonfun$reconstructedTree$1(BatchAVLVerifier.scala:228)
+	at scala.util.Try$.apply(Try.scala:213)
+	at scorex.crypto.authds.avltree.batch.BatchAVLVerifier.reconstructedTree$lzycompute(BatchAVLVerifier.scala:145)
+	at scorex.crypto.authds.avltree.batch.BatchAVLVerifier.reconstructedTree(BatchAVLVerifier.scala:145)
+	at scorex.crypto.authds.avltree.batch.BatchAVLVerifier.<init>(BatchAVLVerifier.scala:237)
+	at org.ergoplatform.modifiers.history.ADProofs.verify(ADProofs.scala:53)
+	at org.ergoplatform.modifiers.history.AdProofSpec.$anonfun$new$11(AdProofSpec.scala:109)
+	at org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85)
+	at org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:83)
+	at org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104)
+	at org.scalatest.Transformer.apply(Transformer.scala:22)
+	at org.scalatest.Transformer.apply(Transformer.scala:20)
+	at org.scalatest.propspec.AnyPropSpecLike$$anon$1.apply(AnyPropSpecLike.scala:224)
+	at org.scalatest.TestSuite.withFixture(TestSuite.scala:196)
+	at org.scalatest.TestSuite.withFixture$(TestSuite.scala:195)
+	at org.scalatest.propspec.AnyPropSpec.withFixture(AnyPropSpec.scala:876)
+	at org.scalatest.propspec.AnyPropSpecLike.invokeWithFixture$1(AnyPropSpecLike.scala:222)
+	at org.scalatest.propspec.AnyPropSpecLike.$anonfun$runTest$1(AnyPropSpecLike.scala:234)
+	at org.scalatest.SuperEngine.runTestImpl(Engine.scala:306)
+	at org.scalatest.propspec.AnyPropSpecLike.runTest(AnyPropSpecLike.scala:234)
+	at org.scalatest.propspec.AnyPropSpecLike.runTest$(AnyPropSpecLike.scala:216)
+	at org.scalatest.propspec.AnyPropSpec.runTest(AnyPropSpec.scala:876)
+	at org.scalatest.propspec.AnyPropSpecLike.$anonfun$runTests$1(AnyPropSpecLike.scala:267)
+	at org.scalatest.SuperEngine.$anonfun$runTestsInBranch$1(Engine.scala:413)
+	at scala.collection.immutable.List.foreach(List.scala:431)
+	at org.scalatest.SuperEngine.traverseSubNodes$1(Engine.scala:401)
+	at org.scalatest.SuperEngine.runTestsInBranch(Engine.scala:396)
+	at org.scalatest.SuperEngine.runTestsImpl(Engine.scala:475)
+	at org.scalatest.propspec.AnyPropSpecLike.runTests(AnyPropSpecLike.scala:267)
+	at org.scalatest.propspec.AnyPropSpecLike.runTests$(AnyPropSpecLike.scala:266)
+	at org.scalatest.propspec.AnyPropSpec.runTests(AnyPropSpec.scala:876)
+	at org.scalatest.Suite.run(Suite.scala:1114)
+	at org.scalatest.Suite.run$(Suite.scala:1096)
+	at org.scalatest.propspec.AnyPropSpec.org$scalatest$propspec$AnyPropSpecLike$$super$run(AnyPropSpec.scala:876)
+	at org.scalatest.propspec.AnyPropSpecLike.$anonfun$run$1(AnyPropSpecLike.scala:271)
+	at org.scalatest.SuperEngine.runImpl(Engine.scala:535)
+	at org.scalatest.propspec.AnyPropSpecLike.run(AnyPropSpecLike.scala:271)
+	at org.scalatest.propspec.AnyPropSpecLike.run$(AnyPropSpecLike.scala:270)
+	at org.scalatest.propspec.AnyPropSpec.run(AnyPropSpec.scala:876)
+	at org.scalatest.tools.Framework.org$scalatest$tools$Framework$$runSuite(Framework.scala:321)
+	at org.scalatest.tools.Framework$ScalaTestTask.execute(Framework.scala:517)
+	at sbt.TestRunner.runTest$1(TestFramework.scala:153)
+	at sbt.TestRunner.run(TestFramework.scala:168)
+	at sbt.TestFramework$$anon$3$$anonfun$$lessinit$greater$1.$anonfun$apply$1(TestFramework.scala:336)
+	at sbt.TestFramework$.sbt$TestFramework$$withContextLoader(TestFramework.scala:296)
+	at sbt.TestFramework$$anon$3$$anonfun$$lessinit$greater$1.apply(TestFramework.scala:336)
+	at sbt.TestFramework$$anon$3$$anonfun$$lessinit$greater$1.apply(TestFramework.scala:336)
+	at sbt.TestFunction.apply(TestFramework.scala:348)
+	at sbt.Tests$.processRunnable$1(Tests.scala:475)
+	at sbt.Tests$.$anonfun$makeSerial$1(Tests.scala:481)
+	at sbt.std.Transform$$anon$3.$anonfun$apply$2(Transform.scala:47)
+	at sbt.std.Transform$$anon$4.work(Transform.scala:69)
+	at sbt.Execute.$anonfun$submit$2(Execute.scala:283)
+	at sbt.internal.util.ErrorHandling$.wideConvert(ErrorHandling.scala:24)
+	at sbt.Execute.work(Execute.scala:292)
+	at sbt.Execute.$anonfun$submit$1(Execute.scala:283)
+	at sbt.ConcurrentRestrictions$$anon$4.$anonfun$submitValid$1(ConcurrentRestrictions.scala:265)
+	at sbt.CompletionService$$anon$2.call(CompletionService.scala:65)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:266)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:511)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:266)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1149)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:624)
+	at java.lang.Thread.run(Thread.java:750)
+[info] AdProofSpec:
+[info] - verify should be success in simple case
+[info] - verify should be failed if first operation is missed
+[info] - verify should be failed if last operation is missed
+[info] - verify should be failed if there are more operations than expected
+[info] - verify should be failed if there are illegal operation
+[info] - verify should be failed if there are operations in different order
+[info] - verify should be failed if there are more proof bytes that needed !!! IGNORED !!!
+[info] - verify should be failed if there are less proof bytes that needed
+[info] - verify should be failed if there are different proof bytes
+[info] - proof is deterministic
+[info] SerializationCoreTests:
+[info] - Header serialization
+[info] - ErgoStateContext serialization
+[info] - Extension serialization
+[info] - ErgoTransactionGen serialization
+[info] - ErgoTransaction .bytes
+[info] - ErgoSyncInfo v1 serialization
+[info] - ErgoSyncInfo v2 serialization
+[info] - ErgoHeader serialization
+[info] - BlockTransactions serialization
+[info] - ADProofs serialization
+[info] - ModeFeature serialization
+[info] - ErgoValidationSettings serialization
+[info] - ErgoValidationSettingsUpdate serialization
+[info] ContextExtensionSpec:
+[info] - ContextExtension deserialization rejects negative var id
+[info] - ContextExtension serialization writes var id byte raw
+[info] - ContextExtension valid ids round-trip
+[info] - ErgoTransaction parsing rejects negative context extension var id
+[info] JsonSerializationCoreSpec:
+[info] - ErgoBox should be converted into json correctly
+[info] - TrackedBox should be serialized to json
+[info] - json-encoded dlog secret is always about 32 bytes
+[info] - dlog secret roundtrip
+[info] - dht secret roundtrip
+[info] - secret proof decoder should reject invalid hex without throwing
+[info] LaunchParametersSpec:
+[info] - MainnetLaunchParameters should have default block version
+[info] - MainnetLaunchParameters should have empty validation settings update
+[info] - MainnetLaunchParameters should have height 0
+[info] - TestnetLaunchParameters should have block version set to Interpreter60Version
+[info] - TestnetLaunchParameters should have validation settings update with rules 215 and 409
+[info] - TestnetLaunchParameters should have empty status updates
+[info] - TestnetLaunchParameters should have height 0
+[info] - DevnetLaunchParameters should have block version set to Interpreter50Version
+[info] - DevnetLaunchParameters should have empty validation settings update
+[info] - DevnetLaunchParameters should have height 0
+[info] - Devnet60LaunchParameters should have block version set to Interpreter60Version
+[info] - Devnet60LaunchParameters should have empty validation settings update
+[info] - Devnet60LaunchParameters should have height 0
+[info] - all launch parameters should have valid height
+[info] - TestnetLaunchParameters should differ from MainnetLaunchParameters
+[info] - Devnet60LaunchParameters should have same block version as TestnetLaunchParameters
+[info] - DevnetLaunchParameters should have different block version than Devnet60LaunchParameters
+[info] - parameters table should contain BlockVersion for all launch parameters
+[info] HandshakeSpecification:
+[info] - handshake test vectors
+[info] PeerSpecSerializerSpec:
+[info] - All variants of peer spec should be serialized and deserialized successfully
+[info] ModifierErrorSpec:
+[info] - ParentHeaderNotFoundError should extend RecoverableModifierError
+[info] - ParentHeaderNotFoundError should not be fatal
+[info] - ParentHeaderNotFoundError should store parent header id
+[info] - ParentHeaderNotFoundError message should contain parent id
+[info] - ParentHeaderNotFoundError should have correct modifierId and modifierTypeId
+[info] - ParentHeaderNotFoundError should be a NoStackTrace exception
+[info] - ParentHeaderNotFoundError info should indicate recoverable failure
+[info] - MalformedModifierError should be fatal
+[info] - RecoverableModifierError should not be fatal
+[info] - MultipleErrors should be fatal if any contained error is fatal
+[info] - ModifierError info should contain correct fatality indicator
+[info] Run completed in 9 seconds, 679 milliseconds.
+[info] Total number of tests run: 120
+[info] Suites: completed 21, aborted 0
+[info] Tests: succeeded 120, failed 0, canceled 0, ignored 2, pending 0
+[info] All tests passed.
+[success] Total time: 11 s, completed Sep 12, 2026 4:59:24 PM
+SBT_EXIT=0
