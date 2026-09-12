@@ -24,3 +24,23 @@ as the binary artifact `org.scorexfoundation:sigma-state_2.12:6.0.6`.
 No source changes were made in Phase 0. The table entry above records only the
 repository topology, so that a later reader can reproduce the exact diff against
 mainline with `git diff upstream-master..main`.
+
+## Phase 1 notes
+
+No source changes were made in Phase 1 either. `docs/ergo-surgery-map.md` is the
+deliverable and `docs/probes/` holds the four programs behind its executed claims.
+
+Two findings from the map are recorded here in advance, because they are deviations
+Modulus will be *forced* to make and the reasoning should not be rediscovered later.
+Neither is applied yet.
+
+- **Pending, consensus-affecting.** Ergo's soft-fork handler turns an unparsable box
+  proposition into `TrueSigmaProp`, i.e. anyone-can-spend, whenever the validation
+  rule that rejected it has been disabled by vote
+  (`Interpreter.propositionFromErgoTree`). If Modulus stores predicate commitments in
+  the script slot, that path must be closed or the commitment must move. See surgery
+  map section 2.4.
+- **Pending, consensus-affecting.** Storage rent is implemented inside
+  `ErgoInterpreter.verify`, not beside it. Any replacement of that method must carry
+  `checkExpiredBox` and its empty-proof discriminator across deliberately, or storage
+  rent disappears silently. See surgery map section 5.1.
