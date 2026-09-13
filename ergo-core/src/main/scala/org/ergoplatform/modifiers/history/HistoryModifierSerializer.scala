@@ -3,6 +3,7 @@ package org.ergoplatform.modifiers.history
 import org.ergoplatform.modifiers.BlockSection
 import org.ergoplatform.modifiers.history.extension.{Extension, ExtensionSerializer}
 import org.ergoplatform.modifiers.history.header.{Header, HeaderSerializer}
+import org.ergoplatform.modulus.{BlockProofs, BlockProofsSerializer}
 import org.ergoplatform.serialization.ErgoSerializer
 import scorex.util.serialization.{Reader, Writer}
 
@@ -22,6 +23,9 @@ object HistoryModifierSerializer extends ErgoSerializer[BlockSection] {
       case m: Extension =>
         w.put(Extension.modifierTypeId)
         ExtensionSerializer.serialize(m, w)
+      case m: BlockProofs =>
+        w.put(BlockProofs.modifierTypeId)
+        BlockProofsSerializer.serialize(m, w)
       case m =>
         throw new Error(s"Serialization for unknown modifier: $m")
     }
@@ -37,6 +41,8 @@ object HistoryModifierSerializer extends ErgoSerializer[BlockSection] {
         BlockTransactionsSerializer.parse(r)
       case Extension.`modifierTypeId` =>
         ExtensionSerializer.parse(r)
+      case BlockProofs.`modifierTypeId` =>
+        BlockProofsSerializer.parse(r)
       case m =>
         throw new Error(s"Deserialization for unknown type byte: $m")
     }

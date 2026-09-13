@@ -80,6 +80,15 @@ object ExtensionTypeId extends BlockSectionTypeId {
 }
 
 /**
+  * Block section carrying the zkFOL proofs the block's predicate spends are
+  * answered by, for spends that reference a proof rather than inlining it.
+  * Prunable like [[ProofsTypeId]]: needed once, at validation, never again.
+  */
+object BlockProofsTypeId extends BlockSectionTypeId {
+  override val value: Value = fromByte(110)
+}
+
+/**
   * Unconfirmed transactions sent outside blocks
   */
 object TransactionTypeId extends AuxiliaryTypeId {

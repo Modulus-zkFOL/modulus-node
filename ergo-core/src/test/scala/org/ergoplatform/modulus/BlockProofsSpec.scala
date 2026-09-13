@@ -1,6 +1,10 @@
 package org.ergoplatform.modulus
 
 import org.ergoplatform.modifiers.mempool.{ErgoTransaction, UnsignedErgoTransaction}
+import org.ergoplatform.modifiers.BlockProofsTypeId
+import org.ergoplatform.modifiers.history.{ADProofs, BlockTransactions, HistoryModifierSerializer}
+import org.ergoplatform.modifiers.history.extension.Extension
+import org.ergoplatform.modifiers.history.header.Header
 import org.ergoplatform.settings.Algos
 import org.ergoplatform.utils.ErgoCorePropertyTest
 import org.ergoplatform.{ErgoBox, ErgoBoxCandidate, Input}
@@ -238,5 +242,55 @@ class BlockProofsSpec extends ErgoCorePropertyTest {
       val ok = h.copy(version = 2, unparsedBytes = bytes)
       HeaderSerializer.parseBytes(HeaderSerializer.toBytes(ok)).hasProofs shouldBe true
     }
+  }
+}
+
+/**
+  * The section as the network and the history store see it.
+  *
+  * A section nothing can ask for and nothing can write to disk is a section
+  * that never arrives, so registration is worth a test of its own rather than
+  * a reading of three call sites.
+  */
+class BlockProofsRoutingSpec extends ErgoCorePropertyTest {
+
+  private val headerId: ModifierId = ModifierId @@ ("a7" * 32)
+
+  private def section(proofs: Seq[Array[Byte]]): BlockProofs =
+    BlockProofs(headerId, proofs)
+
+  property("a proofs section round trips through the history modifier serializer") {
+    forAll(Gen.choose(0, 6)) { n =>
+      val proofs = (0 until n).map(i => Array.tabulate[Byte](32 + i)(j => (i * 31 + j).toByte))
+      val original = section(proofs)
+      val bytes = HistoryModifierSerializer.toBytes(original)
+      val parsed = HistoryModifierSerializer.parseBytes(bytes)
+
+      // The type byte has to lead, or the parser cannot tell it from an Extension.
+      bytes.head shouldBe BlockProofs.modifierTypeId
+      parsed shouldBe a[BlockProofs]
+      val back = parsed.asInstanceOf[BlockProofs]
+      back.headerId shouldBe original.headerId
+      back.proofs.map(_.toSeq) shouldBe proofs.map(_.toSeq)
+      back.id shouldBe original.id
+    }
+  }
+
+  property("the proofs section type is its own, not one of Ergo's") {
+    val taken = Seq(
+      Header.modifierTypeId,
+      BlockTransactions.modifierTypeId,
+      ADProofs.modifierTypeId,
+      Extension.modifierTypeId
+    )
+    taken should not contain BlockProofs.modifierTypeId
+    BlockProofs.modifierTypeId shouldBe BlockProofsTypeId.value
+  }
+
+  property("an empty section still round trips, because a block may have no referenced proofs") {
+    val empty = section(Seq.empty)
+    val back = HistoryModifierSerializer.parseBytes(HistoryModifierSerializer.toBytes(empty))
+    back.asInstanceOf[BlockProofs].proofs shouldBe empty.proofs
+    back.id shouldBe empty.id
   }
 }

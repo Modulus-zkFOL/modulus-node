@@ -1,6 +1,6 @@
 package org.ergoplatform.modulus
 
-import org.ergoplatform.modifiers.{NetworkObjectTypeId, NonHeaderBlockSection}
+import org.ergoplatform.modifiers.{BlockProofsTypeId, NetworkObjectTypeId, NonHeaderBlockSection}
 import org.ergoplatform.serialization.ErgoSerializer
 import org.ergoplatform.settings.Algos
 import scorex.crypto.hash.Digest32
@@ -51,7 +51,7 @@ object BlockProofs {
 
   /** Section type id for the wire. Ergo uses 101 header, 102 transactions,
     * 104 AD proofs, 108 extension; 110 is free and is Modulus's. */
-  val modifierTypeId: NetworkObjectTypeId.Value = NetworkObjectTypeId.fromByte(110)
+  val modifierTypeId: NetworkObjectTypeId.Value = BlockProofsTypeId.value
 
   /** Digest of a single proof, which is how a transaction names it. */
   def proofDigest(proof: Array[Byte]): Digest32 = Algos.hash(proof)
