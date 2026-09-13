@@ -606,19 +606,55 @@ Putting Elixir on the node does not help. Deriving the spec requires the
 witness, and only the spender has it; a node that tried would be proving, not
 verifying.
 
-### What has to change, and where
+### What changed, and where `[E]`
 
-Not in the node, and not in the transport. In `lib/zkfol/uair.ex`:
+Not in the node, and not in the transport. In `lib/zkfol/uair.ex`, on zkFOL
+`fcae385`: `Uair.emit/4` now takes the trace length as an input and refuses a
+witness that does not stand at it, with a typed
+`{:witness_length_not_declared, _}`. `Zkfol.Prover.prove/3` passes it through as
+`:len`.
 
-1. **Fix the trace height per predicate** rather than sizing it to the witness,
-   so `num_vars` and the column count stop moving. Padding already exists.
-2. **Get the claim out of the shift list.** The claimed `n` must be public data
-   the verifier reads and the node can compare against the spend, not a
-   structural field the spender picks.
+That one input pins everything structural, because every moving part was
+downstream of the length. Pinning `len` pins `num_vars`; `num_vars` pins the `mu`
+bit rows `Composed.lower/3` allocates per dynamic pointer, which is one extra
+committed column and 24 extra ops per doubling of the trace `[E]`; that pins the
+column count and the program. The region shift still carries the length, and that
+is now correct rather than dangerous, because the length is the box's to declare
+instead of the spender's to imply.
 
-Do those two and the spec becomes predicate-determined, the 32 bytes can digest
-it, and everything downstream is ordinary engineering: one JNI entry point and a
-canonical spec encoding.
+Two things this mapping turned up that the plan above had wrong.
 
-Until then, no transport is safe, because every one of them lets the spender
-choose what was proved.
+**The program was never predicate-determined in general.** `:len` is an AST leaf
+that `resolve/4` substitutes as a literal, and it reaches the program by three
+routes: a pointer read's cube index, a naturality in `lib/zkfol/nodes.ex`, and the
+relational surface directly, where a user may simply write `len`. `[E]` One
+pointer predicate at trace lengths 5 and 7 emits program constants
+`[-1,5,2,4,-2,1]` and `[-1,7,2,4,-2,5,3,1]`, 451 ops against 859. The earlier
+claim that the program was stable held for the predicates probed, not for the
+emitter.
+
+**The shift list is verifier-visible, demonstrated rather than argued.** `[E]`
+Forging one unused duplicate shift onto an otherwise valid UAIR turns a passing
+proof into `verifier_rejected`; a shift amount equal to the cube height panics
+inside the pinned zinc instead.
+
+### What a fixed spec does not settle
+
+Determinism was half the problem and the smaller half. `[E]` `hop(5)` and
+`hop(16)` already emit byte-identical specs, all nine spec lines, differing only
+in cells, which is exactly what a declared length now buys every predicate. They
+are still two different statements. What separates them is a cell, and a cell is
+committed, so it is the prover's. A box that pins only the spec is opened by
+either.
+
+The claim is what lifts it. Emitted with a claim on that cell, `n` heads a public
+column: `num_public` becomes 1, the column reads `[5, 1, 1, …]` against
+`[16, 1, 1, …]`, and the verifier holds it in the clear and absorbs it into its
+own transcript rather than taking the prover's word `[S]`. So the box must commit
+to the spec **and** the claim, and the node must compare the public column
+against the box. The first is now well defined; the second is node work and is
+not written.
+
+What remains for Phase 4 is therefore what it always was, minus the blocker: a
+canonical spec encoding, a digest the box can carry, one JNI entry point, and the
+public-column check on the spend.
