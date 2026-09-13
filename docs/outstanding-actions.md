@@ -207,13 +207,23 @@ submitting garbage is not free. The default `maxBlockCost` of 1000000 admits
 about 4 MB of proof per block, about 400 ms of verification at the worst measured
 rate, which leaves room for hardware slower than the machine measured.
 
-## 6. Run the Docker integration suites
+## 6. ~~Run the Docker integration suites~~ Done
 
-Ergo's `it:test` and `it2:test` have never run, at baseline or since, because the
-Docker daemon is unreachable in the build container `[E]`. They cover fork
-resolution, deep rollback and long chain sync, which is where a validation change
-is most likely to bite. The three node devnet in `docs/devnet-run.md` is a
-substitute, not a replacement.
+Run 2026-09-13. **12 of 13 passed**, including `DeepRollBackSpec` and
+`PrunedDigestNodeSync2Spec`, which are the ones a validation change is most
+likely to bite. `UtxoStateNodesSyncSpec` failed in the full run and **passed in
+isolation**, with all four nodes agreeing on header `f567af22`, which is the
+exact assertion that had failed. Ten suites each starting three or four
+containers on a four core box is the likely cause. Not proven: that would need
+the same run on `upstream-master`.
+
+Two things were needed and neither is discoverable from the error it gives you.
+`dockerd` has to be started behind `HTTPS_PROXY` or it connects directly,
+bypasses the environment's allowlist, and dies pulling image layers with a 403
+after the manifest has already succeeded. And sbt needs `DOCKER_BUILDKIT=0`,
+because Docker 29 builds through buildkit into the containerd image store and
+`sbt-docker` parses the legacy output, so the build succeeds and tagging then
+fails with `No such image`. Both are written into `docs/devnet-run.md`.
 
 ## 7. ~~Drive a real predicate end to end~~ Done
 
