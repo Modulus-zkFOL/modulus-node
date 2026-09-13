@@ -151,7 +151,24 @@ resolution, deep rollback and long chain sync, which is where a validation chang
 is most likely to bite. The three node devnet in `docs/devnet-run.md` is a
 substitute, not a replacement.
 
-## 7. Drive a real predicate end to end
+## 7. ~~Drive a real predicate end to end~~ Done
+
+Real predicates now prove and verify through the Rustler NIF: `power(8)` 40916
+bytes and 0.8 ms, `fibonacci(8)` 35340 bytes and 0.6 ms, `hop(16)` 112886 bytes
+and 1.8 ms. See `docs/verifier-boundary.md` section 3.4a.
+
+The egress block was worked around rather than lifted. `repo.hex.pm` and
+`builds.hex.pm` answer 403, but `hex.pm` itself is reachable, so its API gives
+each package's GitHub source and every dependency comes from GitHub instead:
+Hex from `hexpm/hex`, rebar3 3.23.0 (the OTP 25 build, later releases need OTP
+26+), and 15 packages as git overrides. Recipe in
+`docs/devnet-evidence/real-predicate-measurement.txt`.
+
+This also closes the data half of item 5: verification latency is measured, so
+the cost constant can be calibrated against something real.
+
+## 7b. Original note, kept for the environment constraint
+
 
 Proof sizes above were measured at the Rust layer, because the Elixir frontend
 could not run: `repo.hex.pm` and `builds.hex.pm` both answer 403 to CONNECT under

@@ -146,3 +146,24 @@ handoff, including the one design decision still open: whether the section is
 committed through a reserved `Extension` key, which needs no header change, or
 through a new `Header.proofsRoot`, which is structurally correct but changes the
 PoW preimage.
+
+
+## Measured on real predicates
+
+The proof sizes recorded above came from a synthetic trace at the Rust layer,
+because the Elixir frontend could not be built. It can now, and real predicates
+confirm them `[E]`:
+
+| predicate | proof_bytes | verify_ms |
+|---|---|---|
+| `power(8)` | 40916 | 0.8 |
+| `fibonacci(8)` | 35340 | 0.6 |
+| `hop(16)` | 112886 | 1.8 |
+
+The roughly 40 KiB floor is real, and a 231 step predicate already exceeds the
+65535 byte input proof field, which is what rows 13 to 18 exist to solve.
+
+Verification latency is the good news: 0.6 to 1.8 ms, inside the single digit
+millisecond budget the `PredicateVerifier` contract assumes, so the flat cost of
+10000 in row 9 can now be calibrated against a measurement rather than a guess.
+That calibration is not done; the number is unchanged.

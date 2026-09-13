@@ -1,0 +1,19 @@
+RESULT power(8): proof_bytes=40916 prove_ms=4.0 verify_ms=0.8 backend=zinc-plus-7cf72c4 program=179
+RESULT fibonacci(8): proof_bytes=35340 prove_ms=2.5 verify_ms=0.6 backend=zinc-plus-7cf72c4 program=187
+RESULT hop(16): proof_bytes=112886 prove_ms=2.8 verify_ms=1.8 backend=zinc-plus-7cf72c4 program=231
+EXIT=0
+
+Provenance
+  zkFOL          b6866d60257f9ee03ea8ea93a3ffe962024f5061
+  zinc-plus      b87cbc7cdfa226821a7dfb43b0530699b803be9f (backend reports zinc-plus-7cf72c4)
+  Elixir         1.18.4 on Erlang/OTP 25
+  rustc          1.91.0, cargo release, parallel on, simd off
+  host           Intel Xeon @ 2.80GHz, 4 cores, 16 GiB (docs/baseline.md section 3)
+  path           Examples.EBench.measurement/4 -> Uair.emit -> Prover.prove_uair
+                 through the real Rustler NIF, not a synthetic trace
+
+Note
+  Examples.EBench.measured_fibonacci(32), the default, refuses before proving:
+    {:error, Zkfol.Witness, {:heap_exhausted, "the derivation exceeded 256000000 heap words"}}
+  A typed refusal from the AL derivation, not a prover failure. Predicate size is
+  bounded by derivation memory well before proof size becomes the binding limit.

@@ -26,9 +26,8 @@ defensively copies and compares by value. It is a type rather than a raw
 that consensus depends on.
 
 **Latency budget: single digit milliseconds per call on commodity hardware.**
-That is a design constraint taken from the project brief, not a measurement.
-Nothing in this repository has yet verified a real zkFOL proof, and no figure
-here should be quoted as one.
+Taken from the project brief as a constraint, and since met: real predicates
+verify in 0.6 to 1.8 ms (section 3.4a).
 
 ### 1.1 The contract, and why each clause is load bearing
 
@@ -309,6 +308,47 @@ A minimal Modulus spend, one input and one output:
 
 A 32-byte-commitment box is 73 bytes end to end, confirmed through the real box
 serializer with a stable box id `[E]`.
+
+### 3.4a Measured on real predicates `[E]`
+
+The figures in 3.5 were measured at the Rust layer against a synthetic trace,
+because the Elixir frontend could not run. It can now, and the real numbers
+confirm them.
+
+| predicate | program steps | proof_bytes | prove_ms | verify_ms | fits 65535? |
+|---|---|---|---|---|---|
+| `power(8)` | 179 | 40916 | 4.0 | **0.8** | yes |
+| `fibonacci(8)` | 187 | 35340 | 2.5 | **0.6** | yes |
+| `hop(16)` | 231 | **112886** | 2.8 | **1.8** | **no** |
+
+Proved and verified through `Examples.EBench.measurement/4`, so `Uair.emit` then
+`Prover.prove_uair` through the real Rustler NIF. Backend `zinc-plus-7cf72c4`.
+Raw capture in `docs/devnet-evidence/real-predicate-measurement.txt`.
+
+Three things this settles.
+
+**Verification is comfortably inside budget.** 0.6 to 1.8 ms against the single
+digit millisecond constraint in section 1. The contract holds and so does the
+JNI choice in section 2.
+
+**The synthetic figures were sound.** The Rust-layer estimate for a small trace
+was 40680 bytes; real `power(8)` is 40916. The roughly 40 KiB floor is a property
+of the proof system, not of the measuring harness.
+
+**The input proof field is unusable, confirmed on a real predicate.** `hop(16)`
+is a small program, 231 steps, and produces 112886 bytes, well past the 65535
+ceiling. This is why the proofs move to their own block section.
+
+One further limit surfaced, unrelated to proof size. The default
+`measured_fibonacci(32)` refuses before proving at all:
+
+```
+{:error, Zkfol.Witness, {:heap_exhausted, "the derivation exceeded 256000000 heap words"}}
+```
+
+A typed refusal from the AL derivation rather than a prover failure. Predicate
+size is bounded by derivation memory well before proof size binds, which matters
+when sizing a real contract.
 
 ### 3.5 The constraint this format inherits, now measured
 
