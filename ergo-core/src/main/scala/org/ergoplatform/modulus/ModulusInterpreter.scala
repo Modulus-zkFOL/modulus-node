@@ -127,14 +127,33 @@ class ModulusInterpreter(params: BlockchainParameters,
       context.extension.values.contains(Constants.StorageIndexVarId) &&
       context.preHeader.height - context.self.creationHeight >= Constants.StoragePeriod
 
-  /** Answer a predicate spend, priced by proof length. Never consults the ErgoTree. */
+  /**
+    * Answer a predicate spend, priced by proof length. Never consults the ErgoTree.
+    *
+    * The statement is checked against the box before the verifier is consulted, and
+    * that ordering is the rule rather than an optimisation. A verifier answers
+    * "does this proof establish this statement", which is a different question from
+    * "is this the statement the box was locked to". Only [[ModulusStatement.pins]]
+    * answers the second, and without it a spender proves whatever they like and
+    * spends a box that meant something else. So it is here, ahead of every verifier
+    * and outside the reach of which one a chain names.
+    *
+    * A statement that does not match is refused at [[ModulusInterpreter.PredicateBaseCost]],
+    * the same as a malformed proof: the work of reading the extension and hashing it
+    * was still done, and a spender who submits mismatched statements should not do so
+    * for free.
+    */
   private def verifyPredicate(commitment: PredicateCommitment,
                               context: CTX,
                               proof: Array[Byte]): Try[VerificationResult] =
     Try {
-      val publicInputs = ModulusInterpreter.publicInputs(context.extension.values)
-      val ok = predicateVerifier.verify(commitment, publicInputs, proof)
-      (ok, ModulusInterpreter.predicateVerificationCost(proof.length))
+      val statement = ModulusInterpreter.publicInputs(context.extension.values)
+      if (!ModulusStatement.pins(commitment, statement)) {
+        (false, ModulusInterpreter.PredicateBaseCost)
+      } else {
+        val ok = predicateVerifier.verify(commitment, statement, proof)
+        (ok, ModulusInterpreter.predicateVerificationCost(proof.length))
+      }
     }
 }
 

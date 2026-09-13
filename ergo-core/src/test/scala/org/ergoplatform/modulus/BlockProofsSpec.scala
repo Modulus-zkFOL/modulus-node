@@ -32,8 +32,8 @@ class BlockProofsSpec extends ErgoCorePropertyTest {
   import org.ergoplatform.utils.ErgoCoreTestConstants._
 
   private val BoxValue = 1000000000L
-  private val commitment = PredicateCommitment.fromBytes(Array.tabulate[Byte](32)(i => (i + 1).toByte)).get
   private val publicInputs = Array[Byte](1, 2, 3, 4)
+  private val commitment = ModulusStatement.commitmentOf(publicInputs)
   private val goodProof = Array.tabulate[Byte](4096)(i => (i * 7).toByte)
   private val headerId = ModifierId @@ ("ab" * 32)
 

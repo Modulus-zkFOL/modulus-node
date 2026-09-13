@@ -31,9 +31,13 @@ class ModulusValidationSpec extends ErgoCorePropertyTest {
   import org.ergoplatform.utils.ErgoCoreTestConstants._
 
   private val BoxValue = 1000000000L
-  private val commitment = PredicateCommitment.fromBytes(Array.tabulate[Byte](32)(i => (i + 1).toByte)).get
-  private val otherCommitment = PredicateCommitment.fromBytes(Array.fill[Byte](32)(9)).get
   private val publicInputs = Array[Byte](1, 2, 3, 4)
+
+  // The box is locked to the statement, so the commitment is that statement's digest
+  // rather than an arbitrary 32 bytes: ModulusInterpreter refuses a spend whose
+  // extension does not hash to what the box carries, before any verifier is consulted.
+  private val commitment = ModulusStatement.commitmentOf(publicInputs)
+  private val otherCommitment = PredicateCommitment.fromBytes(Array.fill[Byte](32)(9)).get
   private val goodProof = Array.tabulate[Byte](64)(i => (i * 3).toByte)
 
   private def withVersions[T](f: => T): T = VersionContext.withVersions(3.toByte, 0.toByte)(f)
@@ -162,6 +166,51 @@ class ModulusValidationSpec extends ErgoCorePropertyTest {
     val rentShaped = ContextExtension(Map(127.toByte -> sigma.ast.ShortConstant(0)))
     validate(boxLockedBy(modulusTree(commitment)), Array.emptyByteArray, rentShaped)
       .isSuccess shouldBe false
+  }
+
+  ///////////////////////////////////////////////////////////
+  //          The statement pinned to the box              //
+  ///////////////////////////////////////////////////////////
+
+  // A verifier that says yes to a triple whose statement does not hash to its
+  // commitment. Nothing stops someone registering one: a verifier answers "does this
+  // proof establish this statement", and whether that is the statement the box was
+  // locked to is not its question. These check that it is asked anyway, ahead of the
+  // verifier, where no registration can reach it.
+  private val permissiveVerifier =
+    TestVectorPredicateVerifier((otherCommitment, publicInputs, goodProof))
+
+  private def validateWith(v: PredicateVerifier, box: ErgoBox, proof: Array[Byte],
+                           ext: ContextExtension): Try[Int] =
+    withVersions {
+      spend(box, proof, ext).statefulValidity(IndexedSeq(box), IndexedSeq.empty, emptyStateContext)(
+        new ModulusInterpreter(emptyStateContext.currentParameters, v))
+    }
+
+  property("a statement that does not hash to the box is refused, verifier notwithstanding") {
+    // The verifier would admit this exact triple.
+    permissiveVerifier.verify(otherCommitment, publicInputs, goodProof) shouldBe true
+    // The box is not locked to that statement, so the spend dies before it is asked.
+    validateWith(permissiveVerifier, boxLockedBy(modulusTree(otherCommitment)), goodProof,
+      inputsExtension(publicInputs)).isSuccess shouldBe false
+  }
+
+  property("altering one byte of the statement unpins it from the box") {
+    val altered = publicInputs.clone(); altered(0) = (altered(0) + 1).toByte
+    ModulusStatement.pins(commitment, publicInputs) shouldBe true
+    ModulusStatement.pins(commitment, altered) shouldBe false
+    validate(boxLockedBy(modulusTree(commitment)), goodProof,
+      inputsExtension(altered)).isSuccess shouldBe false
+  }
+
+  property("the commitment of a statement pins that statement and no other") {
+    ModulusStatement.pins(ModulusStatement.commitmentOf(publicInputs), publicInputs) shouldBe true
+    ModulusStatement.pins(ModulusStatement.commitmentOf(Array.emptyByteArray), publicInputs) shouldBe false
+  }
+
+  property("pinning is total: a null statement is answered, not thrown at") {
+    ModulusStatement.pins(commitment, null) shouldBe false
+    ModulusStatement.pins(null, publicInputs) shouldBe false
   }
 
   ///////////////////////////////////////////////////////////
