@@ -375,3 +375,36 @@ Stated so they are not mistaken for finished work.
    prefix needs an encoder change and sign-off.
 5. **The stub is file-driven and unauthenticated.** Every node must be given the
    same `modulus-test-vectors.txt` by hand. Divergent files mean divergent chains.
+
+
+## Running the harness after the toolchain moved on
+
+Two things this repository's age makes necessary, neither discoverable from the
+error they produce. Both measured 2026-09-13 against Docker 29.3.1.
+
+1. **`dockerd` must run behind the egress proxy.** Started plain it connects
+   directly, bypasses the environment's allowlist, and dies pulling image layers
+   with a 403 from `production.cloudfront.docker.com` after the manifest fetch
+   has already succeeded:
+
+   ```
+   env HTTPS_PROXY="$HTTPS_PROXY" SSL_CERT_FILE=/root/.ccr/ca-bundle.crt dockerd &
+   ```
+
+2. **`DOCKER_BUILDKIT=0` for the integration suites.** Docker 29 builds through
+   buildkit into the containerd image store, which exports a manifest list rather
+   than a legacy image id. `sbt-docker` parses the old format, so the build
+   succeeds and then tagging fails with `No such image: sha256:...`. The legacy
+   builder prints `Successfully built <id>` and tags cleanly:
+
+   ```
+   DOCKER_BUILDKIT=0 sbt it:test
+   ```
+
+## A note on the files in `devnet/`
+
+`.gitignore` carries `devnet` from upstream Ergo, where it names a node's data
+directory. Our harness collided with that name, so the scripts here are tracked
+by force-add and `devnet/ergo.log` and any node data directory stay ignored.
+**A new file added to `devnet/` will be silently untracked** unless it is
+force-added too. Renaming the harness directory would remove the trap.
