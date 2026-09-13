@@ -7,11 +7,13 @@ import java.util.zip.{DataFormatException, Deflater, Inflater}
   * DEFLATE, applied to a spending proof.
   *
   * A Zinc+ proof is mostly wide integers whose high limbs are zero at the cell
-  * widths we use, so it compresses about 2.5x (measured: zkFOL
-  * `analysis/PROOF_SIZE.md`). That ratio is the difference between a proof
-  * riding in the input's spending proof field, which Ergo caps at 65535 bytes,
-  * and having to travel in the block's [[BlockProofs]] section. Every predicate
-  * measured so far fits compressed and does not fit raw.
+  * widths we use, so it compresses well: 8.5x on an 8 row trace down to 1.86x on
+  * a 2048 row one, measured on real predicates in zkFOL `analysis/PROOF_SIZE.md`
+  * section 2c. That is the difference between a proof riding in the input's
+  * spending proof field, which Ergo caps at 65535 bytes, and having to travel in
+  * the block's [[BlockProofs]] section. It is enough up to a 512 row trace at
+  * eight columns and not enough at 1024, so the ratio moves the boundary rather
+  * than removing it.
   *
   * Raw DEFLATE rather than gzip: the container's header and CRC buy nothing
   * here, because the spend is already answered by a proof that either verifies
@@ -43,10 +45,20 @@ object ProofCompression {
     *
     * Above this a proof belongs in the block's proofs section rather than in an
     * input, so the cap is where inline stops being the right answer, not a guess
-    * at what is safe. 256 KiB is comfortably past the largest proof measured
-    * (140880 bytes, a 4096 row trace) and far below the roughly 4 MB of proof a
-    * block admits under the cost ceiling, so one input cannot dominate a block
-    * by inflating alone.
+    * at what is safe. 256 KiB was picked as comfortably past the largest proof
+    * then measured (140880 bytes, a 4096 row trace) and far below the roughly
+    * 4 MB of proof a block admits under the cost ceiling, so one input cannot
+    * dominate a block by inflating alone.
+    *
+    * '''It is now known to be too low for its own rationale.''' The doubled
+    * `fibonacci` kernel proves at 269790 bytes raw and deflates to 54546, so it
+    * is inline-eligible by the only test that matters and this node would refuse
+    * to inflate it, 7646 bytes over. Compression ratio decays with trace depth,
+    * which means inline eligibility and inflated size are not the same axis and
+    * a cap on the second cannot stand in for a bound on the first. Raising the
+    * cap widens the zip bomb window; pricing by inflated length under a
+    * streaming cap does not. Unchanged here because it is a consensus
+    * parameter.
     */
   val MaxInflatedBytes: Int = 256 * 1024
 

@@ -335,9 +335,11 @@ JNI choice in section 2.
 was 40680 bytes; real `power(8)` is 40916. The roughly 40 KiB floor is a property
 of the proof system, not of the measuring harness.
 
-**The input proof field is unusable, confirmed on a real predicate.** `hop(16)`
-is a small program, 231 steps, and produces 112886 bytes, well past the 65535
-ceiling. This is why the proofs move to their own block section.
+**The input proof field is unusable raw, confirmed on a real predicate.**
+`hop(16)` is a small program, 231 steps, and produces 112886 bytes, well past
+the 65535 ceiling. This is why the proofs move to their own block section, and
+why version `0x03` deflates. Section 3.4b measures what deflate actually buys
+on these predicates, and the answer moves the wall rather than removing it.
 
 One further limit surfaced, unrelated to proof size. The default
 `measured_fibonacci(32)` refuses before proving at all:
@@ -349,6 +351,81 @@ One further limit surfaced, unrelated to proof size. The default
 A typed refusal from the AL derivation rather than a prover failure. Predicate
 size is bounded by derivation memory well before proof size binds, which matters
 when sizing a real contract.
+
+### 3.4b Deflated, on real predicates `[E]`
+
+Version `0x03` of `PredicateProposition` carries the proof deflated, and 3.4a's
+raw figures say nothing about whether that is enough. The band recorded in the
+zkFOL repository, 2.40x to 2.91x, came from synthetic proofs, and the synthetic
+and real proofs diverged when the backend pin moved to 0.5.0: the real ones grew
+about 40% and the synthetic ones grew by a flat five bytes. So this is measured on the
+bytes of proofs of predicates the pipeline actually emits.
+
+Method: `analysis/dump_uairs.exs` in the zkFOL repository writes each UAIR out as
+the NIF receives it, and the Rust test `how_far_a_real_proof_compresses` proves
+each dump and compresses the proof it produced. Intel Xeon @ 2.10GHz, 4 cores,
+15 GiB, Linux 6.18.44-fc-v24, rustc 1.94.1, cargo release, backend
+`zinc-plus-66776a3`, gzip 1.12 and xz 5.4.5.
+
+| statement | rows | cols | raw | gzip -9 | ratio | fits 65535 deflated? |
+|---|---:|---:|---:|---:|---:|---|
+| `hop(5)` | 8 | 12 | 161291 | 19265 | 8.37x | yes |
+| `hop(16)` | 8 | 12 | 161291 | 19023 | 8.48x | yes |
+| `hop(64)` | 8 | 12 | 161291 | 18929 | 8.52x | yes |
+| `fibonacci(10000)` doubled mod | 16 | 38 | 269790 | 54546 | 4.95x | yes |
+| `fibonacci(32)` registers | 64 | 6 | 65102 | 28255 | 2.30x | yes |
+| `power(2^32)` | 64 | 7 | 67258 | 29778 | 2.26x | yes |
+| `fibonacci(32)` registers mod | 64 | 8 | 96777 | 33542 | 2.89x | yes |
+| `fibonacci(64)` registers mod | 128 | 8 | 104830 | 39672 | 2.64x | yes |
+| `fibonacci(128)` registers mod | 256 | 8 | 116055 | 48617 | 2.39x | yes |
+| `fibonacci(256)` registers mod | 512 | 8 | 130900 | 58413 | 2.24x | yes |
+| `fibonacci(512)` registers mod | 1024 | 8 | 148501 | 74546 | 1.99x | **no** |
+| `fibonacci(1000)` registers mod | 1024 | 8 | 148501 | 79640 | 1.86x | **no** |
+| `fibonacci(2000)` registers mod | 2048 | 8 | 176410 | 95055 | 1.86x | **no** |
+
+The `registers mod` rows are one predicate at seven trace lengths, so depth is
+the only thing that varies across them. Figures are gzip, which wraps the same
+deflate stream `ProofCompression` reads in an 18 byte container; raw deflate is
+that much smaller.
+
+**The wall is trace shape, not the 40 KiB floor.** Down the `registers mod`
+sweep, 512 rows deflates to 58413 with 7122 bytes of headroom and 1024 rows
+deflates to 74546, which is 9011 over; `num_vars` is an integer so there is no
+shape in between. Section 3.5's conclusion 2, that the field is exceeded
+somewhere between 256 and 1024 rows, was right about the location and measured
+the wrong thing: raw it is 64 to 256 rows, deflated it is 512 to 1024. Rows are
+not the only axis either. The doubled kernel is sixteen rows and 38 columns and
+already costs 54546 deflated, so a wide shallow predicate reaches the wall as
+fast as a narrow deep one.
+
+**Compression ratio decays with trace depth**, from 8.5x at 8 rows to 1.86x at
+2048. A shallow trace takes a hundred openings from a codeword only a few dozen
+positions long, so positions are opened more than once and deflate eats the
+repeats; deeper, the repetition stops. This is why no single ratio can be used to size the format,
+and why the 2.40x floor that made version 2 look deferrable was the wrong number
+to defer against.
+
+**`MaxInflatedBytes` is already below a real proof, and below its own
+rationale.** `ProofCompression` caps inflation at 256 KiB, sized against the
+largest proof then measured, 140880 bytes. Its docstring says the cap is "where
+inline stops being the right answer". The doubled `fibonacci` kernel deflates to
+54546 bytes, so by that test it is inline, and it inflates to 269790, 7646 over
+the cap. The proof goes into the field and then cannot come back out.
+
+That is not an off-by-a-bit. Because the ratio decays with depth, inline
+eligibility and inflated size are different axes: an 8 row proof buys 8.5x and a
+2048 row proof buys 1.86x, so the largest inline-eligible proof is roughly 557 KB
+raw at the shallow end and 122 KB at the deep end. A single constant cannot
+express "inline stops here" across that spread. No change made, because the cap
+is a consensus parameter and the project rule is to ask first. The two ways out
+are not equivalent: raising the cap widens the zip bomb window, while pricing the
+spend by inflated length under a streaming cap closes it without a magic
+number.
+
+**What this does to version 2.** It stays deferred for everything the examples
+run today, `hop` included, which was the open question. It becomes required as
+soon as a predicate's trace passes the shape measured here, and that is a bound
+on what a Modulus contract can be, not a performance note.
 
 ### 3.5 The constraint this format inherits, now measured
 
