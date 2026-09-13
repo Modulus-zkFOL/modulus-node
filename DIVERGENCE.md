@@ -199,8 +199,20 @@ What each was worth:
 - **Row 21** is the mildest: legibility for wallets and explorers, and a stock
   Ergo node refusing an address it could not spend from.
 
-Not covered by a test: row 20's refusal branch. Reaching it needs a state
-context at `Constants.StoragePeriod` (1051200 blocks) above the box's creation
-height, and `ergo-core`'s test constants offer only a fixed-height context. The
-branch is three lines and reviewed, but it is asserted by construction, not by
-execution.
+Row 20 is now covered, by moving the context rather than the box:
+`UpcomingStateContext` is a case class over a `predictedHeader`, so a
+`CPreHeader` at height 1051210 gives an expired-box fixture that `ergo-core`'s
+fixed-height constants do not.
+
+The properties pin one admission and three refusals. The admission is the one
+that matters and nothing had tested it: **an expired predicate box is still
+collectable for storage rent**, against a verifier that rejects everything, so
+the admission can only have come from upstream's rent rule. The refusals are a
+rent spend naming an output that does not exist, one whose index is not a
+`Short`, and an empty proof with no variable 127 at all.
+
+What the refusals do not show, stated in the spec rather than implied: they
+refuse whether the guard is present or not, because row 19 makes the soft-fork
+path the guard protects against unreachable. No test on this chain can
+distinguish the guard from the fall-through. Its value is that row 19 could be
+weakened and this would still hold.

@@ -1,13 +1,16 @@
 package org.ergoplatform.modulus
 
+import org.ergoplatform.modifiers.history.CPreHeader
 import org.ergoplatform.modifiers.mempool.{ErgoTransaction, UnsignedErgoTransaction}
+import org.ergoplatform.nodeView.state.UpcomingStateContext
+import org.ergoplatform.wallet.protocol.{Constants => WalletConstants}
 import org.ergoplatform.settings.Constants.TrueTree
 import org.ergoplatform.utils.ErgoCorePropertyTest
 import org.ergoplatform.wallet.interpreter.ErgoInterpreter
 import org.ergoplatform.{ErgoBox, ErgoBoxCandidate, Input}
 import scorex.util.ModifierId
 import sigma.Colls
-import sigma.ast.{ByteArrayConstant, ErgoTree, IntConstant}
+import sigma.ast.{ByteArrayConstant, ErgoTree, IntConstant, ShortConstant}
 import sigma.interpreter.{ContextExtension, ProverResult}
 import sigma.serialization.ErgoTreeSerializer
 import sigma.VersionContext
@@ -218,4 +221,71 @@ class ModulusValidationSpec extends ErgoCorePropertyTest {
     validate(boxLockedBy(modulusTree(commitment)), goodProof,
       inputsExtension(publicInputs)).isSuccess shouldBe true
   }
+
+  ///////////////////////////////////////////////////////////
+  //          Storage rent against a predicate box         //
+  ///////////////////////////////////////////////////////////
+
+  // Upstream lets anyone collect an expired box by spending it with no proof
+  // and the recreated output's index in context variable 127. A Modulus box
+  // must stay collectable that way, so `ModulusInterpreter` stands aside for a
+  // rent-shaped spend rather than answering it. Standing aside has an edge:
+  // upstream recovers from a throwing rent check by falling through to the
+  // ErgoTree path, and a predicate box has no business there. Hence the guard.
+
+  private implicit val chain: org.ergoplatform.settings.ChainSettings = chainSettings
+
+  /** The same context, moved far enough forward that boxes have expired. */
+  private def atHeight(h: Int): UpcomingStateContext = {
+    val ph = emptyStateContext.predictedHeader
+    emptyStateContext.copy(predictedHeader =
+      CPreHeader(ph.version, ph.parentId, ph.timestamp, ph.nBits, h, ph.votes, ph.minerPk))
+  }
+
+  private val expired = atHeight(WalletConstants.StoragePeriod + 10)
+
+  /** Spend `box` with no proof, offering `ext`, against an expired-height context. */
+  private def collectRent(box: ErgoBox, ext: ContextExtension): Try[Int] = {
+    val input = Input(box.id, ProverResult(Array.emptyByteArray, ext))
+    val out = new ErgoBoxCandidate(box.value, box.ergoTree, expired.currentHeight)
+    val tx = ErgoTransaction(UnsignedErgoTransaction(IndexedSeq(input), IndexedSeq(out))
+      .toSigned(IndexedSeq(ProverResult(Array.emptyByteArray, ext))))
+    withVersions {
+      tx.statefulValidity(IndexedSeq(box), IndexedSeq.empty, expired)(
+        new ModulusInterpreter(expired.currentParameters, TestVectorPredicateVerifier.rejectAll))
+    }
+  }
+
+  private def rentIndex(v: sigma.ast.EvaluatedValue[_ <: sigma.ast.SType]): ContextExtension =
+    ContextExtension(Map(WalletConstants.StorageIndexVarId -> v))
+
+  property("an expired predicate box is still collectable for storage rent") {
+    // The point of standing aside. Note the verifier here rejects everything,
+    // so an admission can only have come from upstream's rent rule.
+    collectRent(boxLockedBy(modulusTree(commitment)), rentIndex(ShortConstant(0)))
+      .isSuccess shouldBe true
+  }
+
+  property("a rent spend naming an output that does not exist is refused") {
+    collectRent(boxLockedBy(modulusTree(commitment)), rentIndex(ShortConstant(5)))
+      .isSuccess shouldBe false
+  }
+
+  property("a rent spend whose index is not a Short is refused") {
+    collectRent(boxLockedBy(modulusTree(commitment)), rentIndex(IntConstant(0)))
+      .isSuccess shouldBe false
+  }
+
+  property("an empty proof without variable 127 is a predicate spend, and refused") {
+    // Not rent-shaped, so it never reaches upstream: the verifier answers it.
+    collectRent(boxLockedBy(modulusTree(commitment)), ContextExtension(Map.empty))
+      .isSuccess shouldBe false
+  }
+
+  // What these do not show, stated rather than implied: the last three refuse
+  // whether the guard is present or not, because DIVERGENCE.md row 19 makes the
+  // soft-fork path they protect against unreachable. Their value is that the
+  // refusals are pinned, and that the first property pins the admission the
+  // guard must not break. The guard itself is defence in depth against row 19
+  // being weakened, and no test on this chain can distinguish it.
 }
