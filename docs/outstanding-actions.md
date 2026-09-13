@@ -11,20 +11,29 @@ delivery rather than validation.
 
 ## 1. Finish moving proofs out of transactions
 
-**Status: half built. The format and the validation path are done and tested. The
-delivery path is not.**
+**Status: no longer urgent, and that is the news.** Proofs compress about 2.5x
+(zkFOL `analysis/PROOF_SIZE.md`), so proposition version 3 puts a deflated proof
+back inside the input and every predicate measured fits the 65535 byte field
+again. Version 2, the referenced form, keeps its format, its validation path and
+now its network registration, and waits for a predicate that outgrows even the
+compressed field. The steps below are what version 2 still needs when that
+happens.
 
 ### Why this exists
 
 zkFOL proofs are too big to sit inside a transaction. Measured through the real
 Zinc+ prover `[E]`:
 
-| trace rows | proof bytes |
-|---|---|
-| 64 | 40,680 |
-| 256 | 56,624 |
-| 1024 | 100,216 |
-| 4096 | 260,944 |
+| trace rows | proof bytes, raw | deflated (~2.5x) | fits the 65535 byte field |
+|---|---|---|---|
+| 64 | 40,680 | ~16,000 | raw and deflated |
+| 256 | 52,144 | 20,870 | raw and deflated |
+| 1024 | 71,544 | 29,794 | deflated only |
+| 4096 | 140,880 | 51,946 | deflated only |
+
+The raw column is smaller than it was: the zkFOL commitment shape was fixed in
+the same pass, which took proof size from linear in trace length to square root
+of trace cells. The deflated column is what actually ships now.
 
 Two things break. The input's spending proof field is length prefixed with
 `putUShort`, so it caps at 65,535 bytes and is exceeded somewhere between 256 and
@@ -87,9 +96,14 @@ input field still holds opaque bytes, now a digest rather than a proof.
    block version 5 so old nodes survive a soft fork, which a fresh single-version
    chain does not need. Requires block version >= 2; Modulus runs 4.
 
-2. **Deliver the section over P2P.** Register type 110 so the section is
-   requested, relayed, and stored like `ADProofs`, and decide whether it is
-   mandatory or optional in `ErgoFullBlock`.
+2. ~~**Deliver the section over P2P.**~~ **Done.** Type 110 is registered in the
+   three places every Ergo section is: `BlockProofsTypeId` beside header 101,
+   transactions 102, AD proofs 104 and extension 108; a case in
+   `HistoryModifierSerializer` for the on-disk store; an entry in
+   `ErgoNodeViewSynchronizer.modifierSerializers` for the wire.
+   `BlockProofsRoutingSpec` drives the round trip. Before this, a node could
+   commit to a proofs section in its header and no node could ever ask for one.
+
 3. **Mempool proof carriage.** A transaction reaches the mempool before any block
    exists, so its proof must travel with it. `ProofResolver.fromProofs` is the
    hook; what is missing is how a submitter supplies the proof and how it is

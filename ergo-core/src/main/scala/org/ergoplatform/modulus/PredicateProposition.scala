@@ -64,13 +64,27 @@ object PredicateProposition {
     *    and the proof itself travels in the block's [[BlockProofs]] section. No
     *    size cap and no competition with transactions for block space.
     *
-    * Both are accepted. Measured proofs exceed the inline cap beyond a few
-    * hundred trace rows, so referenced is the one that scales. */
+    *  - [[VersionInlineDeflated]]: as inline, but the field holds the proof
+    *    under raw DEFLATE, recovered by [[ProofCompression.inflate]]. A Zinc+
+    *    proof compresses about 2.5x, which is the difference between fitting the
+    *    65535 byte field and not: every predicate measured so far fits
+    *    compressed and none of the larger ones fit raw.
+    *
+    * All three are accepted, and the box picks one when it is created rather
+    * than the spender picking one when it is spent. That is deliberate: a
+    * spender who could choose the encoding could choose which decoder runs, and
+    * format confusion is not a thing worth having on a spend path.
+    *
+    * Deflated is the one to reach for while proofs fit it. Referenced is the one
+    * that scales past the field entirely, and needs the block's proofs section
+    * to be carried, which is not yet wired end to end. */
   val VersionInline: Byte = 0x01.toByte
   val VersionReferenced: Byte = 0x02.toByte
+  val VersionInlineDeflated: Byte = 0x03.toByte
 
   /** Versions this node will parse. */
-  val KnownVersions: Set[Byte] = Set(VersionInline, VersionReferenced)
+  val KnownVersions: Set[Byte] =
+    Set(VersionInline, VersionReferenced, VersionInlineDeflated)
 
   /** Default for newly created propositions. */
   val Version: Byte = VersionInline

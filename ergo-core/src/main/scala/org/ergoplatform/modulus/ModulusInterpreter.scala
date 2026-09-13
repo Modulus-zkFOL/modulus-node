@@ -88,7 +88,12 @@ class ModulusInterpreter(params: BlockchainParameters,
   /**
     * The proof this spend is actually offering.
     *
-    * At [[PredicateProposition.VersionInline]] the input carries the proof. At
+    * At [[PredicateProposition.VersionInline]] the input carries the proof, and
+    * at [[PredicateProposition.VersionInlineDeflated]] it carries the proof
+    * deflated, which is refused rather than trusted if it is malformed or
+    * inflates past [[ProofCompression.MaxInflatedBytes]]. Either way what is
+    * returned is what gets verified and what gets priced, so a compressible
+    * proof buys no discount. At
     * [[PredicateProposition.VersionReferenced]] it carries the proof's digest and
     * the bytes live in the block's [[BlockProofs]] section, so they are fetched
     * through the resolver and checked against the digest that named them. A
@@ -99,6 +104,8 @@ class ModulusInterpreter(params: BlockchainParameters,
     version match {
       case PredicateProposition.VersionInline =>
         Some(proof)
+      case PredicateProposition.VersionInlineDeflated =>
+        ProofCompression.inflate(proof)
       case PredicateProposition.VersionReferenced if proof.length == PredicateCommitment.Length =>
         proofResolver.resolve(proof).filter { bytes =>
           java.util.Arrays.equals(BlockProofs.proofDigest(bytes), proof)

@@ -160,4 +160,62 @@ class ModulusValidationSpec extends ErgoCorePropertyTest {
     validate(boxLockedBy(modulusTree(commitment)), Array.emptyByteArray, rentShaped)
       .isSuccess shouldBe false
   }
+
+  ///////////////////////////////////////////////////////////
+  //               The deflated proof carriage             //
+  ///////////////////////////////////////////////////////////
+
+  // Bulky and compressible, the shape a real proof has, so that what arrives
+  // and what gets verified differ enough for a cost assertion to tell them
+  // apart.
+  private val bulkyProof =
+    Array.tabulate[Byte](8192)(i => if (i % 16 == 0) (i / 16).toByte else 0)
+  private val deflatedProof = ProofCompression.deflate(bulkyProof)
+  private val bulkyVerifier = TestVectorPredicateVerifier((commitment, publicInputs, bulkyProof))
+
+  private def deflatedTree(c: PredicateCommitment): ErgoTree =
+    withVersions(ErgoTreeSerializer.DefaultSerializer.deserializeErgoTree(
+      PredicateProposition.toBytes(c, PredicateProposition.VersionInlineDeflated)))
+
+  private def validateDeflated(box: ErgoBox, proof: Array[Byte], ext: ContextExtension): Try[Int] =
+    withVersions {
+      spend(box, proof, ext).statefulValidity(IndexedSeq(box), IndexedSeq.empty, emptyStateContext)(
+        new ModulusInterpreter(emptyStateContext.currentParameters, bulkyVerifier))
+    }
+
+  property("the deflated form is what makes a bulky proof fit the input field") {
+    deflatedProof.length should be < bulkyProof.length / 4
+    deflatedProof.length should be < 65535
+  }
+
+  property("a deflated spend is admitted") {
+    validateDeflated(boxLockedBy(deflatedTree(commitment)), deflatedProof,
+      inputsExtension(publicInputs)).isSuccess shouldBe true
+  }
+
+  property("a deflated spend is priced on what it inflates to, not what it arrived as") {
+    val cost = validateDeflated(boxLockedBy(deflatedTree(commitment)), deflatedProof,
+      inputsExtension(publicInputs)).get
+    // The whole point: a compressible proof must not buy a discount on the
+    // verification it causes.
+    cost.toLong should be >= ModulusInterpreter.predicateVerificationCost(bulkyProof.length)
+    ModulusInterpreter.predicateVerificationCost(bulkyProof.length) should be >
+      ModulusInterpreter.predicateVerificationCost(deflatedProof.length)
+  }
+
+  property("a bomb in the proof field is refused") {
+    val bomb = ProofCompression.deflate(new Array[Byte](4 * 1024 * 1024))
+    validateDeflated(boxLockedBy(deflatedTree(commitment)), bomb,
+      inputsExtension(publicInputs)).isSuccess shouldBe false
+  }
+
+  property("a raw proof offered to a deflated box is refused") {
+    validateDeflated(boxLockedBy(deflatedTree(commitment)), bulkyProof,
+      inputsExtension(publicInputs)).isSuccess shouldBe false
+  }
+
+  property("an inline box still takes a raw proof, so the older form is untouched") {
+    validate(boxLockedBy(modulusTree(commitment)), goodProof,
+      inputsExtension(publicInputs)).isSuccess shouldBe true
+  }
 }
