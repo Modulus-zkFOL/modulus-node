@@ -7,6 +7,8 @@ import sigma.data.ProveDlog
 
 import scala.util.Try
 
+import org.ergoplatform.modulus.ModulusNetworkEncoder
+
 case class ErgoSettings(directory: String,
                         networkType: NetworkType,
                         chainSettings: ChainSettings,
@@ -16,7 +18,15 @@ case class ErgoSettings(directory: String,
                         cacheSettings: CacheSettings,
                         votingTargets: VotingTargets = VotingTargets.empty) {
 
-  val addressEncoder: ErgoAddressEncoder = ErgoAddressEncoder(chainSettings.addressPrefix)
+  /** Reads and writes addresses on this node's network.
+    *
+    * A [[org.ergoplatform.modulus.ModulusNetworkEncoder]] rather than a bare
+    * `ErgoAddressEncoder`, because Ergo's decoder knows only two networks and
+    * Modulus wants a third. It behaves identically on mainnet and testnet
+    * prefixes, so this is the one place the widening has to appear: everything
+    * downstream, the wallet, the API and the indexer, takes the encoder from
+    * here. */
+  val addressEncoder: ErgoAddressEncoder = new ModulusNetworkEncoder(chainSettings.addressPrefix)
 
   val miningRewardDelay: Int = chainSettings.monetary.minerRewardDelay
 

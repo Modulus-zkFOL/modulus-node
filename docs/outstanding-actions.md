@@ -139,7 +139,7 @@ Cost: Ergo's sigma soft-fork mechanism is gone from this chain. A fresh chain
 whose nodes all run one version has nothing to stay compatible with, which is
 why it was affordable here and would not be on Ergo.
 
-## 3. ~~Give Modulus its own address prefix~~ Half done
+## 3. ~~Give Modulus its own address prefix~~ Done
 
 Done for predicate boxes, 2026-09-13. `DIVERGENCE.md` row 21.
 
@@ -150,14 +150,27 @@ tell a predicate box from a script box, and `ErgoAddressEncoder` refuses one
 outright. **Sigmastate is not patched** and stays a stock binary dependency,
 which was the reason this item was blocked.
 
-What is left, and it was the other half of the original item: ordinary Modulus
-boxes, a plain pay-to-public-key among them, still use Ergo's testnet network
-prefix 16 and remain textually indistinguishable from Ergo testnet addresses.
-Fixing that means a Modulus network prefix, which `ErgoAddressEncoder.fromBytes`
-cannot express (it matches the prefix against exactly mainnet and testnet, so a
-third throws a `MatchError` swallowed by a `Try` `[S]`). Closing it needs either
-a patched sigmastate or a Modulus encoder for all four address types wired
-through `ErgoSettings.addressEncoder`, the wallet and the API.
+Done too, 2026-09-13. `DIVERGENCE.md` row 25.
+
+Modulus takes network prefix `32`, the value upstream already declares for
+`NetworkType.DevNet` and then overrides back to 16 in `devnet.conf`, because
+of the very bug this fixes. `ErgoAddressEncoder` writes any network and reads
+back two; a third encodes and then dies in a `MatchError` the `Try` hides,
+which the probe confirmed before anything was built.
+
+The fix is neither of the two routes this item proposed. Patching sigmastate
+means forking a binary dependency; replacing the encoder means touching the
+forty-odd places the wallet, API and indexer reach for one. Instead
+`ModulusNetworkEncoder` extends `ErgoAddressEncoder` and overrides the single
+method that is too narrow, re-framing a decode as testnet and restamping the
+checksum the re-framing invalidates, so Ergo's own code still parses every
+address type's content. `ErgoSettings.addressEncoder` is the only site
+changed.
+
+Not done, and deliberately: `devnet/node.conf.template` still sets
+`addressPrefix = 16`. Switching the devnet to 32 is a one line change, but it
+changes every address the harness generates and wants the end-to-end run
+re-done rather than assumed.
 
 ## 4. ~~Replace the process-global verifier holder~~ Done
 

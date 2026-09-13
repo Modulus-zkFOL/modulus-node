@@ -193,3 +193,69 @@ class ProofCompressionSpec extends ErgoCorePropertyTest {
     runs.distinct.size shouldBe 1
   }
 }
+
+/**
+  * Modulus on a network of its own.
+  *
+  * Ergo writes any network prefix and reads back two, so a third encodes and
+  * then fails to decode. These pin the widening, and pin that it is a widening:
+  * on mainnet and testnet the answer has to stay exactly Ergo's.
+  */
+class ModulusNetworkEncoderSpec extends ErgoCorePropertyTest {
+
+  import org.ergoplatform.{ErgoAddressEncoder, Pay2SAddress, Pay2SHAddress}
+  import org.ergoplatform.settings.Constants.TrueTree
+
+  private val commitment =
+    PredicateCommitment.fromBytes(Array.tabulate[Byte](32)(i => (i * 3 + 5).toByte)).get
+  private val modulus = new ModulusNetworkEncoder(ModulusNetworkEncoder.NetworkPrefix)
+  private val testnet = new ModulusNetworkEncoder(ErgoAddressEncoder.TestnetNetworkPrefix)
+  private val stockTestnet = ErgoAddressEncoder(ErgoAddressEncoder.TestnetNetworkPrefix)
+
+  property("stock Ergo cannot read back a third network, which is why this exists") {
+    val stock = ErgoAddressEncoder(ModulusNetworkEncoder.NetworkPrefix)
+    val s = stock.toString(Pay2SAddress(TrueTree)(stock))
+    stock.fromString(s).isSuccess shouldBe false
+  }
+
+  property("a pay-to-script address round trips on the Modulus network") {
+    val addr = Pay2SAddress(TrueTree)(modulus)
+    modulus.fromString(modulus.toString(addr)).get shouldBe addr
+  }
+
+  property("a pay-to-script-hash address round trips, so the type nibble survives") {
+    val addr = Pay2SHAddress(TrueTree)(modulus)
+    val back = modulus.fromString(modulus.toString(addr)).get
+    back shouldBe addr
+    back.addressTypePrefix shouldBe addr.addressTypePrefix
+  }
+
+  property("mainnet and testnet answers are exactly Ergo's, unwidened") {
+    val addr = Pay2SAddress(TrueTree)(stockTestnet)
+    val spelling = stockTestnet.toString(addr)
+    testnet.toString(Pay2SAddress(TrueTree)(testnet)) shouldBe spelling
+    testnet.fromString(spelling).get shouldBe stockTestnet.fromString(spelling).get
+  }
+
+  property("a testnet address is refused on the Modulus network, and the reverse") {
+    val onTestnet = stockTestnet.toString(Pay2SAddress(TrueTree)(stockTestnet))
+    val onModulus = modulus.toString(Pay2SAddress(TrueTree)(modulus))
+    modulus.fromString(onTestnet).isSuccess shouldBe false
+    stockTestnet.fromString(onModulus).isSuccess shouldBe false
+    onTestnet should not be onModulus
+  }
+
+  property("a bent character is caught by the checksum, not decoded") {
+    val s = modulus.toString(Pay2SAddress(TrueTree)(modulus))
+    val bent = s.updated(s.length - 1, if (s.last == 'A') 'B' else 'A')
+    modulus.fromString(bent).isSuccess shouldBe false
+  }
+
+  property("a predicate address is not an ErgoAddress, so this refuses it") {
+    val predicate = ModulusAddressEncoder(ModulusNetworkEncoder.NetworkPrefix)
+    val spelling = predicate.toString(
+      ModulusAddress(commitment, PredicateProposition.VersionInline))
+    modulus.fromString(spelling).isSuccess shouldBe false
+    predicate.fromString(spelling).isSuccess shouldBe true
+  }
+}
