@@ -106,42 +106,79 @@ input field still holds opaque bytes, now a digest rather than a proof.
 
 ---
 
-## 2. Close the soft-fork anyone-can-spend path
+## 2. ~~Close the soft-fork anyone-can-spend path~~ Done
 
-Narrowed in Phase 3, not closed. A Modulus proposition is an `UnparsedErgoTree`,
-which `Interpreter.propositionFromErgoTree` turns into `TrueSigmaProp`, spendable
-by anyone, when the validation rule that rejected it has been disabled by vote
-`[S]`. A spend with a non-empty proof never reaches that path. An empty-proof
-spend is still delegated to `ErgoInterpreter` so storage rent survives, and
-upstream's recovery from a throwing storage rent check can reach it.
+Closed on both routes, 2026-09-13. `DIVERGENCE.md` rows 19 and 20.
 
-Unreachable on a chain that never disables a validation rule. The durable fix is
-to refuse rule-disabling votes outright, which is a consensus behaviour change.
+The vote route: `ErgoValidationSettingsUpdateSerializer.parse` refuses any sigma
+rule status other than `EnabledRule`, so a block carrying such a vote does not
+parse. `VotingSpecification`'s own fixture had proposed
+`CheckValidOpCode -> ReplacedRule(...)`, and `CheckValidOpCode` is exactly the
+rule that rejects a predicate proposition's marker byte, so that test was a
+description of the attack. It now asserts the opposite.
 
-## 3. Give Modulus its own address prefix
+The storage-rent route: a rent-shaped spend of a predicate box is delegated to
+upstream only when upstream can reach a verdict on it, so its recovery path
+cannot carry a predicate box into the ErgoTree path.
 
-Modulus reuses Ergo's testnet prefix 16, so addresses are textually
-indistinguishable from Ergo testnet addresses. Not a config change:
-`ErgoAddressEncoder.fromBytes` matches the network prefix against exactly
-`MainnetNetworkPrefix` and `TestnetNetworkPrefix` and has no other case, so a
-third prefix makes every decode throw a `MatchError` swallowed by a `Try` `[S]`.
-Already true of upstream `NetworkType.DevNet`, which declares prefix 32 while
-`devnet.conf` overrides it back to 16. Fixing it means touching the encoder.
+Cost: Ergo's sigma soft-fork mechanism is gone from this chain. A fresh chain
+whose nodes all run one version has nothing to stay compatible with, which is
+why it was affordable here and would not be on Ergo.
 
-## 4. Replace the process-global verifier holder
+## 3. ~~Give Modulus its own address prefix~~ Half done
 
-`ModulusVerifier` is installed once at startup from
-`<dataDir>/modulus-test-vectors.txt` and defaults to rejecting everything. Honest
-for a devnet with one stub verifier; it should become ordinary settings plumbing
-when the real Rust verifier lands.
+Done for predicate boxes, 2026-09-13. `DIVERGENCE.md` row 21.
 
-## 5. Calibrate the predicate verification cost
+`ModulusAddressEncoder` gives a predicate box address type 4, beside Ergo's 1, 2
+and 3, using Ergo's own Base58 and checksum. The prefix byte therefore differs
+from every Ergo address (20 against 19 for a testnet pay-to-script), a wallet can
+tell a predicate box from a script box, and `ErgoAddressEncoder` refuses one
+outright. **Sigmastate is not patched** and stays a stock binary dependency,
+which was the reason this item was blocked.
 
-Currently a flat 10,000, chosen as `ErgoInterpreter.interpreterInitCost`, capping
-a block at 100 predicate spends against the default `maxBlockCost`. Measured
-verification is 2.6 to 6.0 ms up to 1024 trace rows, inside the single digit
-millisecond budget, so the shape is right and only the magnitude needs revisiting
-against real predicates.
+What is left, and it was the other half of the original item: ordinary Modulus
+boxes, a plain pay-to-public-key among them, still use Ergo's testnet network
+prefix 16 and remain textually indistinguishable from Ergo testnet addresses.
+Fixing that means a Modulus network prefix, which `ErgoAddressEncoder.fromBytes`
+cannot express (it matches the prefix against exactly mainnet and testnet, so a
+third throws a `MatchError` swallowed by a `Try` `[S]`). Closing it needs either
+a patched sigmastate or a Modulus encoder for all four address types wired
+through `ErgoSettings.addressEncoder`, the wallet and the API.
+
+## 4. ~~Replace the process-global verifier holder~~ Done
+
+Done, 2026-09-13. `DIVERGENCE.md` row 10.
+
+The hazard was not the global as such, it was that a node-local file decided
+which transactions are valid. Now the chain names the verifier it expects, by
+`PredicateVerifier.id`, in `ChainSettings.predicateVerifierId`, and
+`ModulusVerifier.forChain` hands out a verifier only on a match. No registration,
+a mismatch, or a chain naming none all mean every predicate spend is refused, so
+a disagreement is loud rather than silent. `ErgoApp` says at startup which case
+this node is in. The three interpreter sites read the chain settings off the
+`ErgoStateContext` they already hold, so no signature grew.
+
+The devnet escape hatch is the literal id `unchecked`, which accepts whatever the
+node registered and is logged at warn. It must never appear in the settings of a
+network meant to hold value.
+
+## 5. ~~Calibrate the predicate verification cost~~ Done
+
+Done, 2026-09-13. `DIVERGENCE.md` row 9.
+
+The earlier note here said the shape was right and only the magnitude needed
+revisiting. That was wrong, and it was wrong because it was drawn from three
+predicates that were all about the same size. Measuring across trace shapes and
+cell widths (zkFOL `analysis/PROOF_SIZE.md`) put verification between about
+1.5 ms and about 40 ms, a factor of 25. A flat price for that is wrong in both
+directions: at the cheap case a block of large proofs stalls every validator, at
+the expensive case honest throughput is throttled for nothing.
+
+The price is now `PredicateBaseCost` (10000) plus one unit per 4 proof bytes,
+read before any verification is attempted and charged on a refusal too, so
+submitting garbage is not free. The default `maxBlockCost` of 1000000 admits
+about 4 MB of proof per block, about 400 ms of verification at the worst measured
+rate, which leaves room for hardware slower than the machine measured.
 
 ## 6. Run the Docker integration suites
 

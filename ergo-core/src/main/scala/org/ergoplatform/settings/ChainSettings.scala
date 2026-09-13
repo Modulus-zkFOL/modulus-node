@@ -32,7 +32,8 @@ case class ChainSettings(protocolVersion: Byte,
                          genesisStateDigestHex: String,
                          initialDifficultyHex: String,
                          makeSnapshotEvery: Int,
-                         genesisId: Option[ModifierId] = None) {
+                         genesisId: Option[ModifierId] = None,
+                         predicateVerifierId: Option[String] = None) {
 
   val isMainnet: Boolean = addressPrefix == ErgoAddressEncoder.MainnetNetworkPrefix
 

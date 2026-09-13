@@ -11,7 +11,7 @@ import org.ergoplatform.network.ModePeerFeature
 import org.ergoplatform.nodeView.history.{ErgoSyncInfo, ErgoSyncInfoV1, ErgoSyncInfoV2}
 import org.ergoplatform.nodeView.state.StateType
 import org.ergoplatform.settings.{Constants, ErgoValidationSettings, ErgoValidationSettingsUpdate, ValidationRules}
-import sigma.validation.{ChangedRule, DisabledRule, EnabledRule, ReplacedRule}
+import sigma.validation.EnabledRule
 import org.scalacheck.Arbitrary.arbByte
 import org.scalacheck.{Arbitrary, Gen}
 import scorex.crypto.authds.{ADDigest, SerializedAdProof}
@@ -199,12 +199,14 @@ object ErgoCoreGenerators {
     if (Random.nextBoolean()) Some(popowSuffix) else None,
     blocksToKeep)
 
+  // Only EnabledRule is generated: Modulus refuses every other sigma rule status
+  // on the wire, because a rule that stops rejecting an unparsed proposition makes
+  // every predicate box spendable by anyone. See ErgoValidationSettingsUpdateSerializer
+  // and DIVERGENCE.md.
   lazy val ergoValidationSettingsUpdateGen: Gen[ErgoValidationSettingsUpdate] = for {
     n <- Gen.choose(1, 200)
     disabledRules = ValidationRules.rulesSpec.filter(_._2.mayBeDisabled).keys.take(n).toSeq
-    replacedRuleCode <- Gen.choose(sigma.validation.ValidationRules.FirstRuleId, Short.MaxValue)
-    changedRuleValue <- genBoundedBytes(0, 127)
-    statuses <- Gen.listOf(Gen.oneOf(DisabledRule, EnabledRule, ReplacedRule(replacedRuleCode), ChangedRule(changedRuleValue)))
+    statuses <- Gen.listOf(Gen.const(EnabledRule))
     statusUpdates = org.ergoplatform.validation.ValidationRules.ruleSpecs.take(statuses.size).map(_.id).zip(statuses)
   } yield ErgoValidationSettingsUpdate(disabledRules, statusUpdates)
 

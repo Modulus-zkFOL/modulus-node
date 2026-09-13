@@ -108,7 +108,8 @@ object ErgoState extends ScorexLogging {
                        currentStateContext: ErgoStateContext,
                        nodeSettings: NodeConfigurationSettings)
                       (checkBoxExistence: ErgoBox.BoxId => Try[ErgoBox]): ValidationResult[Long] = {
-    val verifier: ErgoInterpreter = ModulusInterpreter(currentStateContext.currentParameters)
+    val verifier: ErgoInterpreter =
+      ModulusInterpreter(currentStateContext.currentParameters, currentStateContext.chainSettings)
 
     def preAllocatedBuilder[T: ClassTag](sizeHint: Int): mutable.ArrayBuilder[T] = {
       val b = mutable.ArrayBuilder.make[T]()

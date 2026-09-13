@@ -25,8 +25,8 @@ as the binary artifact `org.scorexfoundation:sigma-state_2.12:6.0.6`.
 | 6 | 2 | input format | Modulus spends carry raw zkFOL proof bytes in `Input.spendingProof.proof`, no envelope, ceiling 65535 bytes. **Not a serialization change**: the field is already an opaque length-prefixed byte string. | yes, new spend rule | [E] |
 | 7 | 3 | validation path | The three sites that construct an interpreter (`ErgoState.scala:111`, `UtxoStateReader.scala:53`, `CandidateGenerator.scala:957`) now build a `ModulusInterpreter`, which answers a predicate spend from the `PredicateVerifier` and passes everything else to `ErgoInterpreter` unchanged. ErgoScript is bypassed for predicate boxes, not removed. | yes | [E] |
 | 8 | 3 | spend rule | A box whose proposition is a Modulus predicate commitment and whose spending proof is non-empty is admitted by the `PredicateVerifier` alone and never reaches the ErgoTree path. This closes the common case of the soft-fork anyone-can-spend trap recorded under Phase 1. | yes | [E] |
-| 9 | 3 | spend rule | A predicate spend is charged a flat cost of 10000, `ErgoInterpreter.interpreterInitCost`, capping a block at 100 predicate spends at the default `maxBlockCost`. Provisional pending a measured verification latency. | yes | [E] |
-| 10 | 3 | startup | `ErgoApp` installs the node's `PredicateVerifier` from `<dataDir>/modulus-test-vectors.txt`, and defaults to rejecting every predicate spend when the file is absent. Logged at warn either way. | yes, nodes with different files disagree | [E] |
+| 9 | 3 | spend rule | A predicate spend is charged `PredicateBaseCost` (10000, `ErgoInterpreter.interpreterInitCost`) plus one unit per 4 proof bytes, read before any verification is attempted and charged on a refusal too. Was a flat 10000; measurement across trace shapes and cell widths put verification between about 1.5 ms and about 40 ms, so a flat price underrates the expensive case. The default `maxBlockCost` of 1000000 now admits about 4 MB of proof per block, about 400 ms of verification at the worst measured rate. | yes | [E] |
+| 10 | 3 | consensus state | Which `PredicateVerifier` answers a spend is named by the chain, not by the node: `ChainSettings.predicateVerifierId` holds a `PredicateVerifier.id` and `ModulusVerifier.forChain` hands out a verifier only on a match, refusing everything otherwise. `ErgoApp` registers what it loaded from `<dataDir>/modulus-test-vectors.txt` and logs whether it matches. Was a mutable process-global installed from that file alone, so two nodes with different files silently disagreed about validity. The literal id `unchecked` restores the old behaviour for a devnet and is logged at warn. | yes | [E] |
 | 11 | 3 | network | Devnet magic bytes are `[77, 79, 68, 85]`, ASCII `MODU`, distinct from every Ergo network, so a Modulus node cannot handshake with Ergo. | yes | [E] |
 | 12 | 3 | devnet config | `allowLocal = true` and no `declaredAddress`, both required for a loopback multi-node network. Config only, no code change. See `docs/devnet-run.md` section 5. | no | [E] |
 | 13 | 4 | block format | New block section `BlockProofs` (type id 110) carrying the block's zkFOL proofs beside its transactions, content addressed by Blake2b256 digest and prunable like `ADProofs`. Outside the `maxBlockSize` budget, which bounds `blockTransactions.size` alone. | yes | [E] |
@@ -35,6 +35,9 @@ as the binary artifact `org.scorexfoundation:sigma-state_2.12:6.0.6`.
 | 16 | 4 | block format | A block commits to its `BlockProofs` section by writing `0x01 \|\| sectionDigest` (33 bytes) into the header's `unparsedBytes`. Those bytes are already serialized inside `serializeWithoutPow`, so the commitment is covered by the Autolykos preimage without adding a header field. Needs block version >= 2; Modulus runs 4. A block with no predicate spends carries no Modulus bytes, so plain blocks stay byte for byte what Ergo would produce. Superseded the Extension-key route (row withdrawn), which could not work because section ids must derive from the header alone. | yes | [E] |
 | 17 | 4 | header parsing | `HeaderSerializer.parseWithoutPow` retains `unparsedBytes` at every block version, where upstream discards them below version 5. Upstream drops them so an old node stays in consensus across a soft fork it does not understand; Modulus keeps its proofs commitment there, and a fresh chain whose nodes all run one version has nothing to stay compatible with. **This is the only edit to Ergo's header code.** | yes | [E] |
 | 18 | 4 | block format | `ErgoFullBlock` carries an optional `BlockProofs`; a header committing to a section is not a full block until that section is in hand, the same rule Ergo applies to AD proofs in digest mode. `CandidateGenerator` derives the commitment and builds the section. | yes | [E] |
+| 19 | 5 | consensus rule | No sigma validation rule may be moved off `EnabledRule` by vote. `ErgoValidationSettingsUpdateSerializer.parse` refuses `DisabledRule`, `ReplacedRule` and `ChangedRule`, so a block carrying one does not parse. Upstream allows them so old nodes tolerate a script feature they cannot read, by treating an `UnparsedErgoTree` as `TrueSigmaProp`. A Modulus proposition **is** an `UnparsedErgoTree`, so on this chain that vote hands every predicate box to anyone who asks. `VotingSpecification` pins the new outcome where it used to assert the old one. | yes, Ergo's sigma soft-fork mechanism is gone | [E] |
+| 20 | 5 | spend rule | A storage-rent-shaped spend of a predicate box is delegated to upstream only when upstream can reach a verdict on it: context variable 127 must hold a `Short` that indexes an output of the spending transaction. Upstream recovers from a throw there by falling through to the ErgoTree path, which row 19 now makes safe, but a predicate box has no business on that path at all. This closes the residual window stated in `ModulusInterpreter`'s own comment. | yes | [S] |
+| 21 | 5 | address format | Modulus predicate boxes get address type `4`, beside Ergo's pay-to-public-key (1), pay-to-script-hash (2) and pay-to-script (3). Encoding is Ergo's unchanged: Base58 over prefix byte, the 36 byte proposition, and 4 checksum bytes from `ErgoAddressEncoder.hash256`. `ModulusAddressEncoder` is additive, in `org.ergoplatform.modulus`; **sigmastate is not patched and stays a stock binary dependency**, so `ErgoAddressEncoder` refuses a Modulus address, which is the right answer from a node with no predicate verifier. | yes, a new address type | [E] |
 
 ## Phase 0 notes
 
@@ -167,3 +170,33 @@ Verification latency is the good news: 0.6 to 1.8 ms, inside the single digit
 millisecond budget the `PredicateVerifier` contract assumes, so the flat cost of
 10000 in row 9 can now be calibrated against a measurement rather than a guess.
 That calibration is not done; the number is unchanged.
+
+
+## The four consensus hazards, closed (2026-09-13)
+
+Rows 9, 10, 19, 20 and 21 land together. Each was a hazard named in
+`docs/outstanding-actions.md` and left open because closing it changes consensus
+behaviour, a dependency, or an architecture, which the brief says to ask about
+first. All four were authorised.
+
+What each was worth:
+
+- **Row 19** was the one that mattered. `VotingSpecification`'s own fixture
+  proposed `CheckValidOpCode -> ReplacedRule(...)`, and `CheckValidOpCode` is
+  exactly the rule that rejects a predicate proposition's `0xBC` marker. That
+  test was, unintentionally, a working description of the attack: pass the vote
+  and every predicate box on the chain becomes spendable with no proof.
+- **Row 20** closes the last path to the same outcome that did not need a vote.
+- **Row 10** turns a silent disagreement about validity into a loud refusal.
+  Fail-closed in every direction: no registration, a mismatch, or a chain that
+  names no verifier all mean every predicate spend is refused.
+- **Row 9** replaces a guess with a measurement, and replaces a flat price with
+  one shaped like the cost it is paying for.
+- **Row 21** is the mildest: legibility for wallets and explorers, and a stock
+  Ergo node refusing an address it could not spend from.
+
+Not covered by a test: row 20's refusal branch. Reaching it needs a state
+context at `Constants.StoragePeriod` (1051200 blocks) above the box's creation
+height, and `ergo-core`'s test constants offer only a fixed-height context. The
+branch is three lines and reviewed, but it is asserted by construction, not by
+execution.

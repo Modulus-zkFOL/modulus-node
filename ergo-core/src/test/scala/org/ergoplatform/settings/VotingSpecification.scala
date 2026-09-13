@@ -7,7 +7,7 @@ import org.ergoplatform.modifiers.history.header.Header
 import org.ergoplatform.nodeView.state.{ErgoStateContext, VotingData}
 import org.ergoplatform.settings.ValidationRules.rulesSpec
 import org.ergoplatform.utils.ErgoCorePropertyTest
-import sigma.validation.{DisabledRule, ReplacedRule, ValidationException}
+import sigma.validation.{EnabledRule, ValidationException}
 import org.ergoplatform.validation.{ValidationRules => VR}
 import scorex.crypto.authds.ADDigest
 
@@ -38,10 +38,16 @@ class VotingSpecification extends ErgoCorePropertyTest {
 
   private val updSettings = chainSettings.copy(voting = votingSettings)
 
+  // Upstream also proposed `CheckDeserializedScriptType -> DisabledRule` and
+  // `CheckValidOpCode -> ReplacedRule(...)` here. Modulus refuses both on the
+  // wire: CheckValidOpCode is the rule that rejects a predicate proposition's
+  // marker opcode, so replacing it is exactly the vote that would turn every
+  // predicate box into an anyone-can-spend box. Node rules that may be disabled
+  // are untouched, so what these tests are about, a soft fork running its course
+  // over epochs, is unchanged. See ErgoValidationSettingsUpdateSerializer.
   private val proposedUpdate = ErgoValidationSettingsUpdate(
     Seq(ValidationRules.exDuplicateKeys, ValidationRules.exValueLength),
-    Seq(VR.CheckDeserializedScriptType.id -> DisabledRule,
-        VR.CheckValidOpCode.id -> ReplacedRule((sigma.validation.ValidationRules.FirstRuleId + 11).toShort)))
+    Seq.empty)
   private val proposedUpdate2 = ErgoValidationSettingsUpdate(Seq(ValidationRules.fbOperationFailed), Seq())
   val ctx: ErgoStateContext = {
     new ErgoStateContext(Seq.empty, None, genesisStateDigest, parameters, validationSettingsNoIl, VotingData.empty)(updSettings)
@@ -63,7 +69,7 @@ class VotingSpecification extends ErgoCorePropertyTest {
   property(".toExtensionCandidate && .parseExtension") {
     val update = ErgoValidationSettingsUpdate(
       Seq.empty,
-      Seq(1011.toShort -> ReplacedRule(1016), 1007.toShort -> ReplacedRule(1017), 1008.toShort -> ReplacedRule(1018))
+      Seq(1011.toShort -> EnabledRule, 1007.toShort -> EnabledRule, 1008.toShort -> EnabledRule)
     )
     val vs = ErgoValidationSettings.initial.updated(update)
     val vs2 = ErgoValidationSettings.parseExtension(vs.toExtensionCandidate).get
@@ -262,7 +268,13 @@ class VotingSpecification extends ErgoCorePropertyTest {
     val esc12 = process(esc11, expectedParameters12, h12).get
     checkValidationSettings(esc12.validationSettings, proposedUpdate)
 
-    esc12.validationSettings.sigmaSettings.isSoftFork(ValidationException("", VR.CheckValidOpCode, Seq.empty)) shouldBe true
+    // Upstream asserted true here: a completed soft fork left CheckValidOpCode
+    // soft-forked, which is the exact condition under which
+    // Interpreter.propositionFromErgoTree returns TrueSigmaProp for an
+    // UnparsedErgoTree. A Modulus proposition is an UnparsedErgoTree, so on this
+    // chain that would hand every predicate box to anyone who asked. A vote can
+    // no longer reach that state, and this is where it shows.
+    esc12.validationSettings.sigmaSettings.isSoftFork(ValidationException("", VR.CheckValidOpCode, Seq.empty)) shouldBe false
 
     // vote for soft-fork @ activation height
     val h12w = h12.copy(votes = forkVote)

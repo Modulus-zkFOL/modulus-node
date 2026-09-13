@@ -955,7 +955,8 @@ object CandidateGenerator extends ScorexLogging {
       s"Assembling a block candidate for block #$nextHeight from ${transactions.length} transactions available"
     )
 
-    val verifier: ErgoInterpreter = ModulusInterpreter(upcomingContext.currentParameters)
+    val verifier: ErgoInterpreter =
+      ModulusInterpreter(upcomingContext.currentParameters, upcomingContext.chainSettings)
 
     @tailrec
     def loop(

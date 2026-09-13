@@ -1,6 +1,7 @@
 package org.ergoplatform.modulus
 
 import org.ergoplatform.sdk.BlockchainParameters
+import org.ergoplatform.settings.ChainSettings
 import org.ergoplatform.wallet.interpreter.ErgoInterpreter
 import org.ergoplatform.wallet.protocol.Constants
 import sigma.ast.{ByteArrayConstant, ErgoTree}
@@ -49,13 +50,39 @@ class ModulusInterpreter(params: BlockchainParameters,
                       proof: Array[Byte],
                       message: Array[Byte]): Try[VerificationResult] =
     PredicateProposition.parseVersioned(exp.bytes) match {
-      case Some((commitment, version)) if !isStorageRentSpend(context, proof) =>
+      case Some(_) if isStorageRentSpend(context, proof) =>
+        if (rentSpendIsAnswerable(context)) super.verify(env, exp, context, proof, message)
+        else Success((false, ModulusInterpreter.PredicateBaseCost))
+      case Some((commitment, version)) =>
         spendingProof(version, proof) match {
           case Some(bytes) => verifyPredicate(commitment, context, bytes)
-          case None        => Success((false, ModulusInterpreter.PredicateVerificationCost))
+          case None        => Success((false, ModulusInterpreter.PredicateBaseCost))
         }
-      case _ =>
+      case None =>
         super.verify(env, exp, context, proof, message)
+    }
+
+  /**
+    * Whether upstream's storage rent check can reach a verdict on this spend.
+    *
+    * `ErgoInterpreter.verify` reads the recreated output's index from context
+    * variable 127 and looks it up in the spending transaction. If either step
+    * throws, upstream recovers by falling through to the ErgoTree path, where a
+    * soft-fork-disabled rule would admit the spend with no proof at all. A
+    * predicate box must never reach that path, so a rent spend upstream cannot
+    * answer is refused here rather than delegated. The two steps that can throw
+    * are mirrored rather than called, because upstream does not expose them.
+    *
+    * Not covered by a test: reaching this needs a state context
+    * `Constants.StoragePeriod` above the box's creation height, and ergo-core's
+    * test constants offer only a fixed-height one. Recorded in `DIVERGENCE.md`.
+    */
+  private def rentSpendIsAnswerable(context: CTX): Boolean =
+    context.extension.values.get(Constants.StorageIndexVarId).exists { v =>
+      v.value match {
+        case idx: Short => idx >= 0 && idx < context.spendingTransaction.outputCandidates.length
+        case _          => false
+      }
     }
 
   /**
@@ -85,22 +112,22 @@ class ModulusInterpreter(params: BlockchainParameters,
     *
     * Mirrors the condition in `ErgoInterpreter.verify` rather than calling it,
     * because the predicate path has to know when to stand aside and upstream does
-    * not expose the test. `ModulusInterpreterSpec` pins both halves so the two
-    * cannot drift apart unnoticed.
+    * not expose the test. Kept verbatim against
+    * `ErgoInterpreter.verify` so the two cannot drift apart unnoticed.
     */
   private def isStorageRentSpend(context: CTX, proof: Array[Byte]): Boolean =
     proof.isEmpty &&
       context.extension.values.contains(Constants.StorageIndexVarId) &&
       context.preHeader.height - context.self.creationHeight >= Constants.StoragePeriod
 
-  /** Answer a predicate spend, charging a flat cost. Never consults the ErgoTree. */
+  /** Answer a predicate spend, priced by proof length. Never consults the ErgoTree. */
   private def verifyPredicate(commitment: PredicateCommitment,
                               context: CTX,
                               proof: Array[Byte]): Try[VerificationResult] =
     Try {
       val publicInputs = ModulusInterpreter.publicInputs(context.extension.values)
       val ok = predicateVerifier.verify(commitment, publicInputs, proof)
-      (ok, ModulusInterpreter.PredicateVerificationCost)
+      (ok, ModulusInterpreter.predicateVerificationCost(proof.length))
     }
 }
 
@@ -115,24 +142,51 @@ object ModulusInterpreter {
     * transaction id, and a relaying node cannot alter it. */
   val PublicInputsVarId: Byte = 0
 
-  /** Cost charged for one predicate verification.
+  /** Cost charged before a predicate verification is attempted at all.
     *
-    * Provisional. Chosen as `ErgoInterpreter.interpreterInitCost`, which caps a
-    * block at 100 predicate spends against the default `maxBlockCost` of 1000000.
-    * A zkFOL proof verifies in time essentially independent of its predicate, so
-    * a flat cost is the right shape; the magnitude needs a measured verification
-    * latency and is revisited in Phase 4. */
-  val PredicateVerificationCost: Long = ErgoInterpreter.interpreterInitCost.toLong
+    * Covers the fixed part: building the context, reading the public inputs, and
+    * the verifier's own setup. Charged on a refusal too, so an unresolvable
+    * reference or a malformed proof is not free to submit. */
+  val PredicateBaseCost: Long = ErgoInterpreter.interpreterInitCost.toLong
 
-  /** Build an interpreter using the verifier installed on this node, resolving
-    * referenced proofs from nothing. Suitable where no block proofs section is in
-    * hand; a referenced spend is then refused rather than guessed at. */
-  def apply(params: BlockchainParameters): ModulusInterpreter =
-    new ModulusInterpreter(params, ModulusVerifier.active, ProofResolver.empty)
+  /** Proof bytes bought by one cost unit, on top of [[PredicateBaseCost]]. */
+  val BytesPerCostUnit: Int = 4
 
-  /** Build an interpreter that resolves referenced proofs through `resolver`. */
-  def apply(params: BlockchainParameters, resolver: ProofResolver): ModulusInterpreter =
-    new ModulusInterpreter(params, ModulusVerifier.active, resolver)
+  /**
+    * Cost of verifying a proof of `proofBytes` bytes.
+    *
+    * Verification time is not flat. Measured across trace shapes and cell widths
+    * it runs from about 1.5 ms to about 40 ms, a factor of 25 (zkFOL repository,
+    * `analysis/PROOF_SIZE.md`, measured 2026-09-13). A single price for all of
+    * them is the wrong shape in both directions: priced at the cheap case a block
+    * of large proofs stalls every validator, priced at the expensive case honest
+    * throughput is throttled for nothing.
+    *
+    * So the price is linear in the one quantity a node can read before doing any
+    * work, and cannot be lied about because it is the bytes themselves. At
+    * [[BytesPerCostUnit]] of 4 the default `maxBlockCost` of 1000000 admits about
+    * 4 MB of proof per block, which at the worst measured rate of 1e-4 ms per byte
+    * is about 400 ms of verification: well inside a block interval, with room for
+    * hardware slower than the machine that was measured.
+    */
+  def predicateVerificationCost(proofBytes: Int): Long =
+    PredicateBaseCost + math.ceil(proofBytes.toDouble / BytesPerCostUnit).toLong
+
+  /**
+    * Build an interpreter running the verifier `chain` asks for.
+    *
+    * The verifier is named rather than ambient: see [[ModulusVerifier.forChain]]
+    * for why a node that cannot supply the named one refuses every predicate
+    * spend instead of substituting its own.
+    *
+    * `resolver` defaults to resolving nothing, which refuses a referenced spend
+    * rather than guessing at it. Pass one where the block's proofs section is in
+    * hand.
+    */
+  def apply(params: BlockchainParameters,
+            chain: ChainSettings,
+            resolver: ProofResolver = ProofResolver.empty): ModulusInterpreter =
+    new ModulusInterpreter(params, ModulusVerifier.forChain(chain), resolver)
 
   /** Public inputs from a context extension, or empty if the spend declares none.
     *

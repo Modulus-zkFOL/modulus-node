@@ -44,7 +44,7 @@ class ErgoApp(args: Args) extends ScorexLogging {
     "API key hash must be set"
   )
   log.info(s"Working directory: ${ergoSettings.directory}")
-  ErgoApp.installPredicateVerifier(ergoSettings.directory)
+  ErgoApp.installPredicateVerifier(ergoSettings)
   log.info(s"Secret directory: ${ergoSettings.walletSettings.secretStorage.secretDir}")
 
   implicit private def scorexSettings: ScorexSettings = ergoSettings.scorexSettings
@@ -316,19 +316,40 @@ object ErgoApp extends ScorexLogging {
     * right outcome for a node with no verifier, and it is logged at warn so it is
     * never a silent one.
     */
-  def installPredicateVerifier(dataDir: String): Unit = {
-    val file = new java.io.File(dataDir, TestVectorPredicateVerifier.FileName)
+  def installPredicateVerifier(settings: ErgoSettings): Unit = {
+    val file = new java.io.File(settings.directory, TestVectorPredicateVerifier.FileName)
     if (file.exists()) {
       TestVectorPredicateVerifier.fromFile(file) match {
         case Success(verifier) =>
-          ModulusVerifier.install(verifier)
-          log.warn(s"Modulus STUB verifier installed from $file with ${verifier.size} test " +
-            s"vectors. This proves nothing and must never run on a network holding value.")
+          ModulusVerifier.register(verifier)
+          log.warn(s"Modulus STUB verifier registered from $file with ${verifier.size} test " +
+            s"vectors, as ${verifier.id}. This proves nothing and must never run on a " +
+            s"network holding value.")
         case Failure(e) =>
           throw new IllegalArgumentException(s"Cannot read $file: ${e.getMessage}", e)
       }
     } else {
-      log.warn(s"No $file, so every Modulus predicate spend will be rejected.")
+      log.warn(s"No $file, so this node has registered no Modulus predicate verifier.")
+    }
+
+    // Say now, once, whether this node can answer predicate spends on this chain,
+    // rather than leaving an operator to infer it from every spend being refused.
+    val chain = settings.chainSettings
+    val active = ModulusVerifier.forChain(chain)
+    chain.predicateVerifierId match {
+      case Some(ModulusVerifier.Unchecked) =>
+        log.warn(s"chainSettings.predicateVerifierId is '${ModulusVerifier.Unchecked}', so this " +
+          s"node runs whatever it registered (${active.id}) without checking it against the " +
+          s"chain. Devnet only: nothing stops two nodes disagreeing about validity.")
+      case Some(id) if id == active.id =>
+        log.info(s"Modulus predicate verifier $id matches chainSettings.predicateVerifierId.")
+      case Some(id) =>
+        log.warn(s"chainSettings.predicateVerifierId is $id but this node registered " +
+          s"${ModulusVerifier.available.mkString("{", ", ", "}")}, so every Modulus predicate " +
+          s"spend will be rejected.")
+      case None =>
+        log.warn("chainSettings.predicateVerifierId is unset, so every Modulus predicate " +
+          "spend will be rejected.")
     }
   }
 

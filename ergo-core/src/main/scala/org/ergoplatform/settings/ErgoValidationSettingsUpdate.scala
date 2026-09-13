@@ -54,6 +54,14 @@ object ErgoValidationSettingsUpdateSerializer extends ErgoSerializer[ErgoValidat
       val status = RuleStatusSerializer.parse(sigmaReader)
       ruleId -> status
     }
+    parsed.foreach { case (ruleId, status) =>
+      require(status == sigma.validation.EnabledRule,
+        s"Trying to set sigma rule $ruleId to $status, which Modulus does not admit. " +
+          "A Modulus proposition is an UnparsedErgoTree, and a sigma rule that no longer " +
+          "rejects one makes Interpreter.propositionFromErgoTree return TrueSigmaProp: " +
+          "every predicate box on the chain becomes spendable by anyone, with no proof. " +
+          "Recorded in DIVERGENCE.md.")
+    }
     ErgoValidationSettingsUpdate(disabledRules, parsed)
   }
 

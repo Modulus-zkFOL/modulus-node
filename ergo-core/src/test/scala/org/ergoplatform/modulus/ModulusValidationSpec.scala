@@ -74,10 +74,28 @@ class ModulusValidationSpec extends ErgoCorePropertyTest {
     r.isSuccess shouldBe true
   }
 
-  property("the predicate spend is charged the flat verification cost") {
+  property("the predicate spend is charged for the length of the proof it checked") {
     val cost = validate(boxLockedBy(modulusTree(commitment)), goodProof, inputsExtension(publicInputs)).get
     // initialisation plus one input plus one output plus the predicate verification
-    cost.toLong should be >= ModulusInterpreter.PredicateVerificationCost
+    cost.toLong should be >= ModulusInterpreter.predicateVerificationCost(goodProof.length)
+  }
+
+  property("a longer proof costs strictly more than a shorter one") {
+    val short = ModulusInterpreter.predicateVerificationCost(1)
+    val long = ModulusInterpreter.predicateVerificationCost(1 + ModulusInterpreter.BytesPerCostUnit)
+    long should be > short
+  }
+
+  property("an empty proof still costs the base") {
+    ModulusInterpreter.predicateVerificationCost(0) shouldBe ModulusInterpreter.PredicateBaseCost
+  }
+
+  property("a block cannot hold more proof bytes than the cost ceiling admits") {
+    // The point of pricing by length: the ceiling bounds total proof bytes, so a
+    // block of large proofs cannot outrun a validator the way a flat price let it.
+    val ceiling = 1000000L // maxBlockCost default
+    val perProof = ModulusInterpreter.predicateVerificationCost(4 * 1024 * 1024)
+    perProof should be > ceiling
   }
 
   property("a predicate spend with a wrong proof is refused") {

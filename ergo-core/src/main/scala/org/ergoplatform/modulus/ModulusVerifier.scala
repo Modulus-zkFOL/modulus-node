@@ -1,37 +1,59 @@
 package org.ergoplatform.modulus
 
+import org.ergoplatform.settings.ChainSettings
+
+import scala.collection.concurrent.TrieMap
+
 /**
-  * The [[PredicateVerifier]] this node runs.
+  * The [[PredicateVerifier]]s this process can run, and which one a chain asks for.
   *
-  * One verifier per process, chosen at startup, because every node on a network
-  * must answer predicate spends identically: two nodes running different verifiers
-  * disagree about which transactions are valid, which is a chain split.
+  * Which verifier answers a predicate spend is consensus, not configuration: two
+  * nodes running verifiers that disagree on one triple disagree about which
+  * transactions are valid, which is a chain split. So the chain names the verifier
+  * it expects, by [[PredicateVerifier.id]], in `ChainSettings.predicateVerifierId`,
+  * and a node hands out a verifier only when its own registration matches.
   *
-  * This is a deliberate shim for the devnet. The verifier is a live object rather
-  * than a configuration value, so it cannot simply live in `ChainSettings`, and
-  * threading it through the three interpreter construction sites would change
-  * public signatures across `ergo-core` for no benefit while the only verifier is
-  * a stub. When the Rust verifier lands in Phase 4 this should become ordinary
-  * settings plumbing. Recorded in `DIVERGENCE.md`.
-  *
-  * Defaults to rejecting everything. A node that never installs a verifier refuses
-  * every predicate spend rather than admitting one it cannot check.
+  * Every other outcome is [[TestVectorPredicateVerifier.rejectAll]]: a node that
+  * registered nothing, registered something else, or joins a chain that names no
+  * verifier at all refuses every predicate spend. Refusing is visible and
+  * recoverable; admitting a spend the rest of the network refuses is neither.
   */
 object ModulusVerifier {
 
-  @volatile private var installed: PredicateVerifier = TestVectorPredicateVerifier.rejectAll
+  /**
+    * The id a chain may name to accept whatever this node registered.
+    *
+    * For a devnet, where the verifier is a stub whose id is a digest of a vectors
+    * file that the operator generates per run. It gives up the guarantee this
+    * object exists to provide and must never appear in the settings of a network
+    * meant to hold value.
+    */
+  val Unchecked: String = "unchecked"
 
-  /** Install the verifier for this process. Called once, during node startup. */
-  def install(verifier: PredicateVerifier): Unit = synchronized {
+  private val registered = TrieMap.empty[String, PredicateVerifier]
+
+  /**
+    * Offer a verifier this node is able to run. Idempotent by id; registering a
+    * second, different verifier under one id is a programming error.
+    */
+  def register(verifier: PredicateVerifier): Unit = {
     require(verifier != null, "predicate verifier must not be null")
-    installed = verifier
+    registered.putIfAbsent(verifier.id, verifier).foreach { existing =>
+      require(existing eq verifier, s"a different verifier is already registered as ${verifier.id}")
+    }
   }
 
-  /** The verifier in force. Rejects everything until [[install]] is called. */
-  def active: PredicateVerifier = installed
+  /** The verifier `chain` asks for, or one that refuses everything. */
+  def forChain(chain: ChainSettings): PredicateVerifier =
+    chain.predicateVerifierId match {
+      case Some(Unchecked) if registered.size == 1 => registered.values.head
+      case Some(id)                                => registered.getOrElse(id, TestVectorPredicateVerifier.rejectAll)
+      case _                                       => TestVectorPredicateVerifier.rejectAll
+    }
 
-  /** Restore the reject-everything default. For tests. */
-  def reset(): Unit = synchronized {
-    installed = TestVectorPredicateVerifier.rejectAll
-  }
+  /** Ids this node has registered, for startup logging and the node info API. */
+  def available: Set[String] = registered.keySet.toSet
+
+  /** Forget every registration. For tests. */
+  def clear(): Unit = registered.clear()
 }

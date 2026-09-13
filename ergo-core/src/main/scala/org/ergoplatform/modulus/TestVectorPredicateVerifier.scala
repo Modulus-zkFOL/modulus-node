@@ -1,5 +1,6 @@
 package org.ergoplatform.modulus
 
+import scorex.crypto.hash.Blake2b256
 import scorex.util.encode.Base16
 
 import java.io.File
@@ -29,6 +30,23 @@ final class TestVectorPredicateVerifier(
 
   /** Number of accepted triples, for tests and logging. */
   def size: Int = accepted.size
+
+  /**
+    * `test-vectors:` and a digest of every accepted triple.
+    *
+    * The triples are sorted and length prefixed before hashing, so the id is a
+    * function of the accepted set alone: two nodes that loaded the same vectors
+    * in a different order agree, and one extra or missing vector does not.
+    */
+  override lazy val id: String = {
+    val sorted = accepted.toSeq
+      .map { case (c, pi, pr) => Seq(c, pi, pr) }
+      .sortBy(fields => fields.map(f => Base16.encode(f.toArray)).mkString(" "))
+    val payload = sorted.flatten.flatMap { field =>
+      java.nio.ByteBuffer.allocate(4).putInt(field.length).array().toSeq ++ field
+    }
+    s"test-vectors:${Base16.encode(Blake2b256(payload.toArray))}"
+  }
 }
 
 object TestVectorPredicateVerifier {

@@ -73,6 +73,20 @@ object PredicateCommitment {
 trait PredicateVerifier {
 
   /**
+    * Stable identity of the rules this verifier applies.
+    *
+    * Which verifier a node runs is consensus: two nodes whose verifiers answer
+    * some spend differently have split the chain. So the chain names the id it
+    * expects in `ChainSettings.predicateVerifierId` and
+    * [[ModulusVerifier.forChain]] hands out a verifier only on a match, which
+    * turns a silent disagreement into a loud refusal.
+    *
+    * The id must cover everything that changes a verdict and nothing else: two
+    * verifiers sharing an id must agree on every triple.
+    */
+  def id: String
+
+  /**
     * @param commitment   the predicate the spent box is locked by
     * @param publicInputs canonical encoding of the statement being proved
     * @param proof        the zkFOL proof bytes, at most 65535 (the ceiling of the
