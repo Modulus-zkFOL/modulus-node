@@ -470,3 +470,78 @@ sbt -batch -Denv=test "++2.12.20" "ergoCore/testOnly org.ergoplatform.modulus.Mo
    ahead of the predicate path, keeping its empty-proof discriminator.
 4. **Address derivation.** A new address type prefix for predicate commitments.
 5. **Proof size against block size**, per section 3.5.
+
+## 6. The Phase 4 blocker is not the language boundary
+
+Measured 2026-09-13 against zkFOL 0.5.0 (`a99ce40`), zinc-plus pin `66776a3`.
+
+The question put to Jeremy was how Rust code answers a question asked by Java
+code. Their answer was JVM to BEAM to Rust, by JInterface jars or an Elixir
+daemon, and they called it janky. Reading the code says the jank is avoidable
+and also beside the point.
+
+### The call needs no Elixir `[S]`
+
+`ZincPlusPiop::verify` takes public parameters, the proof, the public trace,
+`num_vars`, and two pure Rust projection functions. No callback into the BEAM,
+no clock, no randomness. So a Rust verify-only library called from the JVM
+through JNI would do, and neither JInterface nor a daemon is needed.
+
+### But the verifier needs the statement, and the statement moves `[E]`
+
+`RuntimeUair::signature()` reads a `Spec`: column counts, shifts, the constraint
+program, word lookups, selected groups, point ties, composed reads. None of it
+is in the proof. Today it is set by Elixir immediately before proving.
+
+The question that matters is whether that `Spec` is a function of the predicate,
+because a Modulus box commits to a predicate in 32 bytes and nothing else.
+Measured, one predicate (`fib`, identical `pred` hash `79186830`) against five
+honest witnesses:
+
+| n | len | num_vars | cols | program ops | last shift |
+|---|----:|---------:|-----:|------------:|-----------:|
+| 1 | 1 | 3 | 4 | 115 | `{1,2}` |
+| 5 | 5 | 3 | 5 | 167 | `{4,4}` |
+| 8 | 8 | 4 | 5 | 167 | `{4,9}` |
+| 13 | 13 | 4 | 5 | 167 | `{4,4}` |
+| 16 | 16 | 5 | 5 | 167 | `{4,17}` |
+
+So the spec is **not** a function of the predicate. What varies and what does not
+is worth separating, because it decides how hard this is to fix:
+
+- **Predicate-determined, and stable** `[E]`: the constraint program itself
+  (hash `95451040`, 0 of 167 ops differ between n=5, 8 and 13), `word_lookups`,
+  `point_ties`.
+- **Witness-determined** `[E]`: `len`, `num_vars`, the column count, and the
+  shift list. The last shift is `{ones_col, 2^num_vars - len + 1}`, which is the
+  index pin: it is where the claimed `n` actually lives.
+
+### Why that is a soundness problem and not an inconvenience
+
+If the spec travels with the spend, the spender chooses it. A box committed to
+"fib holds" could be spent by supplying the `n=1` spec, four columns and 115
+ops, together with a perfectly valid `n=1` proof. The verifier checks the proof
+against the spec it was handed, it passes, and the spender has proven `fib(1)`
+to open a box that meant `fib(16)`. The commitment never had a chance to object,
+because it commits to the predicate and the claim lives in a shift.
+
+Putting Elixir on the node does not help. Deriving the spec requires the
+witness, and only the spender has it; a node that tried would be proving, not
+verifying.
+
+### What has to change, and where
+
+Not in the node, and not in the transport. In `lib/zkfol/uair.ex`:
+
+1. **Fix the trace height per predicate** rather than sizing it to the witness,
+   so `num_vars` and the column count stop moving. Padding already exists.
+2. **Get the claim out of the shift list.** The claimed `n` must be public data
+   the verifier reads and the node can compare against the spend, not a
+   structural field the spender picks.
+
+Do those two and the spec becomes predicate-determined, the 32 bytes can digest
+it, and everything downstream is ordinary engineering: one JNI entry point and a
+canonical spec encoding.
+
+Until then, no transport is safe, because every one of them lets the spender
+choose what was proved.
