@@ -1,3 +1,60 @@
+# Modulus
+
+A layer one chain whose contracts are first order logic predicates, and whose
+state transitions are admitted by a zkFOL zero knowledge proof rather than by a
+script.
+
+Modulus is a fork of the [Ergo](https://ergoplatform.org/) reference client. It
+keeps everything Ergo ships that has nothing to do with scripting: Autolykos v2
+proof of work, the peer to peer layer, AVL+ authenticated state, data inputs,
+storage rent, and the block structure. What it replaces is the validator: where
+Ergo evaluates an ErgoTree, Modulus checks a proof that a committed predicate
+holds.
+
+## Where the difference lives
+
+The surgery is deliberately small. Ten new files in one package,
+`org.ergoplatform.modulus`, and about 1,200 lines of production code against a
+tree of 299 Scala files. Seventeen existing files are touched and twenty lines
+are deleted. It is a bypass, not a rewrite.
+
+The one file to read first is
+`ergo-core/src/main/scala/org/ergoplatform/modulus/ModulusInterpreter.scala`:
+it is where ErgoScript stops being consulted.
+
+- **`DIVERGENCE.md`** is the register of every deviation from mainline Ergo, one
+  row each, with whether it changes consensus and whether it was measured or
+  argued. Read it before assuming anything here behaves the way Ergo does.
+- **`docs/ergo-surgery-map.md`** is the survey the work was planned from.
+- **`docs/verifier-boundary.md`** is the contract the proof verifier answers to.
+- **`docs/outstanding-actions.md`** is what is left.
+- **`branch upstream-master`** is Ergo at `5528ef56`, untouched, so
+  `git diff upstream-master..main` is exactly what Modulus is and nothing else.
+
+## The Ergo names in this tree
+
+Package paths and many type names still read `ergo`. That is not an oversight.
+`org.ergoplatform` is a package the sigmastate dependency ships classes in, so
+`ErgoBox`, `ErgoTree`, `ErgoAddressEncoder` and their neighbours are not this
+repository's to rename. Renaming the rest would turn a 1,200 line diff against
+upstream into a six figure one and forfeit the ability to take Ergo's security
+fixes by merge. The names that a user or another node actually sees, the network
+agent name, the node name and the artifact, say Modulus.
+
+## Building and running
+
+Ergo's instructions below still apply. For a local multi node network see
+`docs/devnet-run.md`, which also records the two things a modern Docker needs
+that are not discoverable from the errors it gives you.
+
+---
+
+# Upstream: the Ergo reference client
+
+Everything below is Ergo's own README, kept because its build and configuration
+guidance is still accurate for this fork. Ergo is released under CC0 1.0; the
+licence is at `LICENSE` and a copy with its digest at `docs/licenses/`.
+
 *The World still needs for better money. Join us in this quest.* 
 
 # Ergo

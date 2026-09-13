@@ -9,8 +9,8 @@ val scala212 = "2.12.20"
 val scala213 = "2.13.18"
 
 lazy val commonSettings = Seq(
-  organization := "org.ergoplatform",
-  name := "ergo",
+  organization := "org.modulus",
+  name := "modulus-node",
   scalaVersion := scala212,
   // version is set via git tag vX.Y.Z:
   // $ git tag v3.2.0
@@ -22,7 +22,7 @@ lazy val commonSettings = Seq(
     "Repo for leveldbjni-all" at "https://gitlab.com/api/v4/projects/61211221/packages/maven",
     "Typesafe maven releases" at "https://dl.bintray.com/typesafe/maven-releases/",
     "Sonatype Snapshots" at "https://oss.sonatype.org/content/repositories/snapshots/"),
-  homepage := Some(url("http://ergoplatform.org/")),
+  homepage := Some(url("https://github.com/Modulus-zkFOL/modulus-node")),
   licenses := Seq("CC0" -> url("https://creativecommons.org/publicdomain/zero/1.0/legalcode")),
   publishTo := {
     val centralSnapshots = "https://central.sonatype.com/repository/maven-snapshots/"
@@ -165,7 +165,7 @@ bashScriptExtraDefines += """addJava "-Dconfig.file=${app_home}/../conf/local.co
 
 inConfig(Linux)(
   Seq(
-    maintainer := "ergoplatform.org",
+    maintainer := "Modulus-zkFOL",
     packageSummary := "Ergo node",
     packageDescription := "Ergo node"
   )
@@ -311,7 +311,7 @@ inConfig(It2Test)(Defaults.testSettings ++ Seq(
 lazy val ergo = (project in file("."))
   .settings(
     commonSettings,
-    name := "ergo",
+    name := "modulus-node",
     // set bytecode version to 8 to fix NoSuchMethodError for various ByteBuffer methods
     // see https://github.com/eclipse/jetty.project/issues/3244
     // these options applied only in "compile" task since scalac crashes on scaladoc compilation with "-release 8"

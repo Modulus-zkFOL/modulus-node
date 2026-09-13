@@ -10,7 +10,7 @@
 set -u
 BASE="${1:-/home/user/devnet}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-JAR="$(ls /home/user/modulus-node/target/scala-2.12/ergo-*.jar | head -1)"
+JAR="$(ls /home/user/modulus-node/target/scala-2.12/modulus-node-*.jar | head -1)"
 TOOL="$BASE/tool"
 KEY="api_key: hello"
 N1=http://127.0.0.1:9052; N2=http://127.0.0.1:9053; N3=http://127.0.0.1:9054

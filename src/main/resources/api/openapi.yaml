@@ -2,8 +2,8 @@ openapi: "3.0.2"
 
 info:
   version: "6.0.5"
-  title: Ergo Node API
-  description: API docs for Ergo Node. Models are shared between all Ergo products
+  title: Modulus Node API
+  description: API docs for the Modulus node, a fork of the Ergo reference client. Types named Ergo* are Ergo's own and keep their names
   contact:
     name: Ergo Platform Team
     email: ergoplatform@protonmail.com

@@ -50,6 +50,7 @@ scorex {
     # loopback every peer would look like this node itself and resolution would
     # fall through to a UPnP lookup that is disabled here.
     nodeName = "modulus-node-__N__"
+    agentName = "modulusref"
     knownPeers = [__PEERS__]
   }
   restApi {
