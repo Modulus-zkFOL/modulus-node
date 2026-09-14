@@ -2,7 +2,7 @@ import io.circe.parser.parse
 import io.circe.syntax._
 import org.ergoplatform.http.api.ApiCodecs
 import org.ergoplatform.modifiers.mempool.ErgoTransaction
-import org.ergoplatform.modulus.{ModulusInterpreter, ModulusNetworkEncoder, PredicateCommitment, PredicateProposition}
+import org.ergoplatform.modulus.{ModulusInterpreter, ModulusNetworkEncoder, PredicateCommitment, PredicateProposition, ProofCompression}
 import org.ergoplatform.{ErgoBox, ErgoBoxCandidate, ErgoTreePredef, Input, Pay2SAddress}
 import scorex.util.encode.Base16
 import sigma.VersionContext
@@ -13,31 +13,52 @@ import sigma.serialization.ErgoTreeSerializer
 /**
  * Devnet helper for the Modulus end to end flow. Not part of the node.
  *
- *   address <commitmentHex> [addressPrefix]
+ *   address <commitmentHex> [addressPrefix] [propositionVersion]
  *       print the Pay2S address that locks a box with this predicate commitment.
+ *       Version 1 carries the proof raw in the input, 3 carries it deflated, which
+ *       a real Zinc+ proof needs: they run to hundreds of kilobytes and the field
+ *       holds 65535.
+ *
+ *   deflate <proofHex>
+ *       print the proof under raw DEFLATE, as a version 3 spend carries it.
  *
  *   spend <inputBoxJson> <outAddress> <proofHex|-> <publicInputsHex|-> <creationHeight>
  *       print the signed transaction JSON that spends that box with this proof.
  */
 object ModulusTx extends ApiCodecs {
 
+  /** Base16, `-` for empty, or `@path` to read the Base16 from a file. A raw Zinc+
+    * proof runs past the 128 KiB a single argv entry holds, so it arrives by file. */
   private def hex(s: String): Array[Byte] =
-    if (s == "-") Array.emptyByteArray else Base16.decode(s).get
+    if (s == "-") Array.emptyByteArray
+    else if (s.startsWith("@")) Base16.decode(read(s.drop(1))).get
+    else Base16.decode(s).get
+
+  private def read(path: String): String = {
+    val src = scala.io.Source.fromFile(path)
+    try src.mkString.trim finally src.close()
+  }
 
   def main(args: Array[String]): Unit = VersionContext.withVersions(3.toByte, 0.toByte) {
     args.toList match {
       case "address" :: c :: rest =>
         val prefix = rest.headOption.map(_.toByte).getOrElse(ModulusNetworkEncoder.NetworkPrefix)
+        val version = rest.drop(1).headOption.map(_.toByte).getOrElse(PredicateProposition.Version)
         val commitment = PredicateCommitment.fromBytes(hex(c)).get
-        val propositionBytes = PredicateProposition.toBytes(commitment)
+        val propositionBytes = PredicateProposition.toBytes(commitment, version)
         val tree = ErgoTreeSerializer.DefaultSerializer.deserializeErgoTree(propositionBytes)
         // Encoding works at any network; decoding is what needs the widened encoder,
         // and using it on both sides keeps one encoder in the tool.
         val enc = new ModulusNetworkEncoder(prefix)
         println(Pay2SAddress(tree)(enc).toString)
 
-      case "ergotree" :: c :: Nil =>
-        println(Base16.encode(PredicateProposition.toBytes(PredicateCommitment.fromBytes(hex(c)).get)))
+      case "ergotree" :: c :: rest =>
+        val version = rest.headOption.map(_.toByte).getOrElse(PredicateProposition.Version)
+        println(Base16.encode(
+          PredicateProposition.toBytes(PredicateCommitment.fromBytes(hex(c)).get, version)))
+
+      case "deflate" :: proofHex :: Nil =>
+        println(Base16.encode(ProofCompression.deflate(hex(proofHex))))
 
       case "spend" :: boxJson :: outAddr :: proofHex :: piHex :: heightStr :: Nil =>
         val box = parse(boxJson).flatMap(_.as[ErgoBox])
