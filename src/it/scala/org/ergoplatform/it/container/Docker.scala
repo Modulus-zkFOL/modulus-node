@@ -522,7 +522,18 @@ class Docker(
 
 object Docker extends IntegrationTestConstants {
 
-  val ErgoImageLatest: String = "org.ergoplatform/ergo"
+  /**
+    * The image `sbt docker` builds, which `it:test` depends on.
+    *
+    * Stated in two places and they have to agree: `docker / imageNames` in
+    * build.sbt is the other. It was one place, sbt-docker's default derived from
+    * `organization` and `name`, and renaming the project to Modulus silently moved
+    * the image out from under this constant. The suite then reported
+    * `docker image is missing. Run 'sbt it:test' to generate it.` while `it:test`
+    * was exactly what had just run. Pinned on both sides now, each pointing at the
+    * other, because nothing runs these suites often enough to catch it again.
+    */
+  val ErgoImageLatest: String = "org.modulus/modulus-node"
 
   val dockerImageLabel          = "ergo-integration-tests"
   val networkNamePrefix: String = "ergo-itest-"

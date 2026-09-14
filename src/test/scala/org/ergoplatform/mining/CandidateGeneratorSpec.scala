@@ -890,6 +890,22 @@ class CandidateGeneratorSpec extends AnyFlatSpec with Matchers with ErgoTestHelp
     system.terminate()
   }
 
+  /**
+    * The next candidate reply, stepping over block notifications.
+    *
+    * The probe is subscribed to `FullBlockApplied` and `LocalBlockApplied` is one of
+    * those, so applying a block leaves a notification whose arrival relative to the
+    * reply is not ordered. `expectMsgPF` fails on it; this waits for the reply that
+    * was actually asked for, within the same deadline and adding no new waiting.
+    */
+  private def nextCandidate(probe: TestProbe, max: FiniteDuration): Candidate =
+    probe.fishForMessage(max) {
+      case StatusReply.Success(_: Candidate) => true
+      case _                                 => false
+    } match {
+      case StatusReply.Success(c: Candidate) => c
+    }
+
   it should "ignore cached candidate when forced = true" in new TestKit(ActorSystem()) {
     val testProbe = new TestProbe(system)
     system.eventStream.subscribe(testProbe.ref, newBlockSignal)
@@ -899,7 +915,13 @@ class CandidateGeneratorSpec extends AnyFlatSpec with Matchers with ErgoTestHelp
       ErgoSettingsReader.read()
         .copy(
           nodeSettings = defaultSettings.nodeSettings
-            .copy(blockCandidateGenerationInterval = 1.millis),
+            // Long enough that a cached candidate is still cached when the next
+            // request arrives. At 1.millis `hasCandidateExpired` is true almost
+            // immediately, so "should be the exact same cached candidate" below was
+            // a race the machine won or lost by a millisecond, and under full-suite
+            // load it lost. The subject here is forced = true bypassing the cache,
+            // which does not depend on the interval at all.
+            .copy(blockCandidateGenerationInterval = 1.minute),
           chainSettings =
             ErgoSettingsReader.read().chainSettings.copy(blockInterval = 1.seconds),
           directory = testDir
@@ -935,15 +957,11 @@ class CandidateGeneratorSpec extends AnyFlatSpec with Matchers with ErgoTestHelp
 
     // Get first candidate after chain is established
     candidateGenerator.tell(GenerateCandidate(Seq.empty, reply = true, forced = false), testProbe.ref)
-    val candidate1 = testProbe.expectMsgPF(candidateGenDelay) {
-      case StatusReply.Success(c: Candidate) => c
-    }
+    val candidate1 = nextCandidate(testProbe, candidateGenDelay)
 
     // Request with forced = false should return cached candidate immediately
     candidateGenerator.tell(GenerateCandidate(Seq.empty, reply = true, forced = false), testProbe.ref)
-    val candidate2 = testProbe.expectMsgPF(100.millis) {
-      case StatusReply.Success(c: Candidate) => c
-    }
+    val candidate2 = nextCandidate(testProbe, 100.millis)
     // Should be the exact same cached candidate
     candidate2.candidateBlock.timestamp shouldBe candidate1.candidateBlock.timestamp
 

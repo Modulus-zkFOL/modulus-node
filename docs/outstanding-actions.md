@@ -461,6 +461,15 @@ exact assertion that had failed. Ten suites each starting three or four
 containers on a four core box is the likely cause. Not proven: that would need
 the same run on `upstream-master`.
 
+A third thing was needed and was only found once CI ran these suites: the image
+the build produces and the image the suite starts containers from had drifted
+apart. Renaming the project moved `docker / imageNames` from
+`org.ergoplatform/ergo` to `org.modulus/modulus-node`, while
+`Docker.ErgoImageLatest` still named the old one, and the run recorded here
+happened before the rename and left a correctly named image on this machine, so
+nothing local could see it. Both are pinned now, each commented pointing at the
+other. `DIVERGENCE.md` row 57.
+
 Two things were needed and neither is discoverable from the error it gives you.
 `dockerd` has to be started behind `HTTPS_PROXY` or it connects directly,
 bypasses the environment's allowlist, and dies pulling image layers with a 403

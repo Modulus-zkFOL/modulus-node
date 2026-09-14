@@ -218,6 +218,14 @@ docker / dockerfile := {
   }
 }
 
+// Pinned rather than left to sbt-docker's default of organization/name, because
+// the integration suite starts containers from this image by name and cannot ask
+// the build what it is called. `Docker.ErgoImageLatest` in
+// src/it/scala/.../container/Docker.scala is the other half; change both or
+// neither. Renaming the project already broke this once, invisibly, because
+// nothing but `it:test` uses the image and `it:test` needs Docker to run at all.
+docker / imageNames := Seq(ImageName("org.modulus/modulus-node:latest"))
+
 docker / buildOptions := BuildOptions(
   removeIntermediateContainers = BuildOptions.Remove.OnSuccess
 )
