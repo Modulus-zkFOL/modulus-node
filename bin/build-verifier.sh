@@ -44,6 +44,14 @@ echo "library    : $HERE/native/libzkfol_zinc_plus.so"
 echo "sha256     : $(sha256sum "$HERE/native/libzkfol_zinc_plus.so" | cut -d' ' -f1)"
 echo "size       : $(stat -c%s "$HERE/native/libzkfol_zinc_plus.so") bytes"
 
+# What that sha256 is and is not. It identifies the file, so an operator handed a
+# published library can check they got the bytes that were published. It does not
+# identify the source: two builds of the same commit with the same toolchain and
+# the same lockfile differ, measured here, in .strtab and so in the build id.
+# Rust's release profile is not byte reproducible at the default codegen-units.
+# So do not read a differing sha256 as a differing verifier. What pins the rules
+# is the id below and the zkFOL commit above; the sha256 pins one build of them.
+
 # Ask the library what it calls itself rather than assuming. This is the string
 # that has to match `predicateVerifierId` in the network's config.
 ID=$(python3 - "$HERE/native/libzkfol_zinc_plus.so" <<'PY'
