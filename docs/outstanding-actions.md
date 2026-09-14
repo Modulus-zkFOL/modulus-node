@@ -150,6 +150,10 @@ it is code that does not exist; it is decisions and operations.
 6. **No human has reviewed any of this.** `docs/review-guide.md` says which files
    decide and is the place to start.
 
+Closed since this list was written: a real predicate spend is confirmed in a
+Modulus testnet block, with a tampered proof and an empty proof both refused
+against the same unspent box. `docs/testnet-run.md` section 8.5.
+
 
 ## 2. ~~Close the soft-fork anyone-can-spend path~~ Done
 

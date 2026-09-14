@@ -299,30 +299,58 @@ refused. That last line is a regression check rather than a formality: before
 `runtime::WRITING` existed, 6, 13 and 18 of 40 came back refused on three runs,
 because two verifications in flight crossed a spec global. `DIVERGENCE.md` row 40.
 
-### 8.5 What has not been run on the testnet
+### 8.5 A real predicate spend, confirmed on the testnet `[E]`
 
-**A predicate spend has not been confirmed in a testnet block.** Funding one
-needs a spendable miner reward, `minerRewardDelay` is Ergo's 720 blocks, and
-section 8.2 is why that takes hours on one CPU here rather than the two hours the
-10s block interval implies. The delay was not shortened: it is a consensus
-parameter and waiting costs less than a divergence.
+The whole thing, on this chain rather than the devnet. `testnet/spend.sh` funded
+a box at the real commitment, then submitted three transactions against it, in an
+order chosen so each refusal means something: both bad proofs go first, while the
+box is still in the UTXO set. A tamper sent after the box is already spent gets a
+400 about a missing input, which says nothing about the verifier, and an earlier
+run of this made exactly that mistake.
 
-What that leaves unproven is narrow, and worth being precise about. The
-validation path is the same code, the same jar and the same library as the devnet
-run in `docs/devnet-run.md` section 9, which did confirm a real Zinc+ proof in a
-block on three nodes and refused a tampered one and an empty one against a box
-still in the UTXO set. The testnet differs from the devnet in config values only:
-genesis, magic bytes, address prefix, block interval, treasury, and
-`predicateVerifierId` being checked rather than `unchecked`. Of those, the
-verifier check and the address prefix are the two that could have broken a spend,
-and 8.1 and 8.3 exercise both.
-
-To run it when the chain has the height, or on a network with real miners:
-
-```sh
-# <spend-dir> holds commitment.hex, statement.hex and proof.hex, as
-# Zkfol.Spend.hex/1 writes them. The script funds a box at that commitment,
-# submits a tampered proof, then an empty one, then the real one, all against
-# the same box, and reports each verdict.
-bash testnet/spend.sh <spend-dir>
 ```
+commitment 960c8a3ca32bec94c21b7213cdf9ea6630326d6626f55dbc425d1705d3f4a89d
+address    CC8CBwG8wFhuhJ98AcBy7SJusvRNVbd7mdTR7McPmydpaZ1s59xRXvxS
+proof      161323 bytes raw, 19074 deflated, proposition version 3
+box        5872f28b0a51cc083bea7e284125a2e3f38aba27f42ca9ef3a7271c00d37d9f8
+```
+
+| Submitted | HTTP | Node's verdict | Box after |
+|---|---|---|---|
+| proof with one raw byte flipped, then deflated | 400 | `Success((false,50331))` | still unspent |
+| empty proof | 400 | `Success((false,10000))` | still unspent |
+| the real Zinc+ proof | 200 | accepted, mined | spent |
+
+```
+tx 22463a07037723c5b22509a4009dc1cf75b4927002602c04881aba32249b3e1c
+node1 height 750   node2 height 749   node3 height 748
+```
+
+`50331` is `PredicateBaseCost` 10000 plus one unit per four bytes of the
+**inflated** proof, 161323 / 4 rounded up: a compressed proof is priced by what
+it costs to verify, not by what it costs to send. `10000` is the base alone, so
+an empty proof is refused before anything is inflated and is not free to submit.
+The tamper was applied before compression deliberately, so the bytes inflate
+cleanly to 161323 and the refusal is the verifier's rather than the
+decompressor's.
+
+Node 1 mined the block; nodes 2 and 3 accepted it. All three run the same
+verifier, checked against `chain.predicateVerifierId` at startup, and none
+diverged.
+
+All three submissions carry one transaction id. That is proof malleability, not a
+mistake: `bytesToSign` strips proofs, so swapping a bad proof for a good one does
+not move the id. It is why the statement travels in the context extension, which
+the id does cover.
+
+### 8.6 One tool bug this found
+
+`ModulusTx spend` built its address encoder from
+`ModulusNetworkEncoder.NetworkPrefix`, the devnet's 32, with no way to say
+otherwise, so it could not decode a testnet output address:
+`address is for network 0x30, not 0x20`. The prefix is an argument now. The
+symptom is worth knowing because it does not look like itself: the tool wrote
+nothing, the script posted an empty body, and the node answered
+`400 Request entity expected but not supplied` three times, which reads exactly
+like three refusals and is not one. `testnet/spend.sh` now refuses to post an
+empty transaction.

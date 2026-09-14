@@ -23,7 +23,9 @@ import sigma.serialization.ErgoTreeSerializer
  *       print the proof under raw DEFLATE, as a version 3 spend carries it.
  *
  *   spend <inputBoxJson> <outAddress> <proofHex|-> <publicInputsHex|-> <creationHeight>
+ *         [addressPrefix]
  *       print the signed transaction JSON that spends that box with this proof.
+ *       The prefix is the network <outAddress> belongs to: 32 devnet, 48 testnet.
  */
 object ModulusTx extends ApiCodecs {
 
@@ -60,12 +62,16 @@ object ModulusTx extends ApiCodecs {
       case "deflate" :: proofHex :: Nil =>
         println(Base16.encode(ProofCompression.deflate(hex(proofHex))))
 
-      case "spend" :: boxJson :: outAddr :: proofHex :: piHex :: heightStr :: Nil =>
+      case "spend" :: boxJson :: outAddr :: proofHex :: piHex :: heightStr :: rest =>
         val box = parse(boxJson).flatMap(_.as[ErgoBox])
           .fold(e => sys.error(s"cannot read input box: $e"), identity)
-        // ErgoAddressEncoder writes network 32 and then cannot read it back, so the
-        // devnet's own addresses need the widened one to be spent to.
-        val enc = new ModulusNetworkEncoder(ModulusNetworkEncoder.NetworkPrefix)
+        // ErgoAddressEncoder writes a Modulus network and then cannot read it back,
+        // so any Modulus address needs the widened one to be spent to. The prefix is
+        // an argument because the tool serves more than one network: defaulting it
+        // meant `spend` decoded every address as devnet and died on a testnet one
+        // with "address is for network 0x30, not 0x20".
+        val prefix = rest.headOption.map(_.toByte).getOrElse(ModulusNetworkEncoder.NetworkPrefix)
+        val enc = new ModulusNetworkEncoder(prefix)
         val outTree = enc.fromString(outAddr).get.script
 
         val extension =

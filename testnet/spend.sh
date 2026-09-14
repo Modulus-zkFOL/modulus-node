@@ -28,7 +28,9 @@ mkdir -p "$BASE/tool"
 java -cp "$M2/scala-compiler/2.12.20/scala-compiler-2.12.20.jar:$M2/scala-library/2.12.20/scala-library-2.12.20.jar:$M2/scala-reflect/2.12.20/scala-reflect-2.12.20.jar" \
   scala.tools.nsc.Main -classpath "$JAR" -d "$BASE/tool" devnet/ModulusTx.scala 2>/dev/null || exit 1
 T="$BASE/tool:$JAR"
-tx() { java -cp "$T" ModulusTx "$@" 2>/dev/null | grep -v "Picked up"; }
+# Stdout is the tool's answer; stderr is left alone so a failure is visible rather
+# than turning into an empty file and a puzzling 400 from the node.
+tx() { java -cp "$T" ModulusTx "$@" | grep -v "Picked up"; }
 
 COMMIT=$(cat "$SCR/commitment.hex"); PI=$(cat "$SCR/statement.hex")
 # Tamper before compressing, so the node inflates it cleanly and the refusal is
@@ -86,7 +88,10 @@ OUT=$(curl -sS -m 10 $API/wallet/addresses -H "api_key: $KEY" | python3 -c "impo
 H=$(curl -sS -m 10 $API/info | python3 -c "import sys,json;print(json.load(sys.stdin)['fullHeight'])")
 
 post() {
-  tx spend "$BOX" "$OUT" "$1" "$PI" "$H" > "$BASE/tx.json"
+  tx spend "$BOX" "$OUT" "$1" "$PI" "$H" $PREFIX > "$BASE/tx.json"
+  # An empty tx.json posts as "Request entity expected but not supplied", which
+  # reads like a node refusing the spend and is nothing of the sort.
+  [ -s "$BASE/tx.json" ] || { echo "FAIL: the tool built no transaction"; exit 1; }
   curl -sS -m 180 -o "$BASE/$2.out" -w "%{http_code}" -X POST $API/transactions \
     -H "Content-Type: application/json" -H "api_key: $KEY" -d @"$BASE/tx.json"
 }
