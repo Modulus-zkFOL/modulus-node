@@ -5,7 +5,7 @@ import scorex.util.encode.Base16
 
 import java.io.File
 import scala.io.Source
-import scala.util.Try
+import scala.util.{Failure, Success, Try}
 
 /**
   * A [[PredicateVerifier]] that accepts exactly the triples it was given and
@@ -82,9 +82,13 @@ object TestVectorPredicateVerifier {
       } else {
         line.split("\\s+").toList match {
           case c :: pi :: pr :: Nil =>
-            val commitment = PredicateCommitment
-              .fromBytes(hex(c, i, "commitment"))
-              .fold(e => throw new IllegalArgumentException(s"line ${i + 1}: ${e.getMessage}"), identity)
+            // Matched rather than folded: `Try.fold` arrived in Scala 2.12 and
+            // ergo-core cross-builds to 2.11.
+            val commitment = PredicateCommitment.fromBytes(hex(c, i, "commitment")) match {
+              case Success(parsed) => parsed
+              case Failure(e) =>
+                throw new IllegalArgumentException(s"line ${i + 1}: ${e.getMessage}")
+            }
             Some((commitment.bytes.toSeq, hex(pi, i, "public inputs").toSeq, hex(pr, i, "proof").toSeq))
           case other =>
             throw new IllegalArgumentException(
@@ -100,8 +104,10 @@ object TestVectorPredicateVerifier {
     if (field == "-") {
       Array.emptyByteArray
     } else {
-      Base16.decode(field).fold(
-        _ => throw new IllegalArgumentException(s"line ${line + 1}: $name is not Base16: $field"),
-        identity)
+      Base16.decode(field) match {
+        case Success(bytes) => bytes
+        case Failure(_) =>
+          throw new IllegalArgumentException(s"line ${line + 1}: $name is not Base16: $field")
+      }
     }
 }

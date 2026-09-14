@@ -124,7 +124,9 @@ class BlockProofsSpec extends ErgoCorePropertyTest {
 
   property("a resolver cannot substitute different bytes for the named digest") {
     // a resolver that hands back the wrong proof for every digest it is asked
-    val lying: ProofResolver = (_: Array[Byte]) => Some(goodProof)
+    val lying: ProofResolver = new ProofResolver {
+      def resolve(proofDigest: Array[Byte]): Option[Array[Byte]] = Some(goodProof)
+    }
     val otherDigest = BlockProofs.proofDigest(Array[Byte](7, 7, 7))
     validate(boxAt(PredicateProposition.VersionReferenced), otherDigest, lying).isSuccess shouldBe false
   }
@@ -292,7 +294,7 @@ class BlockProofsRoutingSpec extends ErgoCorePropertyTest {
     forAll(Gen.choose(1, 5)) { n =>
       val proofs = (0 until n).map(i => Array.tabulate[Byte](40 + i)(j => (i * 17 + j).toByte))
       val original = section(proofs)
-      val back = original.asJson.as[BlockProofs].toOption.get
+      val back = original.asJson.as[BlockProofs].right.get
       back.headerId shouldBe original.headerId
       back.proofs.map(_.toSeq) shouldBe proofs.map(_.toSeq)
       back.id shouldBe original.id

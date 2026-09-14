@@ -120,7 +120,7 @@ class ProofsInMiningSpec extends ErgoCorePropertyTest {
     import io.circe.syntax._
     forAll(proofsGen) { proofs =>
       val block = scheme.proveCandidate(candidate(proofs), BigInt(1), 0, 1).get
-      val back = block.asJson.as[ErgoFullBlock].toOption.get
+      val back = block.asJson.as[ErgoFullBlock].right.get
       back.blockProofs.map(_.proofs.map(_.toSeq)) shouldBe Some(proofs.map(_.toSeq))
       back.blockProofs.map(_.id) shouldBe block.blockProofs.map(_.id)
     }
@@ -130,7 +130,7 @@ class ProofsInMiningSpec extends ErgoCorePropertyTest {
     import io.circe.syntax._
     val block = scheme.proveCandidate(candidate(Seq.empty), BigInt(1), 0, 1).get
     block.asJson.hcursor.downField("blockProofs").focus.exists(_.isNull) shouldBe true
-    block.asJson.as[ErgoFullBlock].toOption.get.blockProofs shouldBe None
+    block.asJson.as[ErgoFullBlock].right.get.blockProofs shouldBe None
   }
 
   property("a block with no proofs has the sections Ergo's would") {

@@ -28,7 +28,9 @@ class ModulusStatementVectorsSpec extends ErgoCorePropertyTest {
   // library does not have: it compiles here only because something transitive
   // happens to supply it, and this module cross-builds down to 2.11.
   private lazy val vectors: Seq[Vector] = {
-    val source = Source.fromResource("modulus/statement-vectors.txt")
+    // Not Source.fromResource, which arrived in 2.12 and this module builds to 2.11
+    val source = Source.fromInputStream(
+      getClass.getResourceAsStream("/modulus/statement-vectors.txt"), "UTF-8")
     try {
       source.getLines().filter(_.trim.nonEmpty).map { line =>
         val Array(name, statement, digest) = line.trim.split(" ")

@@ -24,12 +24,20 @@ trait ProofResolver {
 
 object ProofResolver {
 
+  /** Builds a resolver from a function. Written out rather than relying on a
+    * lambda converting to the trait, because ergo-core cross-builds to Scala
+    * 2.11, which has no SAM conversion. One place to say that instead of four. */
+  private def of(lookup: Array[Byte] => Option[Array[Byte]]): ProofResolver =
+    new ProofResolver {
+      def resolve(proofDigest: Array[Byte]): Option[Array[Byte]] = lookup(proofDigest)
+    }
+
   /** Resolves nothing. The safe default: an unresolvable proof is refused. */
-  val empty: ProofResolver = (_: Array[Byte]) => None
+  val empty: ProofResolver = of(_ => None)
 
   /** Resolves from one block's proofs section. */
   def fromBlockProofs(section: BlockProofs): ProofResolver =
-    (proofDigest: Array[Byte]) => section.proofFor(proofDigest)
+    of(section.proofFor)
 
   /** Resolves from a set of loose proofs, indexing them by digest.
     *
@@ -38,13 +46,14 @@ object ProofResolver {
   def fromProofs(proofs: Iterable[Array[Byte]]): ProofResolver = {
     val byDigest: Map[Seq[Byte], Array[Byte]] =
       proofs.map(p => (Algos.hash(p).toSeq, p)).toMap
-    (proofDigest: Array[Byte]) => byDigest.get(proofDigest.toSeq)
+    of(proofDigest => byDigest.get(proofDigest.toSeq))
   }
 
   /** Tries each resolver in turn. */
   def firstOf(resolvers: ProofResolver*): ProofResolver =
-    (proofDigest: Array[Byte]) =>
+    of { proofDigest =>
       resolvers.foldLeft(Option.empty[Array[Byte]]) { (found, r) =>
         found.orElse(r.resolve(proofDigest))
       }
+    }
 }

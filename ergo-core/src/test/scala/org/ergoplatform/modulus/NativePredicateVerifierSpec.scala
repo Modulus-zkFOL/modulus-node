@@ -4,6 +4,7 @@ import org.ergoplatform.utils.ErgoCorePropertyTest
 
 import java.io.File
 import java.nio.file.Files
+import scala.util.{Failure, Success}
 
 /**
   * The zkFOL verifier answering a real proof, through JNA, in this process.
@@ -37,7 +38,10 @@ class NativePredicateVerifierSpec extends ErgoCorePropertyTest {
 
   private lazy val pairs: Seq[(String, Array[Byte], Array[Byte])] =
     sys.env.get("ZKFOL_VECTOR_DIR").map(new File(_)).filter(_.isDirectory).toSeq.flatMap { dir =>
-      Option(dir.listFiles((_, name) => name.endsWith(".stmt"))).toSeq.flatten.sorted.flatMap { stmt =>
+      val stmtFiles = new java.io.FilenameFilter {
+        def accept(unused: File, name: String): Boolean = name.endsWith(".stmt")
+      }
+      Option(dir.listFiles(stmtFiles)).toSeq.flatten.sorted.flatMap { stmt =>
         val proof = new File(stmt.getPath.stripSuffix(".stmt") + ".proof")
         if (proof.isFile) {
           Some((stmt.getName.stripSuffix(".stmt"),
@@ -50,7 +54,10 @@ class NativePredicateVerifierSpec extends ErgoCorePropertyTest {
   private def verifier: NativePredicateVerifier = library match {
     case None => cancel("ZKFOL_LIBRARY is unset or not a file")
     case Some(file) =>
-      NativePredicateVerifier.loadFrom(file).fold(e => fail(s"cannot load $file", e), identity)
+      NativePredicateVerifier.loadFrom(file) match {
+        case Success(loaded) => loaded
+        case Failure(e) => fail(s"cannot load $file", e)
+      }
   }
 
   private def vectors: Seq[(String, Array[Byte], Array[Byte])] =

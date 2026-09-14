@@ -1,5 +1,6 @@
 package org.ergoplatform.modulus
 
+import cats.syntax.either._  // needed for Scala 2.11: Either is not right-biased there
 import io.circe.syntax._
 import io.circe.{Decoder, Encoder, HCursor}
 import org.ergoplatform.http.api.ApiCodecs
