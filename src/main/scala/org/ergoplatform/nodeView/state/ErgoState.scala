@@ -260,9 +260,21 @@ object ErgoState extends ScorexLogging {
     * Genesis state boxes generator.
     * Genesis state is corresponding to the state before the very first block processed.
     * For Ergo mainnet, contains emission contract box, proof-of-no--premine box, and treasury contract box
+    *
+    * The treasury box is present only where the chain pays a founders reward. A
+    * network that sets `foundersInitialReward = 0` has no treasury and gets no box:
+    * `genesisFoundersBox` would otherwise compute a value of
+    * `foundersCoinsTotal - 1 ERG`, which at a zero reward is negative and not a box
+    * at all. The Modulus testnet takes that branch, because there is nobody to pay
+    * and a treasury locked by an ErgoScript vesting contract sits on exactly the
+    * path this fork bypasses. Mainnet is unaffected and keeps whatever it configures.
     */
   def genesisBoxes(chainSettings: ChainSettings): Seq[ErgoBox] = {
-    Seq(genesisEmissionBox(chainSettings), noPremineBox(chainSettings), genesisFoundersBox(chainSettings))
+    val treasury =
+      if (chainSettings.monetary.foundersInitialReward > 0) Seq(genesisFoundersBox(chainSettings))
+      else Seq.empty
+
+    Seq(genesisEmissionBox(chainSettings), noPremineBox(chainSettings)) ++ treasury
   }
 
   /**

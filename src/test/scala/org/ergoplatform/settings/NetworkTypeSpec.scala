@@ -29,7 +29,9 @@ class NetworkTypeSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "use testnet address prefix" in {
-    NetworkType.TestNet.addressPrefix shouldBe ErgoAddressEncoder.TestnetNetworkPrefix
+    // 48, not Ergo's 16: this fork never joins Ergo's testnet, so "testnet" means
+    // the Modulus one and carries a network of its own. See DIVERGENCE.
+    NetworkType.TestNet.addressPrefix shouldBe 48.toByte
   }
 
   "NetworkType.Tests" should "have correct verboseName" in {
