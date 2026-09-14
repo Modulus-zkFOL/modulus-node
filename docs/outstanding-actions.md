@@ -156,7 +156,9 @@ it is code that does not exist; it is decisions and operations.
    how a commit breaking 98 node tests survived six further commits. Enabling
    Actions is the single highest-value item on this list, because every other
    entry is a thing a person has to remember and this one is a thing that
-   remembers for them.
+   remembers for them. One thing that would have made an enabled CI hang rather
+   than fail is fixed: `ExtraIndexerSpecification.awaitCondition` now waits with
+   a bound instead of forever.
 7. **No human has reviewed any of this.** `docs/review-guide.md` says which files
    decide and is the place to start.
 

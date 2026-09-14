@@ -16,7 +16,10 @@ import org.ergoplatform.utils.ErgoCorePropertyTest
 import scorex.util.{ModifierId, bytesToId}
 import spire.implicits.cfor
 
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.{Condition, ReentrantLock}
+
+import scala.concurrent.duration.FiniteDuration
 import scala.collection.mutable
 import scala.concurrent.duration.DurationInt
 import scala.reflect.ClassTag
@@ -44,14 +47,34 @@ class ExtraIndexerSpecification extends ErgoCorePropertyTest {
   var _history: ErgoHistory = _
   def history: ErgoHistoryReader = _history.getReader
 
+  /** How long a signal from the indexer may take before the test calls it stuck. */
+  val ConditionTimeout: FiniteDuration = 5.minutes
+
   val lock: ReentrantLock = new ReentrantLock()
   val done: Condition = lock.newCondition()
   val created: Condition = lock.newCondition()
 
+  /**
+    * Wait for the indexer to signal, or fail the test.
+    *
+    * This used to be a bare `condition.await()`. A `Condition` signalled before
+    * the waiter arrives, or not signalled at all because the actor died, then
+    * parks the thread forever: the test does not fail, the suite does not finish,
+    * and there is nothing in the output to say which one is stuck. Measured here
+    * under CPU contention it hung the whole node suite for forty minutes, and the
+    * only way to find out where was a thread dump.
+    *
+    * A bounded wait turns that into a named failure. The bound is generous
+    * because these tests index thousands of blocks on a shared runner, so it is
+    * a deadlock detector and not a performance assertion.
+    */
   def awaitCondition(condition: Condition): Unit = {
     lock.lock()
-    try condition.await()
-    finally lock.unlock()
+    try {
+      if (!condition.await(ConditionTimeout.toMillis, TimeUnit.MILLISECONDS)) {
+        fail(s"the indexer did not signal within $ConditionTimeout")
+      }
+    } finally lock.unlock()
   }
 
   def manualIndex(limit: Int): (ID_LL, // address -> (erg,tokenSum)
