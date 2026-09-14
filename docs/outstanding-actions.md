@@ -149,7 +149,15 @@ it is code that does not exist; it is decisions and operations.
 5. **Cost calibration under load.** `PredicateBaseCost` and the per-byte rate are
    measured against single spends on an idle machine, not against a full block of
    them on a loaded validator.
-6. **No human has reviewed any of this.** `docs/review-guide.md` says which files
+6. **Nothing runs the tests but a person** `[E]`. `.github/workflows/ci.yml` is
+   inherited from upstream and does run the full node suite on push
+   (`sbt -Denv=test clean test`), but the GitHub API reports 0 workflows and 0
+   runs for this repository: Actions is off, so those files are inert. That is
+   how a commit breaking 98 node tests survived six further commits. Enabling
+   Actions is the single highest-value item on this list, because every other
+   entry is a thing a person has to remember and this one is a thing that
+   remembers for them.
+7. **No human has reviewed any of this.** `docs/review-guide.md` says which files
    decide and is the place to start.
 
 Closed since this list was written: a real predicate spend is confirmed in a
