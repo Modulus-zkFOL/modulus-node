@@ -138,12 +138,14 @@ it is code that does not exist; it is decisions and operations.
    pinned one has to be written down somewhere a release points at.
 3. **Change the API key.** Every config in this tree ships `blake2b256("hello")`.
 4. **Difficulty from a cold start** `[E]`. `initialDifficultyHex = "01"` with one
-   CPU miner overshoots: measured here the first retarget at height 128 took
-   difficulty from 1 to 3687 and the second to 11884, because a single machine
-   made the first epoch's blocks about thirteen times faster than the 10s target.
-   The chain settles, but the stretch in between is slow. Several miners from
-   genesis avoid it; one machine bootstrapping should expect it and give the node
-   more than one miner thread.
+   CPU miner overshoots: measured here difficulty went 1, 45, 3687, 11884 across
+   the first four epochs, an 82x jump in one retarget, because a cold chain makes
+   its first epochs about forty times faster than the 10s target and Ergo's
+   classic rule has no per-epoch step limit. The chain is correct and settles;
+   the stretch in between is slow. Several miners from genesis avoid it. **Do not
+   reach for `internalMinersCount`**: three threads produced 76 candidate
+   generator crashes for 3 blocks against one thread's 0 crashes and 10 blocks,
+   because Ergo's internal miner races itself. `docs/testnet-run.md` 8.2 and 8.2a.
 5. **Cost calibration under load.** `PredicateBaseCost` and the per-byte rate are
    measured against single spends on an idle machine, not against a full block of
    them on a loaded validator.
