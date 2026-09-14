@@ -3,7 +3,8 @@ package org.ergoplatform.modulus
 import com.sun.jna.{Library, Native}
 
 import java.io.File
-import scala.util.Try
+import scala.util.control.NonFatal
+import scala.util.{Failure, Success, Try}
 
 /** The C ABI the zkFOL shared object exports, as JNA sees it.
   *
@@ -79,6 +80,22 @@ object NativePredicateVerifier {
   /** Load a named file, so a test or an operator can point at one exactly. */
   def loadFrom(library: File): Try[NativePredicateVerifier] = byName(library.getAbsolutePath)
 
+  /**
+    * `LinkageError` is caught by name because `Try` does not catch it.
+    *
+    * A missing shared object surfaces as `UnsatisfiedLinkError`, which is an
+    * `Error` and so not `NonFatal`, so `Try` rethrows it. Wrapping the load in
+    * `Try` therefore did the opposite of what it looked like: instead of falling
+    * back to the stub, every node without the library died at startup with a
+    * stack trace, which is every node today. Caught on the devnet, not in a
+    * unit test, because a unit test that had the library would never have seen
+    * it. Genuinely fatal errors still propagate.
+    */
   private def byName(name: String): Try[NativePredicateVerifier] =
-    Try(new NativePredicateVerifier(Native.load(name, classOf[ZkFolLibrary])))
+    try {
+      Success(new NativePredicateVerifier(Native.load(name, classOf[ZkFolLibrary])))
+    } catch {
+      case e: LinkageError => Failure(new IllegalStateException(s"cannot load $name", e))
+      case NonFatal(e) => Failure(e)
+    }
 }

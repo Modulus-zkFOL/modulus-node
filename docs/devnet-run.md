@@ -353,7 +353,7 @@ The helper `devnet/ModulusTx.scala` builds the addresses and transactions. Compi
 it against the assembly jar:
 
 ```sh
-JAR=$(ls target/scala-2.12/modulus-node-*.jar | head -1)
+JAR=$(ls -t target/scala-2.12/modulus-node-*.jar | head -1)
 SCALAC=.../scala-compiler-2.12.20.jar
 java -cp "$SCALAC:$SCALALIB:$SCALAREFL" scala.tools.nsc.Main \
   -classpath "$JAR" -d /home/user/devnet/tool devnet/ModulusTx.scala

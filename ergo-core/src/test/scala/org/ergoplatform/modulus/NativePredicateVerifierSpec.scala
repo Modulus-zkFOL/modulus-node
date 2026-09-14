@@ -56,6 +56,16 @@ class NativePredicateVerifierSpec extends ErgoCorePropertyTest {
   private def vectors: Seq[(String, Array[Byte], Array[Byte])] =
     if (pairs.isEmpty) cancel("ZKFOL_VECTOR_DIR holds no .stmt and .proof pairs") else pairs
 
+  property("a missing library is a Failure, not a thrown Error") {
+    // UnsatisfiedLinkError is an Error and so not NonFatal, which means Try does not
+    // catch it. Before this was caught by name, every node without the library died
+    // at startup instead of falling back to the stub, which is every node today.
+    // Needs no library, so it runs everywhere.
+    val absent = NativePredicateVerifier.loadFrom(new File("/nonexistent/libzkfol_zinc_plus.so"))
+    absent.isFailure shouldBe true
+    absent.failed.get shouldBe a[IllegalStateException]
+  }
+
   property("the library names the rules it applies") {
     val id = verifier.id
     id should startWith("zkfol-native:zkfol-statement-v1/")
