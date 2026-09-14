@@ -28,8 +28,7 @@ class ErgoUtilsApiRoute(val ergoSettings: ErgoSettings)(
 
   override val settings: RESTApiSettings = ergoSettings.scorexSettings.restApi
 
-  implicit val ergoAddressEncoder: ErgoAddressEncoder =
-    new ErgoAddressEncoder(ergoSettings.chainSettings.addressPrefix)
+  implicit val ergoAddressEncoder: ErgoAddressEncoder = ergoSettings.chainSettings.addressEncoder
 
   override val route: Route = pathPrefix("utils") {
     seedRoute ~

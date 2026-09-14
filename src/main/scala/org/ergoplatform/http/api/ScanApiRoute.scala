@@ -29,7 +29,7 @@ case class ScanApiRoute(readersHolder: ActorRef, ergoSettings: ErgoSettings)
 
   import org.ergoplatform.nodeView.wallet.scanning.ScanJsonCodecs.{scanReqDecoder, scanEncoder}
 
-  implicit val addressEncoder: ErgoAddressEncoder = ErgoAddressEncoder(ergoSettings.chainSettings.addressPrefix)
+  implicit val addressEncoder: ErgoAddressEncoder = ergoSettings.chainSettings.addressEncoder
   implicit val walletBoxEncoder: Encoder[WalletBox] = WalletBox.encoder
 
   override val settings: RESTApiSettings = ergoSettings.scorexSettings.restApi

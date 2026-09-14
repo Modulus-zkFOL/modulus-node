@@ -251,6 +251,22 @@ class ModulusNetworkEncoderSpec extends ErgoCorePropertyTest {
     modulus.fromString(bent).isSuccess shouldBe false
   }
 
+  property("the chain's own encoder reads back its own network") {
+    // The regression this guards is not hypothetical. The widened encoder was
+    // installed only on ErgoSettings, while ChainSettings built a stock one and
+    // eight sites in the API, the wallet and the request codecs built their own
+    // from addressPrefix. On testnet and mainnet a stock encoder handles
+    // everything, so nothing showed; on the devnet's prefix 32 the first wallet
+    // payment died with `MatchError: 32 (of class java.lang.Byte)` inside the
+    // JSON decoder for the payment request. Everything now goes through here.
+    import org.ergoplatform.utils.ErgoCoreTestConstants.chainSettings
+
+    val chain = chainSettings.copy(addressPrefix = ModulusNetworkEncoder.NetworkPrefix)
+
+    val addr = Pay2SAddress(TrueTree)(chain.addressEncoder)
+    chain.addressEncoder.fromString(chain.addressEncoder.toString(addr)).get shouldBe addr
+  }
+
   property("a predicate address is not an ErgoAddress, so this refuses it") {
     val predicate = ModulusAddressEncoder(ModulusNetworkEncoder.NetworkPrefix)
     val spelling = predicate.toString(

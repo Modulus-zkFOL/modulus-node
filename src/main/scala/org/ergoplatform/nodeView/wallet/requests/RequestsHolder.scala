@@ -45,7 +45,7 @@ class RequestsHolderEncoder(ergoSettings: ErgoSettings) extends Encoder[Requests
 class RequestsHolderDecoder(settings: ErgoSettings) extends Decoder[RequestsHolder] {
 
   implicit val transactionRequestDecoder: TransactionRequestDecoder = new TransactionRequestDecoder(settings)
-  implicit val addressEncoder: ErgoAddressEncoder = new ErgoAddressEncoder(settings.chainSettings.addressPrefix)
+  implicit val addressEncoder: ErgoAddressEncoder = settings.chainSettings.addressEncoder
 
   private val minerRewardDelay: Int = settings.chainSettings.monetary.minerRewardDelay
 

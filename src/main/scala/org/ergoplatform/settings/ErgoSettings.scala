@@ -7,7 +7,6 @@ import sigma.data.ProveDlog
 
 import scala.util.Try
 
-import org.ergoplatform.modulus.ModulusNetworkEncoder
 
 case class ErgoSettings(directory: String,
                         networkType: NetworkType,
@@ -26,7 +25,7 @@ case class ErgoSettings(directory: String,
     * prefixes, so this is the one place the widening has to appear: everything
     * downstream, the wallet, the API and the indexer, takes the encoder from
     * here. */
-  val addressEncoder: ErgoAddressEncoder = new ModulusNetworkEncoder(chainSettings.addressPrefix)
+  val addressEncoder: ErgoAddressEncoder = chainSettings.addressEncoder
 
   val miningRewardDelay: Int = chainSettings.monetary.minerRewardDelay
 

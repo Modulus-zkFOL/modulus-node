@@ -21,7 +21,7 @@ case class EmissionApiRoute(ergoSettings: ErgoSettings)
 
   private val reemissionSettings = chainSettings.reemission
 
-  override implicit val ergoAddressEncoder: ErgoAddressEncoder = new ErgoAddressEncoder(chainSettings.addressPrefix)
+  override implicit val ergoAddressEncoder: ErgoAddressEncoder = chainSettings.addressEncoder
 
   override def route: Route = pathPrefix("emission") {
     emissionAt ~ scripts

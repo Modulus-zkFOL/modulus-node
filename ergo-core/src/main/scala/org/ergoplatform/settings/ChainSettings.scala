@@ -42,7 +42,23 @@ case class ChainSettings(protocolVersion: Byte,
 
   val emissionRules: EmissionRules = new EmissionRules(monetary)
 
-  val addressEncoder = new ErgoAddressEncoder(addressPrefix)
+  /**
+    * The chain's address encoder, and the only one the node should build.
+    *
+    * A [[org.ergoplatform.modulus.ModulusNetworkEncoder]] rather than a bare
+    * `ErgoAddressEncoder`, because `ErgoAddressEncoder` writes any network prefix
+    * and reads back exactly two, so on a third it encodes an address and then
+    * refuses to decode it with a `MatchError` the surrounding `Try` hides.
+    *
+    * It lives here rather than only on `ErgoSettings` because it was only on
+    * `ErgoSettings`, and that was not enough: eight sites in the API, the wallet
+    * and the request codecs built their own from `addressPrefix` and so bypassed
+    * it. On testnet and mainnet the bypass is invisible, since a stock encoder
+    * handles both. On the devnet's prefix 32 the first wallet payment fails with
+    * `MatchError: 32`, which is how it was found.
+    */
+  val addressEncoder: ErgoAddressEncoder =
+    new org.ergoplatform.modulus.ModulusNetworkEncoder(addressPrefix)
 
   val initialDifficulty: BigInt = Base16.decode(initialDifficultyHex)
     .fold(_ => throw new Error(s"Failed to parse initialDifficultyHex = $initialDifficultyHex"), BigInt(_))
