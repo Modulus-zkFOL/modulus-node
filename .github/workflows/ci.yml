@@ -1,14 +1,20 @@
 name: CI
 
 on:
+  # Modulus develops on `main`. Upstream Ergo used `master` and `develop`, neither
+  # of which exists here, so this workflow could never have fired on a push even
+  # with Actions enabled. That is half of why a commit breaking 98 node tests
+  # survived six further commits; the other half is that Actions is off on the
+  # fork. See docs/outstanding-actions.md.
   push:
     branches:
-      - master
-      - develop
+      - main
   pull_request:
     types:
       - opened
       - synchronize
+  # So a person can run the suite from the Actions tab without pushing.
+  workflow_dispatch:
 
 env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

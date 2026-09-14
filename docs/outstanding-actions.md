@@ -298,9 +298,19 @@ it is code that does not exist; it is decisions and operations.
    how a commit breaking 98 node tests survived six further commits. Enabling
    Actions is the single highest-value item on this list, because every other
    entry is a thing a person has to remember and this one is a thing that
-   remembers for them. One thing that would have made an enabled CI hang rather
-   than fail is fixed: `ExtraIndexerSpecification.awaitCondition` now waits with
-   a bound instead of forever.
+   remembers for them.
+
+   Two things that would have made enabling it useless are fixed. `ci.yml`
+   triggered on `master` and `develop`, neither of which exists in this fork, so
+   it could never have fired on a push even with Actions on; it triggers on `main`
+   now, and on `workflow_dispatch` so a person can run the suite from the Actions
+   tab. And `ExtraIndexerSpecification.awaitCondition` waited forever on a missed
+   signal, which on a hosted runner burns the whole job limit and reports nothing;
+   it is bounded now.
+
+   So the remaining step really is only the toggle. If it is off at the
+   organisation level rather than the repository level, it has to be turned on in
+   both places.
 7. **No human has reviewed any of this.** `docs/review-guide.md` says which files
    decide and is the place to start.
 
