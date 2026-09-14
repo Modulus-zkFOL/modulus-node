@@ -280,6 +280,49 @@ class ModulusNetworkEncoderSpec extends ErgoCorePropertyTest {
     chain.addressEncoder.fromString(chain.addressEncoder.toString(addr)).get shouldBe addr
   }
 
+  property("a decoded address still spells itself on the network it came from") {
+    // The property above compares objects and passes even when this is broken,
+    // because an ErgoAddress is a case class whose encoder sits in a second
+    // parameter list, so equality ignores it. A decode returning the right content
+    // under the wrong encoder therefore compares equal to the original.
+    //
+    // Compare the spelling instead. That is what a wallet, an API response and a
+    // payment request all use, and it is what was wrong: decoding borrowed a
+    // testnet encoder to reuse Ergo's content parsing and then handed it back
+    // attached to the address, so every address decoded here spelled itself at
+    // network 16 whatever network it came from. On a running node that showed up
+    // as /wallet/status reporting changeAddress at 0x10 while /wallet/addresses
+    // reported the same key at 0x30.
+    // Note which toString. `encoder.toString(address)` renders with the encoder you
+    // called, so it hides this entirely; `address.toString` renders with the encoder
+    // the address is carrying, which is what a wallet, an API response and a payment
+    // request all reach for. Written the first way these assertions passed with the
+    // bug still in place.
+    val original = Pay2SAddress(TrueTree)(modulus)
+    val spelling = original.toString
+    modulus.fromString(spelling).get.toString shouldBe spelling
+  }
+
+  property("a decoded address reports the network it came from") {
+    Seq[Byte](ModulusNetworkEncoder.NetworkPrefix, 48).foreach { network =>
+      val enc = new ModulusNetworkEncoder(network)
+      val decoded = enc.fromString(enc.toString(Pay2SAddress(TrueTree)(enc))).get
+      decoded.networkPrefix shouldBe network
+    }
+  }
+
+  property("every address type survives the network round trip by spelling") {
+    val enc = new ModulusNetworkEncoder(48)
+    val addresses = Seq(
+      Pay2SAddress(TrueTree)(enc),
+      Pay2SHAddress(TrueTree)(enc)
+    )
+    addresses.foreach { addr =>
+      val spelling = addr.toString
+      enc.fromString(spelling).get.toString shouldBe spelling
+    }
+  }
+
   property("a predicate address is not an ErgoAddress, so this refuses it") {
     val predicate = ModulusAddressEncoder(ModulusNetworkEncoder.NetworkPrefix)
     val spelling = predicate.toString(

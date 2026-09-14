@@ -1,8 +1,8 @@
 package org.ergoplatform.modulus
 
-import org.ergoplatform.{ErgoAddress, ErgoAddressEncoder}
+import org.ergoplatform.{ErgoAddress, ErgoAddressEncoder, P2PKAddress, Pay2SAddress, Pay2SHAddress}
 
-import scala.util.{Failure, Try}
+import scala.util.{Failure, Success, Try}
 
 /**
   * An [[ErgoAddressEncoder]] that also works on a network Ergo does not know.
@@ -26,6 +26,21 @@ import scala.util.{Failure, Try}
   * restamps the checksum the re-framing invalidates, and hands the result to the
   * stock decoder, so every address type's content is parsed by Ergo's own code
   * and only the network check changes.
+  *
+  * '''The borrowed encoder must not be kept.''' An `ErgoAddress` renders itself
+  * with the encoder it was built with, `toString` being `encoder.toString(this)`,
+  * so an address decoded by the borrowed testnet encoder spells itself at network
+  * 16 for ever after, whatever network it came from. That was a real bug and it
+  * reached a running node: `/wallet/addresses` answered at 0x30 while
+  * `/wallet/status` gave the same key as `changeAddress` at 0x10, and the node's
+  * own validator then refused its own change address. [[restamped]] rebuilds the
+  * decoded address carrying this encoder, which is the only reason decoding here
+  * is more than a delegation.
+  *
+  * The round-trip property that should have caught it did not, because an
+  * `ErgoAddress` is a case class whose encoder sits in a second parameter list:
+  * equality ignores it, so a decode returning the right content under the wrong
+  * encoder compares equal to the original. Assert on the spelling, not the object.
   *
   * Predicate boxes are not handled here. They are address type 4, which is not an
   * `ErgoAddress` at all; [[ModulusAddressEncoder]] reads those.
@@ -54,8 +69,29 @@ final class ModulusNetworkEncoder(prefix: Byte) extends ErgoAddressEncoder(prefi
         reframed(0) = (ErgoAddressEncoder.TestnetNetworkPrefix | (body.head & TypeMask)).toByte
         ErgoAddressEncoder(ErgoAddressEncoder.TestnetNetworkPrefix)
           .fromBytes(reframed ++ checksum(reframed), addr)
+          .flatMap(restamped)
       }
     }
+
+  /**
+    * The decoded address, carrying this encoder rather than the borrowed one.
+    *
+    * Ergo has exactly three address types and each holds its encoder, so each is
+    * rebuilt. A fourth would be a type this encoder has never seen, and it is
+    * refused rather than returned: handing back an address that spells itself on
+    * the wrong network is the bug this method exists to fix, and a quiet one is
+    * worse than a loud one. Predicate boxes are address type 4 and never reach
+    * here; [[ModulusAddressEncoder]] reads those.
+    */
+  private def restamped(address: ErgoAddress): Try[ErgoAddress] = address match {
+    case p2pk: P2PKAddress   => Success(P2PKAddress(p2pk.pubkey)(this))
+    case p2sh: Pay2SHAddress => Success(new Pay2SHAddress(p2sh.scriptHash)(this))
+    case p2s: Pay2SAddress   => Success(Pay2SAddress(p2s.script)(this))
+    case other =>
+      Failure(new IllegalArgumentException(
+        s"address type ${other.addressTypePrefix} cannot be re-stamped onto network " +
+          f"0x${prefix & NetworkMask}%02x"))
+  }
 }
 
 object ModulusNetworkEncoder {

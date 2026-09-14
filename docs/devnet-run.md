@@ -385,114 +385,37 @@ Stated so they are not mistaken for finished work.
    then works around. `DIVERGENCE.md` rows 25 and 31.
 5. **The stub is file-driven and unauthenticated.** Every node must be given the
    same `modulus-test-vectors.txt` by hand. Divergent files mean divergent chains.
-6. **The wallet reports two networks for one key** `[E]`, found on the prefix 32
-   devnet and not yet located. `/wallet/addresses` returns the key on network 32
-   and `/wallet/status` returns the same key as `changeAddress` on network 16:
+6. ~~**The wallet reports two networks for one key**~~ **Closed, and it was ours**
+   `[E]`. `/wallet/addresses` answered at network 0x20 while `/wallet/status`
+   gave the same key as `changeAddress` at 0x10, and the node's own validator
+   then refused its own change address.
 
-   ```
-   /wallet/addresses            prefix 0x21  network 0x20  pubkey 0242cdee78...dd09
-   /wallet/status changeAddress prefix 0x11  network 0x10  pubkey 0242cdee78...dd09
-   ```
+   Every earlier elimination was correct and the conclusion drawn from them was
+   not. It really was one key, `P2PKAddress` really does render with the encoder
+   it carries, and every construction site really does read
+   `settings.addressEncoder` at the right network. What none of that covered was
+   the inside of `ModulusNetworkEncoder.fromBytes` itself, which is the method
+   this fork added. To reuse Ergo's content parsing it re-frames a Modulus address
+   as testnet and hands the bytes to a stock testnet encoder, and then returned
+   what that encoder built. An `ErgoAddress` keeps its encoder and `toString` is
+   `encoder.toString(this)`, so every address decoded on a Modulus network came
+   back stamped 16 and spelled itself that way for ever after.
 
-   The node's own validator then refuses its own change address, with
-   `address is for network 0x10, not 0x20`. What has been ruled out: it is the
-   same key, not a second one; `P2PKAddress` carries its encoder and renders with
-   it, so the object was built at 16; every construction site in the wallet,
-   `ErgoWalletActor`, `ErgoWalletState.getChangeAddress`, `ErgoWalletSupport` and
-   `WalletCache`, reads `settings.addressEncoder`, which is demonstrably at 32
-   because `/wallet/addresses` and `/utils/address` both answer at 32; and
-   `WalletStorage.readChangeAddress` cannot return a 16 address, because it parses
-   with the same 32 encoder and that parse fails. `ErgoWalletSupport`'s
-   "Update change address" line never appears in the log, so the value comes from
-   the fallback branch, which uses the actor's encoder.
+   `fromBytes` now rebuilds the decoded address carrying this encoder, and an
+   address type it does not know is refused rather than returned on the wrong
+   network. Verified on a running prefix 48 node: `changeAddress` and
+   `/wallet/addresses` are now the same string,
+   `8FVXY5XPgyFhMYqhq43ZGgkKMw1NFByoWyRZFN9fX34vcVSCg7s2`, where `changeAddress`
+   had been `3WwMEuzc63wJAzR88dQyo7ijQ2aVXoJYJqVPLq4doix9bu8WHtkq`.
 
-   None of that is consistent with the observation, which means the missing piece
-   is somewhere this has not read rather than somewhere it has. Unreachable on
-   mainnet and testnet, where a stock encoder handles both networks. `e2e.sh`
-   works around it by taking an address from `/wallet/addresses`, which is all it
-   needed.
-
-
-## 9. The real proof, end to end `[E]`
-
-Sections 6.2 to 6.5 ran against the stub verifier and a 64 byte proof. This is
-the same flow with the real one: a Zinc+ proof produced by zkFOL, the zkFOL
-library bound over JNA on all three nodes, and nothing about the node's
-validation path changed between the two runs.
-
-Run 2026-09-14 on the host in `docs/baseline.md` section 3, jar
-`modulus-node-6.0.5-33-78056e02`, library sha256 `791a88fd...1735e4`, id
-`zkfol-native:zkfol-statement-v1/zinc-plus-66776a3`.
-
-### 9.1 What was spent
-
-`Zkfol.Spend.build/3` on the `hop` predicate at trace length 2, one published
-claim:
-
-```
-commitment 960c8a3ca32bec94c21b7213cdf9ea6630326d6626f55dbc425d1705d3f4a89d
-statement  2581 bytes      proof 161323 bytes      13 columns
-```
-
-The proof does not fit an input's spending proof field, which Ergo caps at 65535,
-so the box was locked by a **version 3** proposition, which carries the proof
-under raw DEFLATE. Deflated it is 19074 bytes, a ratio of 8.46. That is far better
-than the 2.5x `analysis/PROOF_SIZE.md` measured across deeper traces, because
-compression decays with trace depth and this trace is shallow.
-
-### 9.2 All three nodes ran the real verifier
-
-```
-node1: Modulus predicate verifier registered from the zkFOL library, as
-       zkfol-native:zkfol-statement-v1/zinc-plus-66776a3.
-node2: same
-node3: same
-```
-
-Unlike the section 6 run, no node was left without a verifier. The refusals below
-are the real verifier saying no, not a node that could not answer.
-
-### 9.3 A fresh box, refused twice and then opened
-
-Order matters and the first attempt at this got it wrong: submitting the tamper
-*after* the box was already spent produced a 400 about a missing input, which
-says nothing about the verifier. Both refusals below are against a box that is
-still in the UTXO set.
-
-| Submitted | HTTP | Node's verdict | Box after |
-|---|---|---|---|
-| proof with one raw byte flipped, then deflated | 400 | `Success((false,50331))` | still unspent |
-| empty proof | 400 | `Success((false,10000))` | still unspent |
-| the real proof | 200 | accepted, mined | spent |
-
-Two things to read off the costs. `50331` is `PredicateBaseCost` 10000 plus one
-unit per four bytes of the **inflated** proof, 161323 / 4 rounded up, so a
-compressed proof is priced by what it costs to verify and not by what it costs to
-send. `10000` is the base alone: an empty proof is refused before anything is
-inflated, and is not free.
-
-The tampered proof was tampered *before* compression on purpose. Flipping a byte
-of the deflated bytes would usually fail to inflate, and the refusal would be the
-decompressor's. This one inflates cleanly to 161323 bytes and is refused by the
-verifier.
-
-### 9.4 The spend on the chain
-
-```
-POST /transactions -> 200
-"205f51c559b73aa11e6e3c9442954cc999b49f525a0b07da15c3af5d6c6d3c91"
-GET /utxo/byId/b0cbc759... -> gone
-
-node1 height 738   node2 height 727   node3 height 727
-```
-
-Node 1 mined it; nodes 2 and 3 accepted the block. All three ran the same
-verifier and none diverged.
-
-All three submissions carry one transaction id, which is section 6.4's proof
-malleability again: `bytesToSign` strips proofs, so swapping a bad proof for a
-good one does not move the id. It is why the statement travels in the context
-extension, which the id does cover.
+   Two things about why it survived a whole phase. The round-trip property that
+   should have caught it compared objects, and an `ErgoAddress` is a case class
+   whose encoder sits in a second parameter list, so equality ignores it: the
+   right content under the wrong encoder compares equal. And the first three
+   replacement assertions written for the fix used `encoder.toString(address)`,
+   which renders with the encoder you called rather than the one the address
+   carries, so two of them passed with the bug still in place. They assert on
+   `address.toString` now, and all three fail without the fix.
 
 ## Running the harness after the toolchain moved on
 

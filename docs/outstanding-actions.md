@@ -164,7 +164,9 @@ it is code that does not exist; it is decisions and operations.
 
 Closed since this list was written: a real predicate spend is confirmed in a
 Modulus testnet block, with a tampered proof and an empty proof both refused
-against the same unspent box. `docs/testnet-run.md` section 8.5.
+against the same unspent box (`docs/testnet-run.md` section 8.5); and the
+wallet's two-network change address, which was `ModulusNetworkEncoder` keeping
+the testnet encoder it borrowed to parse with (`docs/devnet-run.md` known gap 6).
 
 
 ## 2. ~~Close the soft-fork anyone-can-spend path~~ Done
