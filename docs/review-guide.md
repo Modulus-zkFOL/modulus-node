@@ -1,0 +1,100 @@
+# What to review, and what to look for
+
+Nobody but the machine that wrote it has read the Modulus work. That is the
+largest single risk in this tree, and it is not addressed by reading more of it:
+the useful thing is to read the small part where a mistake changes whether a
+spend is valid.
+
+Five files decide that. Everything else is measurement, documentation, or
+plumbing that fails loudly.
+
+## The five
+
+### 1. `ergo-core/src/main/scala/org/ergoplatform/modulus/ModulusInterpreter.scala`
+
+Where ErgoScript stops being consulted, and where a spend is admitted or
+refused. Three orderings in `verify` are load bearing and each is there for a
+reason that is stated in the file: storage rent keeps precedence, the predicate
+path outranks the soft fork path, and the statement is checked against the box
+before any verifier is asked.
+
+Worth checking hardest: that no path reaches `super.verify` with a Modulus
+proposition and a non-empty proof, because `Interpreter.propositionFromErgoTree`
+turns an `UnparsedErgoTree` into `TrueSigmaProp`, spendable by anyone, whenever
+the rule that rejected it has been disabled by vote.
+
+### 2. `ergo-core/src/main/scala/org/ergoplatform/modulus/ModulusStatement.scala`
+
+Twelve lines, and the whole soundness argument rests on them. The box is 32
+bytes; the spender supplies the statement and the proof. If the digest check is
+wrong or skippable, the spender picks what was proved.
+
+Worth checking: that `pins` is total, that it compares the full digest, and that
+nothing else in the tree can construct a `PredicateCommitment` that bypasses it.
+
+### 3. `ergo-core/src/main/scala/org/ergoplatform/modulus/NativePredicateVerifier.scala`
+
+The bridge to the Rust verifier. The contract it has to honour is in
+`PredicateVerifier`: total, deterministic, no timeouts, and a throw means broken
+rather than invalid.
+
+Worth checking: the `LinkageError` catch, which was a bug (`Try` does not catch
+`Error`, so every node without the library died at startup); and that nothing
+past construction can throw on spender-supplied bytes.
+
+### 4. `ergo-core/src/main/scala/org/ergoplatform/settings/ChainSettings.scala`
+
+One line, `addressEncoder`, and the reason it is worth a reviewer's time is that
+it was wrong in a way nobody noticed: the widened encoder was installed on
+`ErgoSettings` alone while nine other sites built their own, and the claim that
+one site covered the node sat in a docstring being false. It is now the only
+construction site.
+
+Worth checking, and verified as written:
+
+```
+grep -rn "new ErgoAddressEncoder\|ErgoAddressEncoder(" --include=*.scala \
+  src ergo-core ergo-wallet | grep -v /test/
+```
+
+should find this file, `ModulusNetworkEncoder` itself (its class declaration and
+the deliberate testnet reframing inside `fromBytes`), and the reemission tool,
+which hardcodes mainnet and testnet for a standalone script and never sees a
+third network. Anything else is a new bypass.
+
+### 5. `lib/zkfol/uair.ex`, `emit/4` and `stands/2` (zkFOL repository)
+
+Upstream of everything above. The emitted spec used to be a function of the
+witness, which meant the spender chose the circuit. It is now held to a declared
+trace length and a witness of another length is refused.
+
+Worth checking: that the property actually holds, which
+`Examples.EUair.spec_belongs_to_the_statement` claims and can be run; and that
+nothing downstream still derives a spec quantity from the witness.
+
+## Three things this session got wrong
+
+Offered not as confession but as a map of where the reasoning is weakest, which
+is where a reviewer should push.
+
+1. **A soundness "finding" that was an artefact.** One bit flip on an eight row
+   trace where a third of the columns are identical, generalised into "the
+   verifier does not bind this field". Swept across values, the field is bound.
+   Labelled `[E]` because it had genuinely been executed, which made a bad
+   inference look like a measured fact.
+2. **A fallback that was a crash.** `Try(Native.load(...))` reads as a graceful
+   fallback and is not one, because `UnsatisfiedLinkError` is an `Error`. Found
+   by the devnet, not by a unit test, because a unit test with the library
+   present cannot see it.
+3. **An inherited claim repeated without checking.** "`ErgoSettings.addressEncoder`
+   is the single site changed" was in a docstring, and was false in nine places.
+
+The pattern in all three: reading the code carefully produced a confident wrong
+answer, and running the system produced the right one. Weight the review
+accordingly, and prefer "run this and see" over "this looks right".
+
+## What is not worth reviewing
+
+`analysis/` in the zkFOL repository, the measurement harnesses, and the devnet
+scripts. They are evidence and tooling. If a number in them is wrong, the fix is
+to re-run them, and they say how.

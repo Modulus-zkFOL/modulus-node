@@ -28,8 +28,39 @@ it is where ErgoScript stops being consulted.
 - **`docs/ergo-surgery-map.md`** is the survey the work was planned from.
 - **`docs/verifier-boundary.md`** is the contract the proof verifier answers to.
 - **`docs/outstanding-actions.md`** is what is left.
+- **`docs/review-guide.md`** is the five files where a mistake changes whether a
+  spend is valid, and the three mistakes this work has already made.
 - **`branch upstream-master`** is Ergo at `5528ef56`, untouched, so
   `git diff upstream-master..main` is exactly what Modulus is and nothing else.
+
+## What a contract can be, measured
+
+A predicate is proved over a trace, and the proof has to reach the node inside a
+transaction. Both ends are bounded, and the numbers below are measured rather
+than estimated: zkFOL `analysis/PROOF_SIZE.md` section 2c has the method and the
+full table.
+
+- **A derivation of about 512 steps is the practical ceiling** at eight committed
+  columns. Ergo's spending proof field holds 65535 bytes. A 512 row trace proves
+  to 130900 bytes, which deflates to 58413 and fits with 7122 to spare; 1024 rows
+  proves to 148501, deflates to 74546, and is 9011 over. There is nothing between
+  them to try, because the trace height is a power of two.
+- **Rows are not the only axis.** The doubled `fibonacci` kernel is sixteen rows
+  and thirty-eight columns and already costs 54546 deflated, so a wide shallow
+  predicate reaches the ceiling as fast as a narrow deep one.
+- **Compression is not a lever you can count on.** It runs from 8.5x on an eight
+  row trace to 1.86x on a 2048 row one, because a shallow trace opens the same
+  codeword positions repeatedly and a deep one does not.
+- **A claim has to be public to mean anything.** Two witnesses of one predicate at
+  one trace length emit byte identical specs: `hop(5)` and `hop(16)` differ only
+  in a committed cell. A box pinned to the spec alone is opened by either. Naming
+  the cell as a claim lifts it into a public column the verifier reads in the
+  clear, and the box commits to spec and claim together.
+
+Past that ceiling, proofs have to travel in the block's own section rather than
+in the input, which is designed (`PredicateProposition` version `0x02`,
+`BlockProofs`, `ProofResolver`) and not wired end to end. Nothing that exists
+today needs it.
 
 ## The Ergo names in this tree
 
