@@ -109,11 +109,28 @@ sits at height 0 and looks broken. It is not; it has nobody to talk to.
 bash testnet/start-node.sh 1 /home/user/testnet
 ```
 
-`--testnet` is what selects the network config. `networkType = "testnet"` in your
-own file does **not**: it names the network for the node's own bookkeeping and
-leaves the chain settings at mainnet, which is a different genesis. A node
-started without the flag comes up on Ergo's mainnet genesis and will never agree
-with anyone. This cost real time to find, so it is stated twice.
+`--testnet` is what selects the network config **for a running node**.
+`networkType = "testnet"` in your own file does not: `ErgoSettingsReader.readConfig`
+takes the network file from `args.networkTypeOpt`, so a node started without the
+flag comes up on Ergo's mainnet genesis and will never agree with anyone. This
+cost real time to find, so it is stated twice.
+
+**It is not the whole rule, and the other half cost more** `[S]`.
+`ChainSettingsReader.read`, which is what every test that builds chain settings
+uses, hardcodes the path:
+
+```scala
+val network = ConfigFactory.parseFile(new File("src/main/resources/testnet.conf"))
+```
+
+layered as user config over `testnet.conf` over `src/main/resources/application.conf`.
+So `testnet.conf` is on the test path whatever any flag says, and a key the test
+configs do not set is whatever this network chooses. Setting
+`foundersInitialReward = 0` here dropped the treasury box from the genesis the
+node suite is built on and broke about a hundred tests; the test configs now pin
+that value rather than inherit it. Upstream code, unmodified, and it means
+**a change to `testnet.conf` can retune the test suite**. Run the node suite, not
+just `ergoCore`, after touching this file.
 
 Three lines must appear in the log before you trust the node `[E]`:
 

@@ -126,7 +126,7 @@ Worth checking: that the property actually holds, which
 `Examples.EUair.spec_belongs_to_the_statement` claims and can be run; and that
 nothing downstream still derives a spec quantity from the witness.
 
-## Five things this session got wrong
+## Six things this session got wrong
 
 Offered not as confession but as a map of where the reasoning is weakest, which
 is where a reviewer should push.
@@ -148,7 +148,18 @@ is where a reviewer should push.
    accurate about the code it sat next to, the new code was correct in isolation,
    and the two were only wrong together. Found by running four threads at two
    statements and counting how many good proofs came back refused.
-5. **This document, on its first draft.** It named five files as the ones
+5. **A rule learned once and over-generalised.** "`networkType` in a config does
+   not select the network file, the CLI flag does" was established by watching a
+   node come up on the wrong genesis, and it is true of `ErgoSettingsReader`. It
+   is false of `ChainSettingsReader`, which hardcodes
+   `src/main/resources/testnet.conf` and is what every test that builds chain
+   settings uses. Acting on the general version, a testnet config value was
+   changed and about a hundred node tests broke; the commit shipped on "ergo-core
+   208 tests green" because the node suite was not run. Found by bisecting, six
+   commits later. Two lessons, neither about config: a claim established on one
+   code path is not a claim about the codebase, and a partial test run is not
+   evidence for the part that did not run.
+6. **This document, on its first draft.** It named five files as the ones
    deciding validity and two of them were not on the path, while two that are,
    `PredicateProposition` and `ProofCompression`, were missing. A guide whose only
    job is to aim attention had aimed it at the wrong place. Caught by someone
