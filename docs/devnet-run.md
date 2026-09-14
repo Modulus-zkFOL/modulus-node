@@ -385,6 +385,32 @@ Stated so they are not mistaken for finished work.
    then works around. `DIVERGENCE.md` rows 25 and 31.
 5. **The stub is file-driven and unauthenticated.** Every node must be given the
    same `modulus-test-vectors.txt` by hand. Divergent files mean divergent chains.
+6. **The wallet reports two networks for one key** `[E]`, found on the prefix 32
+   devnet and not yet located. `/wallet/addresses` returns the key on network 32
+   and `/wallet/status` returns the same key as `changeAddress` on network 16:
+
+   ```
+   /wallet/addresses            prefix 0x21  network 0x20  pubkey 0242cdee78...dd09
+   /wallet/status changeAddress prefix 0x11  network 0x10  pubkey 0242cdee78...dd09
+   ```
+
+   The node's own validator then refuses its own change address, with
+   `address is for network 0x10, not 0x20`. What has been ruled out: it is the
+   same key, not a second one; `P2PKAddress` carries its encoder and renders with
+   it, so the object was built at 16; every construction site in the wallet,
+   `ErgoWalletActor`, `ErgoWalletState.getChangeAddress`, `ErgoWalletSupport` and
+   `WalletCache`, reads `settings.addressEncoder`, which is demonstrably at 32
+   because `/wallet/addresses` and `/utils/address` both answer at 32; and
+   `WalletStorage.readChangeAddress` cannot return a 16 address, because it parses
+   with the same 32 encoder and that parse fails. `ErgoWalletSupport`'s
+   "Update change address" line never appears in the log, so the value comes from
+   the fallback branch, which uses the actor's encoder.
+
+   None of that is consistent with the observation, which means the missing piece
+   is somewhere this has not read rather than somewhere it has. Unreachable on
+   mainnet and testnet, where a stock encoder handles both networks. `e2e.sh`
+   works around it by taking an address from `/wallet/addresses`, which is all it
+   needed.
 
 
 ## Running the harness after the toolchain moved on
