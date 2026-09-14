@@ -48,6 +48,25 @@ object MempoolProof {
   val modifierTypeId: NetworkObjectTypeId.Value = MempoolProofTypeId.value
 
   /**
+    * Staged proofs this transaction might need, matched by digest alone.
+    *
+    * The synchronizer has no UTXO access, so it cannot tell a version 2 input
+    * from any other: the version byte lives in the '''spent box''''s proposition, not
+    * in the input. What it can do is match on shape. A version 2 input's proof
+    * field '''is''' the 32 byte digest, so every proof this transaction needs is found;
+    * a false positive attaches a proof the transaction turns out not to reference,
+    * which costs a map entry and resolves for nothing. Being wrong in that
+    * direction is free, and being wrong in the other would strand a transaction.
+    *
+    * An ordinary signature is not 32 bytes, so in practice the filter is tight.
+    */
+  def stagedFor(tx: ErgoTransaction, staged: Array[Byte] => Option[Array[Byte]]): Seq[Array[Byte]] =
+    tx.inputs
+      .filter(_.spendingProof.proof.length == PredicateCommitment.Length)
+      .flatMap(i => staged(i.spendingProof.proof))
+      .distinct
+
+  /**
     * The proof digests this transaction refers to but which `resolver` cannot supply.
     *
     * '''Why this is a query and not a verdict.''' The mempool needs to tell "this

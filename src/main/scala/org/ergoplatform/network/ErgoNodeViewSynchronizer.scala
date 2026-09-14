@@ -24,7 +24,7 @@ import scorex.core.network.{ConnectedPeer, ModifiersStatus, SendToPeer, SendToPe
 import org.ergoplatform.network.message.{InvData, Message, ModifiersData}
 import org.ergoplatform.utils.ScorexEncoding
 import org.ergoplatform.validation.{MalformedModifierError, ParentHeaderNotFoundError}
-import scorex.util.{ModifierId, ScorexLogging}
+import scorex.util.{ModifierId, ScorexLogging, bytesToId}
 import scorex.core.network.DeliveryTracker
 import org.ergoplatform.network.peer.PenaltyType
 import scorex.crypto.hash.Digest32
@@ -33,7 +33,7 @@ import org.ergoplatform.ErgoLikeContext.Height
 import org.ergoplatform.consensus.{Equal, Fork, Nonsense, Older, Unknown, Younger}
 import org.ergoplatform.modifiers.history.{ADProofs, ADProofsSerializer, BlockTransactions, BlockTransactionsSerializer}
 import org.ergoplatform.modifiers.history.extension.{Extension, ExtensionSerializer}
-import org.ergoplatform.modulus.{BlockProofs, BlockProofsSerializer}
+import org.ergoplatform.modulus.{BlockProofs, BlockProofsSerializer, MempoolProof, MempoolProofSerializer}
 import org.ergoplatform.modifiers.transaction.TooHighCostError
 import org.ergoplatform.serialization.{ErgoSerializer, ManifestSerializer, SubtreeSerializer}
 import scorex.crypto.authds.avltree.batch.VersionedLDBAVLStorage.splitDigest
@@ -150,6 +150,20 @@ class ErgoNodeViewSynchronizer(networkControllerRef: ActorRef,
     * Cache which contains bytes of transactions we received but not parsed and processed yet
     */
   private val txProcessingCache = mutable.Map[ModifierId, TransactionProcessingCacheRecord]()
+
+  /**
+    * Proofs received for transactions not yet in the pool, keyed by proof digest.
+    *
+    * A version 2 predicate spend names its proof by digest and the proof travels
+    * separately, so the two can arrive in either order. This holds the proof until
+    * its transaction turns up. Bounded by the numbers Ergo already applies to
+    * in-flight transactions rather than by new tunables, since a proof with no
+    * transaction is the same kind of speculative hold: see `evictStagedProofs`.
+    * Nothing else empties this. A staged proof its transaction picked up is a
+    * duplicate of what the pool now holds, but dropping it there would only
+    * shorten a life the cap already bounds.
+    */
+  private val stagedProofs = mutable.Map[ModifierId, (Array[Byte], Long)]()
 
   /**
     * Timestamp of last CheckModifiersToDownload command processing, used to not to process it too extensively
@@ -774,9 +788,65 @@ class ErgoNodeViewSynchronizer(networkControllerRef: ActorRef,
 
     if (typeId == ErgoTransaction.modifierTypeId) {
       transactionsFromRemote(requestedModifiers, mp, remote)
+    } else if (typeId == MempoolProof.modifierTypeId) {
+      // A third branch is required rather than optional: blockSectionsFromRemote
+      // casts to ErgoSerializer[BlockSection] and asks history whether the section
+      // applies, and a mempool proof is neither.
+      proofsFromRemote(requestedModifiers, remote)
     } else {
       blockSectionsFromRemote(hr, typeId, requestedModifiers, remote)
     }
+  }
+
+  /**
+    * Stage proofs arriving on their own, for transactions not yet in the pool.
+    *
+    * The digest is not checked here because it cannot be wrong: a `MempoolProof`'s
+    * modifier id is the digest of its bytes, and `parseModifiers` has already
+    * refused any modifier whose id does not match what was asked for. So a peer
+    * cannot answer a request for one proof with another, and this only has to
+    * decide whether to keep it.
+    */
+  def proofsFromRemote(proofs: Map[ModifierId, Array[Byte]], remote: ConnectedPeer): Unit = {
+    val now = System.currentTimeMillis()
+    proofs.foreach { case (id, bytes) =>
+      MempoolProofSerializer.parseBytesTry(bytes) match {
+        case Success(proof) if proof.id == id =>
+          stagedProofs.put(id, (proof.proof, now))
+        case _ =>
+          // Unparseable, or the bytes are not what the id claims. Either is the
+          // peer's fault, and neither can be a proof we asked for.
+          penalizeMisbehavingPeer(remote)
+          log.warn(s"Unusable mempool proof $id from ${remote.toString}")
+      }
+    }
+    evictStagedProofs()
+  }
+
+  /**
+    * Newest kept, until either the count or the byte ceiling is reached.
+    *
+    * The count is Ergo's own `MaxProcessingTransactionsCacheSize`, and the ceiling
+    * is that many `maxTransactionSize` transactions: the memory the node already
+    * grants itself for transactions it is holding. Both are needed. A count alone
+    * bounds the transaction cache because Ergo separately refuses an oversized
+    * transaction, and there is no comparable per-proof refusal here: a proof may
+    * be as large as `MempoolProofSerializer.MaxProofBytes` allows, so fifty of
+    * them is a much bigger number than fifty transactions.
+    */
+  private def evictStagedProofs(): Unit = {
+    val newestFirst = stagedProofs.toSeq.sortBy { case (_, (_, at)) => -at }
+    val runningBytes =
+      newestFirst.map { case (_, (proof, _)) => proof.length.toLong }.scanLeft(0L)(_ + _).tail
+    val ceiling =
+      MaxProcessingTransactionsCacheSize.toLong * settings.nodeSettings.maxTransactionSize
+    val kept = newestFirst
+      .zip(runningBytes)
+      .takeWhile { case (_, bytes) => bytes <= ceiling }
+      .take(MaxProcessingTransactionsCacheSize)
+      .map { case ((id, _), _) => id }
+      .toSet
+    stagedProofs.keys.toSeq.filterNot(kept).foreach(stagedProofs.remove)
   }
 
   /**
@@ -794,7 +864,10 @@ class ErgoNodeViewSynchronizer(networkControllerRef: ActorRef,
       val parseResult = VersionContext.withVersions(activatedScriptVersion, activatedScriptVersion)(ErgoTransactionSerializer.parseBytesTry(bytes))
       parseResult match {
         case Success(tx) if id == tx.id =>
-          val utx = UnconfirmedTransaction(tx, bytes, Some(remote))
+          // Proof and transaction arrive in either order. If the proof got here
+          // first it is staged, and this is where the two meet.
+          val held = MempoolProof.stagedFor(tx, d => stagedProofs.get(bytesToId(d)).map(_._1))
+          val utx = UnconfirmedTransaction(tx, bytes, Some(remote)).withProofs(held)
           viewHolderRef ! TransactionFromRemote(utx)
         case _ =>
           // Penalize peer and do nothing - it will be switched to correct state on CheckDelivery
@@ -1147,6 +1220,15 @@ class ErgoNodeViewSynchronizer(networkControllerRef: ActorRef,
         } else {
           Seq.empty
         }
+      case MempoolProof.modifierTypeId =>
+        // Not a block section, so history cannot answer whether we have it: the
+        // staging cache is the only place one lives. Falling through to the
+        // generic branch below would ask `hr` about an id it has never heard of.
+        if (txAcceptanceFilter) {
+          invData.ids.filterNot(stagedProofs.contains)
+        } else {
+          Seq.empty
+        }
       case _ =>
         log.info(s"Processing ${invData.ids.length} non-tx invs (of type $modifierTypeId) from $peer")
         invData.ids.filter(mid => deliveryTracker.status(mid, modifierTypeId, Seq(hr)) == ModifiersStatus.Unknown)
@@ -1157,6 +1239,15 @@ class ErgoNodeViewSynchronizer(networkControllerRef: ActorRef,
       requestBlockSection(modifierTypeId, newModifierIds, peer)
     }
   }
+
+  /** Tell peers which proofs this transaction's spends refer to. */
+  protected def announceProofs(utx: UnconfirmedTransaction): Unit =
+    if (utx.proofs.nonEmpty) {
+      val ids = utx.proofs.map(p => bytesToId(BlockProofs.proofDigest(p)))
+      networkControllerRef ! SendToNetwork(
+        Message(InvSpec, Right(InvData(MempoolProof.modifierTypeId, ids)), None),
+        Broadcast)
+    }
 
   /**
     * If our requested list is more than half empty, enforce to request more:
@@ -1178,6 +1269,16 @@ class ErgoNodeViewSynchronizer(networkControllerRef: ActorRef,
         case typeId: NetworkObjectTypeId.Value if typeId == ErgoTransaction.modifierTypeId =>
           mp.getAll(invData.ids).map { unconfirmedTx =>
             unconfirmedTx.transaction.id -> unconfirmedTx.transactionBytes.getOrElse(unconfirmedTx.transaction.bytes)
+          }
+        case typeId: NetworkObjectTypeId.Value if typeId == MempoolProof.modifierTypeId =>
+          // History never holds one, so serve from the pool's own transactions
+          // first and fall back to what is staged. Serving what we hold rather
+          // than what we were asked for: an id we cannot answer is simply absent.
+          val pooled: Map[ModifierId, Array[Byte]] =
+            mp.getAll.flatMap(_.proofs).map(p => bytesToId(BlockProofs.proofDigest(p)) -> p).toMap
+          invData.ids.flatMap { id =>
+            pooled.get(id).orElse(stagedProofs.get(id).map(_._1))
+              .map(proof => id -> MempoolProof(proof).bytes)
           }
         case expectedTypeId: NetworkObjectTypeId.Value =>
           invData.ids.flatMap { id =>
@@ -1457,6 +1558,9 @@ class ErgoNodeViewSynchronizer(networkControllerRef: ActorRef,
       val tx = utx.transaction
       deliveryTracker.setHeld(tx.id, ErgoTransaction.modifierTypeId)
       processMempoolResult(st)
+      // Proofs first. A peer that hears about the transaction will ask for them,
+      // and announcing them in the other order guarantees that request misses.
+      announceProofs(utx)
       broadcastModifierInv(tx)
 
     case dt@DeclinedTransaction(utx: UnconfirmedTransaction) =>
@@ -1706,5 +1810,6 @@ object ErgoNodeViewSynchronizer {
       BlockTransactions.modifierTypeId -> BlockTransactionsSerializer,
       ADProofs.modifierTypeId -> ADProofsSerializer,
       BlockProofs.modifierTypeId -> BlockProofsSerializer,
-      ErgoTransaction.modifierTypeId -> ErgoTransactionSerializer)
+      ErgoTransaction.modifierTypeId -> ErgoTransactionSerializer,
+      MempoolProof.modifierTypeId -> MempoolProofSerializer)
 }
