@@ -209,19 +209,29 @@ object ModulusInterpreter {
   /**
     * Cost of verifying a proof of `proofBytes` bytes.
     *
-    * Verification time is not flat. Measured across trace shapes and cell widths
-    * it runs from about 1.5 ms to about 40 ms, a factor of 25 (zkFOL repository,
-    * `analysis/PROOF_SIZE.md`, measured 2026-09-13). A single price for all of
-    * them is the wrong shape in both directions: priced at the cheap case a block
-    * of large proofs stalls every validator, priced at the expensive case honest
-    * throughput is throttled for nothing.
+    * Verification time is not flat, so the price is linear in the one quantity a
+    * node can read before doing any work and which cannot be lied about, the
+    * proof bytes themselves. A single flat price would be wrong in both
+    * directions: at the cheap case a block of large proofs stalls every
+    * validator, at the expensive case honest throughput is throttled for nothing.
     *
-    * So the price is linear in the one quantity a node can read before doing any
-    * work, and cannot be lied about because it is the bytes themselves. At
-    * [[BytesPerCostUnit]] of 4 the default `maxBlockCost` of 1000000 admits about
-    * 4 MB of proof per block, which at the worst measured rate of 1e-4 ms per byte
-    * is about 400 ms of verification: well inside a block interval, with room for
-    * hardware slower than the machine that was measured.
+    * Calibrated against every predicate this project has, by `devnet/Calibrate.scala`
+    * on 2026-09-14: verification runs 3.2 ms to 7.9 ms, and cost efficiency runs
+    * 0.053 to 0.168 microseconds per cost unit. At the worst of those a block
+    * filled to the default `maxBlockCost` of 1000000 costs about '''168 ms''' of
+    * verification, against a 10s block interval. Sixty times the margin it needs,
+    * and conservative rather than generous, because every predicate measured is
+    * cheaper per cost unit than the worst one.
+    *
+    * That bound is a plain sum and not an average, because block validation is
+    * sequential: `ErgoState.execTransactions` walks transactions in a `cfor` with
+    * early exit and `ErgoTransaction.validateStateful` folds inputs with
+    * `validateSeq`, so no two verifications in a block overlap.
+    *
+    * An earlier note here said 1.5 ms to 40 ms and about 400 ms a block, from
+    * `analysis/PROOF_SIZE.md` on 2026-09-13. That predates the commitment-shape
+    * fix which took proof size from linear in trace length to square root of
+    * trace cells, and no predicate measures anywhere near 40 ms now.
     */
   def predicateVerificationCost(proofBytes: Int): Long =
     PredicateBaseCost + math.ceil(proofBytes.toDouble / BytesPerCostUnit).toLong

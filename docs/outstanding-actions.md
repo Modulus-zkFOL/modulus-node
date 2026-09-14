@@ -111,7 +111,29 @@ input field still holds opaque bytes, now a digest rather than a proof.
    relayed. Bitcoin's segwit solves the same problem and is worth reading first.
 4. **Block assembly.** `CandidateGenerator` must gather the proofs of the
    transactions it selects into a `BlockProofs` section and commit it.
-5. **Pruning and storage**, following what `ADProofs` already does.
+5. ~~**Pruning and storage**~~ **Already free** `[S]`. `FullBlockProcessor.pruneBlockDataAt`
+   enumerates `header.sectionIds`, and `Header.sectionIds` appends the proofs
+   section when `hasProofs`, so the section is pruned with its height already.
+   The "prunable like `ADProofs`" wording promised a per-section prune that Ergo
+   does not have and nobody needs; `DIVERGENCE.md` row 44 corrects it.
+
+Three latent defects were found while scoping the above, none reachable today
+because nothing populates `CandidateBlock.blockProofs`, all three certain to fire
+the moment something does. They are `DIVERGENCE.md` row 45 and they are cheap:
+
+6. **The proof of work preimage omits the Modulus commitment.**
+   `CandidateUtils.deriveUnprovenHeader` and `AutolykosPowScheme.prove` hardcode
+   `Array.emptyByteArray` where `CandidateGenerator.deriveUnprovenHeader` passes
+   `modulusHeaderBytes(candidate)`. A miner would solve for one message and the
+   node would assemble another, and every such block would fail `hdrPoW`.
+7. **The miner never applies its own proofs section.**
+   `ErgoFullBlock.mandatoryBlockSections` is transactions and extension only, so
+   in UTXO mode `sendToNodeView` commits to a section the miner never inserts and
+   then cannot serve to the peer that asks for it.
+8. **The section is stored and then ignored.** It arrives, validates against the
+   header, and persists, but `ErgoState.execTransactions` builds its interpreter
+   without a resolver, so every version 2 spend in it resolves to nothing and is
+   refused. This is the wiring that makes the whole section count.
 
 ### Decisions needed from a person
 
@@ -146,9 +168,46 @@ it is code that does not exist; it is decisions and operations.
    reach for `internalMinersCount`**: three threads produced 76 candidate
    generator crashes for 3 blocks against one thread's 0 crashes and 10 blocks,
    because Ergo's internal miner races itself. `docs/testnet-run.md` 8.2 and 8.2a.
-5. **Cost calibration under load.** `PredicateBaseCost` and the per-byte rate are
-   measured against single spends on an idle machine, not against a full block of
-   them on a loaded validator.
+5. ~~**Cost calibration under load.**~~ **Measured** `[E]`. Two things were
+   wanted: whether block validation is parallel, and what a full block of
+   predicate spends actually costs.
+
+   Block validation is '''sequential''', which settles the first.
+   `ErgoState.execTransactions` walks transactions in a `cfor` with early exit on
+   the accumulated cost (`ErgoState.scala:143-157`), and
+   `ErgoTransaction.validateStateful` folds inputs with `validateSeq`
+   (`ErgoTransaction.scala`), so no two script verifications in a block overlap
+   today. The process-wide guard `zkfol_verify` now takes therefore costs nothing
+   on the block path; it can only make mempool admission wait behind a block
+   being applied, bounded by one block's verification.
+
+   And that is bounded. `devnet/Calibrate.scala` times every dumped predicate
+   against the cost the model charges for it:
+
+   | predicate | proof bytes | cost | ms | per block | block ms |
+   |---|---|---|---|---|---|
+   | fib_10000_doubled_mod | 269790 | 77448 | 4.1 | 12 | 49 |
+   | fib_32_registers | 65102 | 26276 | 3.3 | 38 | 125 |
+   | hop_16 | 161291 | 50323 | 3.6 | 19 | 68 |
+   | regmod_0512 | 148501 | 47126 | 7.9 | 21 | 166 |
+   | regmod_2000 | 176410 | 54103 | 7.9 | 18 | 143 |
+
+   Worst cost efficiency is `regmod_0512` at 0.168 microseconds per cost unit, so
+   a block filled to `maxBlockCost` costs at most '''168 ms''' of verification
+   against a 10s block interval. The constants are sound with roughly sixty times
+   the margin they need, and they are conservative rather than generous: every
+   predicate measured is cheaper per cost unit than the worst one.
+
+   Two corrections fall out. Verification measures 3.2 to 7.9 ms across every
+   predicate here, not the 1.5 to 40 ms recorded earlier in this tree; that older
+   range predates the commitment-shape fix that took proof size from linear in
+   trace length to square root of trace cells, and it should not be quoted. And
+   `fib_10000_doubled_mod`, the proof the removed 256 KiB cap refused, verifies in
+   4.1 ms and fits twelve to a block.
+
+   What is still not measured is a validator under memory or IO pressure rather
+   than an idle one. The dominant term is CPU-bound verification, and at ten times
+   slower than this machine a full block is still 1.7s against a 10s interval.
 6. **Nothing runs the tests but a person** `[E]`. `.github/workflows/ci.yml` is
    inherited from upstream and does run the full node suite on push
    (`sbt -Denv=test clean test`), but the GitHub API reports 0 workflows and 0
