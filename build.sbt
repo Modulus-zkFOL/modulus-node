@@ -275,6 +275,13 @@ lazy val ergoCore = (project in file("ergo-core"))
     name := "ergo-core",
     libraryDependencies ++= Seq(
       "com.iheart" %% "ficus" % ficusVersion,
+      // The bridge to the zkFOL verifier, which is a Rust shared object. JNA rather
+      // than JNI: the library already exports a plain C ABI, so this needs no glue on
+      // the Rust side, and both are in-process so they share the property that
+      // matters, which is that a verification either returns or takes the JVM with it
+      // rather than timing out and splitting the chain. See docs/verifier-boundary.md
+      // section 2.2.
+      "net.java.dev.jna" % "jna" % "5.13.0",
       effectiveSigma,
       (effectiveSigma % Test).classifier("tests")
     ),

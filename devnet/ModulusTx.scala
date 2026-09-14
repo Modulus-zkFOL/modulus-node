@@ -2,8 +2,8 @@ import io.circe.parser.parse
 import io.circe.syntax._
 import org.ergoplatform.http.api.ApiCodecs
 import org.ergoplatform.modifiers.mempool.ErgoTransaction
-import org.ergoplatform.modulus.{ModulusInterpreter, PredicateCommitment, PredicateProposition}
-import org.ergoplatform.{ErgoAddressEncoder, ErgoBox, ErgoBoxCandidate, ErgoTreePredef, Input, Pay2SAddress}
+import org.ergoplatform.modulus.{ModulusInterpreter, ModulusNetworkEncoder, PredicateCommitment, PredicateProposition}
+import org.ergoplatform.{ErgoBox, ErgoBoxCandidate, ErgoTreePredef, Input, Pay2SAddress}
 import scorex.util.encode.Base16
 import sigma.VersionContext
 import sigma.ast.ByteArrayConstant
@@ -27,11 +27,13 @@ object ModulusTx extends ApiCodecs {
   def main(args: Array[String]): Unit = VersionContext.withVersions(3.toByte, 0.toByte) {
     args.toList match {
       case "address" :: c :: rest =>
-        val prefix = rest.headOption.map(_.toByte).getOrElse(16.toByte)
+        val prefix = rest.headOption.map(_.toByte).getOrElse(ModulusNetworkEncoder.NetworkPrefix)
         val commitment = PredicateCommitment.fromBytes(hex(c)).get
         val propositionBytes = PredicateProposition.toBytes(commitment)
         val tree = ErgoTreeSerializer.DefaultSerializer.deserializeErgoTree(propositionBytes)
-        val enc = ErgoAddressEncoder(prefix)
+        // Encoding works at any network; decoding is what needs the widened encoder,
+        // and using it on both sides keeps one encoder in the tool.
+        val enc = new ModulusNetworkEncoder(prefix)
         println(Pay2SAddress(tree)(enc).toString)
 
       case "ergotree" :: c :: Nil =>
@@ -40,7 +42,9 @@ object ModulusTx extends ApiCodecs {
       case "spend" :: boxJson :: outAddr :: proofHex :: piHex :: heightStr :: Nil =>
         val box = parse(boxJson).flatMap(_.as[ErgoBox])
           .fold(e => sys.error(s"cannot read input box: $e"), identity)
-        val enc = ErgoAddressEncoder(16.toByte)
+        // ErgoAddressEncoder writes network 32 and then cannot read it back, so the
+        // devnet's own addresses need the widened one to be spent to.
+        val enc = new ModulusNetworkEncoder(ModulusNetworkEncoder.NetworkPrefix)
         val outTree = enc.fromString(outAddr).get.script
 
         val extension =

@@ -26,7 +26,7 @@ import scorex.util.ScorexLogging
 import java.net.InetSocketAddress
 import scala.concurrent.{ExecutionContext, Future}
 import scala.io.{Codec, Source}
-import org.ergoplatform.modulus.{ModulusVerifier, TestVectorPredicateVerifier}
+import org.ergoplatform.modulus.{ModulusVerifier, NativePredicateVerifier, TestVectorPredicateVerifier}
 import scala.util.{Failure, Success}
 
 /**
@@ -305,31 +305,58 @@ object ErgoApp extends ScorexLogging {
     CoordinatedShutdown(system).run(reason)
 
   /**
-    * Install this node's predicate verifier, from `<dataDir>/modulus-test-vectors.txt`.
+    * Install this node's predicate verifier: the real one if the zkFOL library is
+    * on this machine, otherwise the stub in `<dataDir>/modulus-test-vectors.txt`.
     *
-    * Every node on a network must answer predicate spends identically, so the file
-    * has to be the same on all of them. The path is derived from the data directory
-    * rather than taken from configuration so there is one obvious place to look.
+    * Exactly one is registered, never both. `ModulusVerifier.forChain` accepts the
+    * devnet-only id `unchecked` only when a node registered a single verifier, and
+    * more to the point a node with two would leave which one answers a spend to
+    * whichever id the chain happens to name. One verifier, named in the log at
+    * startup, is the shape that keeps that legible.
     *
-    * When the file is absent the reject-everything default stands: a node that
+    * The library is looked for by name on the usual search path, or at
+    * `-Dzkfol.library=<path>`. It is a property of the machine rather than of the
+    * chain, which is why it is not in `ErgoSettings`: what the chain gets a say in
+    * is `predicateVerifierId`, and a node whose library disagrees with that is
+    * refused below rather than quietly tolerated.
+    *
+    * The stub's file has to be identical on every node of a network, since every
+    * node must answer predicate spends the same way. Its path is derived from the
+    * data directory so there is one obvious place to look.
+    *
+    * When neither is available the reject-everything default stands: a node that
     * cannot check predicates refuses them rather than admitting them. That is the
-    * right outcome for a node with no verifier, and it is logged at warn so it is
-    * never a silent one.
+    * right outcome, and it is logged at warn so it is never a silent one.
     */
   def installPredicateVerifier(settings: ErgoSettings): Unit = {
     val file = new java.io.File(settings.directory, TestVectorPredicateVerifier.FileName)
-    if (file.exists()) {
-      TestVectorPredicateVerifier.fromFile(file) match {
-        case Success(verifier) =>
-          ModulusVerifier.register(verifier)
-          log.warn(s"Modulus STUB verifier registered from $file with ${verifier.size} test " +
-            s"vectors, as ${verifier.id}. This proves nothing and must never run on a " +
-            s"network holding value.")
-        case Failure(e) =>
-          throw new IllegalArgumentException(s"Cannot read $file: ${e.getMessage}", e)
-      }
-    } else {
-      log.warn(s"No $file, so this node has registered no Modulus predicate verifier.")
+
+    NativePredicateVerifier.load() match {
+      case Success(verifier) =>
+        ModulusVerifier.register(verifier)
+        log.info(s"Modulus predicate verifier registered from the zkFOL library, as " +
+          s"${verifier.id}.")
+        if (file.exists()) {
+          log.warn(s"Ignoring $file: the zkFOL library answers predicate spends on this " +
+            s"node, and a stub alongside it would only confuse which one does.")
+        }
+
+      case Failure(e) if file.exists() =>
+        log.info(s"No zkFOL library on this node (${e.getMessage}), falling back to $file.")
+        TestVectorPredicateVerifier.fromFile(file) match {
+          case Success(verifier) =>
+            ModulusVerifier.register(verifier)
+            log.warn(s"Modulus STUB verifier registered from $file with ${verifier.size} test " +
+              s"vectors, as ${verifier.id}. This proves nothing and must never run on a " +
+              s"network holding value.")
+          case Failure(unreadable) =>
+            throw new IllegalArgumentException(s"Cannot read $file: ${unreadable.getMessage}",
+              unreadable)
+        }
+
+      case Failure(e) =>
+        log.warn(s"No zkFOL library (${e.getMessage}) and no $file, so this node has " +
+          s"registered no Modulus predicate verifier.")
     }
 
     // Say now, once, whether this node can answer predicate spends on this chain,

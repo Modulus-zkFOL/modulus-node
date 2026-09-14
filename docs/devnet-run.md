@@ -131,12 +131,17 @@ sbt -batch "++2.12.20" assembly
 # 2. generate the three node configs
 bash devnet/make-configs.sh /home/user/devnet
 
-# 3. install the same stub vectors on every node
-COMMIT=$(python3 -c "print(''.join('%02x'%((i+1)%256) for i in range(32)))")
+# 3. install the same stub vectors on every node. The commitment is the digest of
+#    the public inputs, not an arbitrary 32 bytes: ModulusInterpreter refuses a
+#    spend whose statement does not hash to the box, ahead of any verifier.
+PI="01020304"
+COMMIT=$(python3 -c "
+import hashlib
+print(hashlib.sha256(bytes.fromhex('$PI')).hexdigest())")
 PROOF=$(python3 -c "print(''.join('%02x'%((i*3)%256) for i in range(64)))")
 for N in 1 2 3; do
   mkdir -p /home/user/devnet/node$N/.ergo
-  printf '# commitment publicInputs proof\n%s 01020304 %s\n' "$COMMIT" "$PROOF" \
+  printf '# commitment publicInputs proof\n%s %s %s\n' "$COMMIT" "$PI" "$PROOF" \
     > /home/user/devnet/node$N/.ergo/modulus-test-vectors.txt
 done
 

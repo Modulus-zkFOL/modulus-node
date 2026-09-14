@@ -12,7 +12,8 @@ ergo {
 
   chain {
     protocolVersion = 4
-    addressPrefix = 16
+    # Modulus's own network. See DIVERGENCE row 25 and ModulusNetworkEncoder.
+    addressPrefix = 32
     # Devnet only. Every node here loads the same generated vectors file, but
     # nothing checks that, so the chain accepts whatever each node registered.
     # A network holding value names the verifier's id instead.

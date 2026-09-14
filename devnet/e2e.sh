@@ -15,8 +15,13 @@ TOOL="$BASE/tool"
 KEY="api_key: hello"
 N1=http://127.0.0.1:9052; N2=http://127.0.0.1:9053; N3=http://127.0.0.1:9054
 
-COMMIT=$(python3 -c "print(''.join('%02x'%((i+1)%256) for i in range(32)))")
+# The box is locked to the whole statement, not just to a predicate: ModulusInterpreter
+# refuses a spend whose public inputs do not hash to the commitment, ahead of any
+# verifier. So the commitment is derived from the statement rather than made up.
 PI="01020304"
+COMMIT=$(python3 -c "
+import hashlib
+print(hashlib.sha256(bytes.fromhex('$PI')).hexdigest())")
 PROOF=$(python3 -c "print(''.join('%02x'%((i*3)%256) for i in range(64)))")
 BADPROOF=$(python3 -c "p=''.join('%02x'%((i*3)%256) for i in range(64)); print('ff'+p[2:])")
 
