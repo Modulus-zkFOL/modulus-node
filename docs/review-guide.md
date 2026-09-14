@@ -5,25 +5,54 @@ largest single risk in this tree, and it is not addressed by reading more of it:
 the useful thing is to read the small part where a mistake changes whether a
 spend is valid.
 
-Five files decide that. Everything else is measurement, documentation, or
-plumbing that fails loudly.
+Five files decide that, in the sense that a wrong line in one of them changes
+whether a transaction is accepted. They are the five `ModulusInterpreter.verify`
+consults, in the order it consults them. Everything else either fails loudly or
+is measurement.
 
-## The five
+Two more are worth a reader's time for different reasons, and are listed after,
+rather than pretending they are on the same path.
 
-### 1. `ergo-core/src/main/scala/org/ergoplatform/modulus/ModulusInterpreter.scala`
+## The five on the consensus path
 
-Where ErgoScript stops being consulted, and where a spend is admitted or
-refused. Three orderings in `verify` are load bearing and each is there for a
-reason that is stated in the file: storage rent keeps precedence, the predicate
-path outranks the soft fork path, and the statement is checked against the box
-before any verifier is asked.
+### 1. `ModulusInterpreter.scala`
+
+Where ErgoScript stops being consulted, and the file that sequences the other
+four. Three orderings in `verify` are load bearing and each is there for a
+reason stated in the file: storage rent keeps precedence, the predicate path
+outranks the soft fork path, and the statement is checked against the box before
+any verifier is asked.
 
 Worth checking hardest: that no path reaches `super.verify` with a Modulus
 proposition and a non-empty proof, because `Interpreter.propositionFromErgoTree`
 turns an `UnparsedErgoTree` into `TrueSigmaProp`, spendable by anyone, whenever
 the rule that rejected it has been disabled by vote.
 
-### 2. `ergo-core/src/main/scala/org/ergoplatform/modulus/ModulusStatement.scala`
+### 2. `PredicateProposition.scala`
+
+Decides whether a spend is a predicate spend at all. `parseVersioned` is the
+discriminator, and a false negative is the dangerous direction: the spend falls
+through to the ErgoTree path described above. A false positive merely refuses a
+script spend, which is loud.
+
+Worth checking: that it is total for every input including null and truncated
+bytes, and that the marker byte still lands on sigma's unparsed path for every
+commitment value rather than most of them, which is the property the whole
+encoding rests on.
+
+### 3. `ProofCompression.scala`
+
+Decides whether the proof bytes can be recovered at all. `inflate` returning
+`None` refuses the spend, so both a too-permissive and a too-strict answer here
+change validity. It is currently too strict: `MaxInflatedBytes` at 256 KiB
+refuses a real proof that deflates to 54546 bytes and inflates to 269790.
+
+Worth checking: that inflation is bounded as it is produced rather than after,
+that malformed, truncated and trailing-padded inputs are all refused so one
+proof has one spelling, and whether the cap should exist at all given that cost
+is already charged on the inflated length.
+
+### 4. `ModulusStatement.scala`
 
 Twelve lines, and the whole soundness argument rests on them. The box is 32
 bytes; the spender supplies the statement and the proof. If the digest check is
@@ -32,7 +61,7 @@ wrong or skippable, the spender picks what was proved.
 Worth checking: that `pins` is total, that it compares the full digest, and that
 nothing else in the tree can construct a `PredicateCommitment` that bypasses it.
 
-### 3. `ergo-core/src/main/scala/org/ergoplatform/modulus/NativePredicateVerifier.scala`
+### 5. `NativePredicateVerifier.scala`
 
 The bridge to the Rust verifier. The contract it has to honour is in
 `PredicateVerifier`: total, deterministic, no timeouts, and a throw means broken
@@ -42,10 +71,13 @@ Worth checking: the `LinkageError` catch, which was a bug (`Try` does not catch
 `Error`, so every node without the library died at startup); and that nothing
 past construction can throw on spender-supplied bytes.
 
-### 4. `ergo-core/src/main/scala/org/ergoplatform/settings/ChainSettings.scala`
+## Two more, not on that path
 
-One line, `addressEncoder`, and the reason it is worth a reviewer's time is that
-it was wrong in a way nobody noticed: the widened encoder was installed on
+### `ChainSettings.scala`
+
+Not a validity decision: on chain a box is its proposition bytes, and this only
+decides how addresses parse for wallets and the API. It is here because one
+line, `addressEncoder`, was wrong in a way nobody noticed for a whole phase: the widened encoder was installed on
 `ErgoSettings` alone while nine other sites built their own, and the claim that
 one site covered the node sat in a docstring being false. It is now the only
 construction site.
@@ -62,17 +94,19 @@ the deliberate testnet reframing inside `fromBytes`), and the reemission tool,
 which hardcodes mainnet and testnet for a standalone script and never sees a
 third network. Anything else is a new bypass.
 
-### 5. `lib/zkfol/uair.ex`, `emit/4` and `stands/2` (zkFOL repository)
+### `lib/zkfol/uair.ex`, `emit/4` and `stands/2` (zkFOL repository)
 
-Upstream of everything above. The emitted spec used to be a function of the
-witness, which meant the spender chose the circuit. It is now held to a declared
+Prover-side, so the node never runs it, and it is here because the soundness
+property the node relies on is established here rather than there. The emitted
+spec used to be a function of the witness, which meant the spender chose the
+circuit. It is now held to a declared
 trace length and a witness of another length is refused.
 
 Worth checking: that the property actually holds, which
 `Examples.EUair.spec_belongs_to_the_statement` claims and can be run; and that
 nothing downstream still derives a spec quantity from the witness.
 
-## Three things this session got wrong
+## Four things this session got wrong
 
 Offered not as confession but as a map of where the reasoning is weakest, which
 is where a reviewer should push.
@@ -88,6 +122,12 @@ is where a reviewer should push.
    present cannot see it.
 3. **An inherited claim repeated without checking.** "`ErgoSettings.addressEncoder`
    is the single site changed" was in a docstring, and was false in nine places.
+4. **This document, on its first draft.** It named five files as the ones
+   deciding validity and two of them were not on the path, while two that are,
+   `PredicateProposition` and `ProofCompression`, were missing. A guide whose only
+   job is to aim attention had aimed it at the wrong place. Caught by someone
+   asking what "five files decide" meant, which is the fourth time in this work
+   that a plain question found something careful reading had not.
 
 The pattern in all three: reading the code carefully produced a confident wrong
 answer, and running the system produced the right one. Weight the review
