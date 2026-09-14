@@ -4,12 +4,13 @@ import akka.actor.{ActorRef, ActorRefFactory}
 import akka.http.scaladsl.model.StatusCodes
 import akka.http.scaladsl.server.{Directive, Directive1, Route, ValidationRejection}
 import akka.pattern.ask
-import io.circe.Json
+import io.circe.{Decoder, Json}
 import io.circe.syntax._
 import org.ergoplatform.{ErgoBox, Input}
 import org.ergoplatform.ErgoBox.{BoxId, NonMandatoryRegisterId, TokenId}
 import org.ergoplatform.http.api.ApiError.BadRequest
 import org.ergoplatform.modifiers.mempool.{ErgoTransaction, ErgoTransactionSerializer, UnconfirmedTransaction}
+import org.ergoplatform.modulus.{MempoolProof, MempoolProofSerializer}
 import org.ergoplatform.nodeView.ErgoReadersHolder.{GetReaders, Readers}
 import org.ergoplatform.nodeView.mempool.ErgoMemPoolReader
 import org.ergoplatform.nodeView.mempool.HistogramStats.getFeeHistogram
@@ -71,6 +72,7 @@ case class TransactionsApiRoute(readersHolder: ActorRef,
       getUnconfirmedTransactionsR ~
       unconfirmedContainsR ~
       sendTransactionR ~
+      sendTransactionWithProofsR ~
       sendTransactionAsBytesR ~
       getFeeHistogramR ~
       getRecommendedFeeR ~
@@ -154,13 +156,13 @@ case class TransactionsApiRoute(readersHolder: ActorRef,
 
   private def getUnconfirmedTransactions(offset: Int, limit: Int): Future[Json] = getUnconfirmedTransactionsWithResolvedInputs(offset, limit)
 
-  private def validateTransactionAndProcess(tx: ErgoTransaction)
+  private def validateTransactionAndProcess(tx: ErgoTransaction, proofs: Seq[Array[Byte]] = Seq.empty)
                                            (processFn: UnconfirmedTransaction => Route): Route = {
     if (tx.size > ergoSettings.nodeSettings.maxTransactionSize) {
       BadRequest(s"Transaction $tx has too large size ${tx.size}")
     } else {
       onSuccess {
-        verifyTransaction(tx, readersHolder, ergoSettings)
+        verifyTransaction(tx, readersHolder, ergoSettings, proofs)
       } {
         _.fold(
           e => BadRequest(s"Malformed transaction: ${e.getMessage}"),
@@ -174,6 +176,56 @@ case class TransactionsApiRoute(readersHolder: ActorRef,
   def sendTransactionR: Route = (pathEnd & post & entity(as[ErgoTransaction])) { tx =>
     validateTransactionAndProcess(tx)(validTx => sendLocalTransactionRoute(nodeViewActorRef, validTx))
   }
+
+  /**
+    * A transaction and the proofs its version 2 predicate spends refer to.
+    *
+    * A version 2 input names its proof by digest and the proof is not in the
+    * transaction, so a submitter has to hand over both. There is no way to
+    * recover the proof from the transaction, and the node cannot ask for it
+    * either: `POST /transactions` would decline this transaction as
+    * unresolvable and never learn where to look.
+    */
+  private case class TransactionWithProofs(transaction: ErgoTransaction, proofs: Seq[Array[Byte]])
+
+  private implicit val transactionWithProofsDecoder: Decoder[TransactionWithProofs] = { cursor =>
+    for {
+      tx <- cursor.downField("transaction").as[ErgoTransaction]
+      hexes <- cursor.downField("proofs").as[Seq[String]]
+      proofs <- hexes.foldRight(Right(Nil): Either[io.circe.DecodingFailure, List[Array[Byte]]]) {
+        (hex, rest) =>
+          Base16.decode(hex) match {
+            case Success(bytes) if bytes.nonEmpty &&
+              bytes.length <= MempoolProofSerializer.MaxProofBytes =>
+              rest.map(bytes :: _)
+            case Success(bytes) =>
+              Left(io.circe.DecodingFailure(
+                s"proof of ${bytes.length} bytes, limit is ${MempoolProofSerializer.MaxProofBytes}",
+                cursor.history))
+            case Failure(e) =>
+              Left(io.circe.DecodingFailure(s"proof is not hex: ${e.getMessage}", cursor.history))
+          }
+      }
+    } yield TransactionWithProofs(tx, proofs)
+  }
+
+  /**
+    * Validate and broadcast a transaction together with the proofs it refers to.
+    *
+    * Only the proofs the transaction actually names are kept, matched by digest:
+    * a submitter cannot use this to push unrelated bytes into the pool, where
+    * they would be relayed and held against every peer's staging budget.
+    */
+  def sendTransactionWithProofsR: Route =
+    (path("withProofs") & post & entity(as[TransactionWithProofs])) { submission =>
+      val byDigest =
+        submission.proofs.map(p => MempoolProof(p).id -> p).toMap
+      val referenced =
+        MempoolProof.stagedFor(submission.transaction, d => byDigest.get(scorex.util.bytesToId(d)))
+      validateTransactionAndProcess(submission.transaction, referenced) { validTx =>
+        sendLocalTransactionRoute(nodeViewActorRef, validTx)
+      }
+    }
 
   /**
     * Validate and broadcast transaction given as hex-encoded bytes

@@ -105,6 +105,50 @@ class TransactionApiRouteSpec extends AnyFlatSpec
     }
   }
 
+  ///////////////////////////////////////////////////////////
+  //      Submitting a transaction with its proofs         //
+  ///////////////////////////////////////////////////////////
+
+  private def withProofs(transaction: ErgoTransaction, proofs: Seq[String]): Json =
+    Json.obj("transaction" -> transaction.asJson, "proofs" -> proofs.asJson)
+
+  it should "post a transaction with no proofs, exactly as the plain route does" in {
+    Post(prefix + "/withProofs", withProofs(tx, Seq.empty)) ~> route ~> check {
+      status shouldBe StatusCodes.OK
+      responseAs[String] shouldEqual tx.id
+    }
+  }
+
+  it should "ignore a proof the transaction does not name" in {
+    // nothing here refers to it by digest, so it is dropped before the pool sees it
+    Post(prefix + "/withProofs", withProofs(tx, Seq("0a1b2c3d"))) ~> route ~> check {
+      status shouldBe StatusCodes.OK
+      responseAs[String] shouldEqual tx.id
+    }
+  }
+
+  // A body the decoder refuses is a rejection, not a response, and only a sealed
+  // route turns one into the 400 a caller actually receives from the server.
+  private val sealedRoute: Route = Route.seal(route)
+
+  it should "refuse a proof that is not hex" in {
+    Post(prefix + "/withProofs", withProofs(tx, Seq("zzzz"))) ~> sealedRoute ~> check {
+      status shouldBe StatusCodes.BadRequest
+    }
+  }
+
+  it should "refuse an empty proof" in {
+    Post(prefix + "/withProofs", withProofs(tx, Seq(""))) ~> sealedRoute ~> check {
+      status shouldBe StatusCodes.BadRequest
+    }
+  }
+
+  it should "refuse a body with no proofs field at all" in {
+    Post(prefix + "/withProofs", Json.obj("transaction" -> tx.asJson)) ~> sealedRoute ~> check {
+      status shouldBe StatusCodes.BadRequest
+    }
+  }
+
   it should "check transaction" in {
       Post(prefix + "/check", tx.asJson) ~> route ~> check {
         status shouldBe StatusCodes.OK

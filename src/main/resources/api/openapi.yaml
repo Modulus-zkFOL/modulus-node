@@ -360,6 +360,23 @@ components:
           items:
             $ref: '#/components/schemas/ErgoTransactionOutput'
 
+    TransactionWithProofs:
+      type: object
+      description: A transaction and the zkFOL proofs its version 2 predicate inputs refer to
+      required:
+        - transaction
+        - proofs
+      properties:
+        transaction:
+          $ref: '#/components/schemas/ErgoTransaction'
+        proofs:
+          type: array
+          description: Hex-encoded proofs. Each must be non-empty and no larger than the per-proof
+            limit a block section allows. Only the proofs the transaction names by digest are kept.
+          items:
+            type: string
+            format: hex
+            example: '0a1b2c3d'
     ErgoTransaction:
       type: object
       description: ErgoTransaction is an atomic operation which changes UTXO state.
@@ -3263,6 +3280,35 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ErgoTransaction'
+      responses:
+        '200':
+          description: JSON with ID of the new transaction
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionId'
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /transactions/withProofs:
+    post:
+      summary: Submit a transaction together with the zkFOL proofs its version 2 predicate inputs refer to
+      description: A version 2 predicate input names its proof by 32 byte digest instead of carrying it,
+        so the proof has to be supplied alongside. Proofs the transaction does not name are ignored.
+        Ordinary transactions and version 1 and 3 predicate spends need nothing here and should use POST /transactions.
+      operationId: sendTransactionWithProofs
+      tags:
+        - transactions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionWithProofs'
       responses:
         '200':
           description: JSON with ID of the new transaction

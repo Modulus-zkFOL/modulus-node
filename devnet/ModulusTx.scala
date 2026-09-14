@@ -2,7 +2,7 @@ import io.circe.parser.parse
 import io.circe.syntax._
 import org.ergoplatform.http.api.ApiCodecs
 import org.ergoplatform.modifiers.mempool.ErgoTransaction
-import org.ergoplatform.modulus.{ModulusInterpreter, ModulusNetworkEncoder, PredicateCommitment, PredicateProposition, ProofCompression}
+import org.ergoplatform.modulus.{BlockProofs, ModulusInterpreter, ModulusNetworkEncoder, PredicateCommitment, PredicateProposition, ProofCompression}
 import org.ergoplatform.{ErgoBox, ErgoBoxCandidate, ErgoTreePredef, Input, Pay2SAddress}
 import scorex.util.encode.Base16
 import sigma.VersionContext
@@ -26,6 +26,14 @@ import sigma.serialization.ErgoTreeSerializer
  *         [addressPrefix]
  *       print the signed transaction JSON that spends that box with this proof.
  *       The prefix is the network <outAddress> belongs to: 32 devnet, 48 testnet.
+ *
+ *       The input box decides the shape. A version 2 box names its proof by
+ *       digest and the proof travels beside the transaction, so what is printed
+ *       is the `POST /transactions/withProofs` body rather than a bare
+ *       transaction. Versions 1 and 3 carry the proof in the input and print a
+ *       transaction, for `POST /transactions`. Reading the version off the box
+ *       is the only way to get this right: the same proof hex means a different
+ *       input field for each.
  */
 object ModulusTx extends ApiCodecs {
 
@@ -80,10 +88,21 @@ object ModulusTx extends ApiCodecs {
 
         val height = heightStr.toInt
         val fee = 1000000L // 0.001 Erg, the node's minimalFeeAmount
-        val input = Input(box.id, ProverResult(hex(proofHex), extension))
+        val proof = hex(proofHex)
+        val referenced = PredicateProposition.parseVersioned(box.ergoTree.bytes)
+          .exists { case (_, v) => v == PredicateProposition.VersionReferenced }
+        val field = if (referenced && proof.nonEmpty) BlockProofs.proofDigest(proof) else proof
+
+        val input = Input(box.id, ProverResult(field, extension))
         val out = new ErgoBoxCandidate(box.value - fee, outTree, height)
         val feeOut = new ErgoBoxCandidate(fee, ErgoTreePredef.feeProposition(720), height)
-        println(ErgoTransaction(IndexedSeq(input), IndexedSeq(out, feeOut)).asJson.noSpaces)
+        val tx = ErgoTransaction(IndexedSeq(input), IndexedSeq(out, feeOut))
+        if (referenced) {
+          val proofs = if (proof.isEmpty) Nil else List(Base16.encode(proof))
+          println(io.circe.Json.obj("transaction" -> tx.asJson, "proofs" -> proofs.asJson).noSpaces)
+        } else {
+          println(tx.asJson.noSpaces)
+        }
 
       case other =>
         sys.error(s"unrecognised arguments: ${other.mkString(" ")}")
