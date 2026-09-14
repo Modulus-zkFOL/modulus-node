@@ -405,22 +405,29 @@ repeats; deeper, the repetition stops. This is why no single ratio can be used t
 and why the 2.40x floor that made version 2 look deferrable was the wrong number
 to defer against.
 
-**`MaxInflatedBytes` is already below a real proof, and below its own
-rationale.** `ProofCompression` caps inflation at 256 KiB, sized against the
-largest proof then measured, 140880 bytes. Its docstring says the cap is "where
+**`MaxInflatedBytes` was below a real proof, and below its own rationale.
+Removed.** `ProofCompression` used to cap inflation at 256 KiB, sized against the
+largest proof then measured, 140880 bytes. Its docstring said the cap was "where
 inline stops being the right answer". The doubled `fibonacci` kernel deflates to
 54546 bytes, so by that test it is inline, and it inflates to 269790, 7646 over
-the cap. The proof goes into the field and then cannot come back out.
+the cap. The proof went into the field and then could not come back out.
 
-That is not an off-by-a-bit. Because the ratio decays with depth, inline
+That was not an off-by-a-bit. Because the ratio decays with depth, inline
 eligibility and inflated size are different axes: an 8 row proof buys 8.5x and a
 2048 row proof buys 1.86x, so the largest inline-eligible proof is roughly 557 KB
 raw at the shallow end and 122 KB at the deep end. A single constant cannot
-express "inline stops here" across that spread. No change made, because the cap
-is a consensus parameter and the project rule is to ask first. The two ways out
-are not equivalent: raising the cap widens the zip bomb window, while pricing the
-spend by inflated length under a streaming cap closes it without a magic
-number.
+express "inline stops here" across that spread.
+
+The constant is gone and the bound is now the cost model's, which was already
+exact. A proof of n bytes costs `PredicateBaseCost` plus one unit per
+`BytesPerCostUnit`, so anything past
+`(maxBlockCost - PredicateBaseCost) * BytesPerCostUnit` cannot fit under
+`maxBlockCost` in any block and could never have been admitted. Refusing to
+inflate past that loses nothing legitimate, and a bomb still pays for every byte
+it makes a node hold, because inflation is still counted as it is produced.
+`inflate` takes the cap as a required argument with no default, so a caller has
+to say what it can afford rather than inherit a guess. At the stock
+`maxBlockCost` of 1000000 that bound is 3960000 bytes.
 
 **What this does to version 2.** It stays deferred for everything the examples
 run today, `hop` included, which was the open question. It becomes required as

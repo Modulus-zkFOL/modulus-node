@@ -14,7 +14,8 @@ delivery rather than validation.
 **Status: no longer urgent, and that is the news.** Proofs compress about 2.5x
 (zkFOL `analysis/PROOF_SIZE.md`), so proposition version 3 puts a deflated proof
 back inside the input and every predicate measured fits the 65535 byte field
-again. Version 2, the referenced form, keeps its format, its validation path and
+again. The 256 KiB inflate cap that used to refuse the largest of them is gone,
+replaced by a bound derived from the cost model; `DIVERGENCE.md` row 42. Version 2, the referenced form, keeps its format, its validation path and
 now its network registration, and waits for a predicate that outgrows even the
 compressed field. The steps below are what version 2 still needs when that
 happens.
@@ -119,6 +120,36 @@ input field still holds opaque bytes, now a digest rather than a proof.
   that has proofs this large should simply refuse it.
 
 ---
+
+---
+
+## 1b. Launch checklist for the testnet
+
+What a public Modulus testnet still needs. Everything here is known and none of
+it is code that does not exist; it is decisions and operations.
+
+1. **Seed nodes.** `knownPeers` in `testnet.conf` is empty on purpose, because
+   Ergo's seeds point at a chain with different magic bytes. The first operators
+   name each other by hand; once one node is stable and reachable, its address
+   belongs in the config and in a release. `docs/testnet-run.md` section 4.
+2. **Publish the verifier.** The library is not in the repository. An operator
+   either builds it with `bin/build-verifier.sh` from the pinned zkFOL commit or
+   receives a published one and checks the sha256. Which zkFOL commit is the
+   pinned one has to be written down somewhere a release points at.
+3. **Change the API key.** Every config in this tree ships `blake2b256("hello")`.
+4. **Difficulty from a cold start** `[E]`. `initialDifficultyHex = "01"` with one
+   CPU miner overshoots: measured here the first retarget at height 128 took
+   difficulty from 1 to 3687 and the second to 11884, because a single machine
+   made the first epoch's blocks about thirteen times faster than the 10s target.
+   The chain settles, but the stretch in between is slow. Several miners from
+   genesis avoid it; one machine bootstrapping should expect it and give the node
+   more than one miner thread.
+5. **Cost calibration under load.** `PredicateBaseCost` and the per-byte rate are
+   measured against single spends on an idle machine, not against a full block of
+   them on a loaded validator.
+6. **No human has reviewed any of this.** `docs/review-guide.md` says which files
+   decide and is the place to start.
+
 
 ## 2. ~~Close the soft-fork anyone-can-spend path~~ Done
 

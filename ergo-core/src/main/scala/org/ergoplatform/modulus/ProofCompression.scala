@@ -24,8 +24,11 @@ import java.util.zip.{DataFormatException, Deflater, Inflater}
   * are hostile by default. Three properties are load bearing:
   *
   *  - '''Bounded.''' Output is counted as it is produced and abandoned the
-  *    moment it passes the cap, so a small input cannot make a node allocate a
-  *    large output. Without this, 65535 bytes of input can inflate to gigabytes.
+  *    moment it passes the cap the caller named, so a small input cannot make a
+  *    node allocate a large output. Without this, 65535 bytes of input can
+  *    inflate to gigabytes. The cap is an argument and has no default, because
+  *    the only honest bound is the caller's and a default would be a guess
+  *    every caller silently inherited.
   *  - '''Total.''' Malformed, truncated and padded inputs all return `None`.
   *    Nothing here throws, because a spend that cannot be read is an invalid
   *    spend, not a broken node.
@@ -36,31 +39,11 @@ import java.util.zip.{DataFormatException, Deflater, Inflater}
   *
   * Cost is charged on the '''inflated''' length, in
   * [[ModulusInterpreter.predicateVerificationCost]]. Pricing the compressed
-  * length instead would sell cheap admission for expensive verification.
+  * length instead would sell cheap admission for expensive verification. That
+  * pricing is also where the cap now comes from: see
+  * `ModulusInterpreter.affordableProofBytes`.
   */
 object ProofCompression {
-
-  /**
-    * Largest proof this node will inflate to, in bytes.
-    *
-    * Above this a proof belongs in the block's proofs section rather than in an
-    * input, so the cap is where inline stops being the right answer, not a guess
-    * at what is safe. 256 KiB was picked as comfortably past the largest proof
-    * then measured (140880 bytes, a 4096 row trace) and far below the roughly
-    * 4 MB of proof a block admits under the cost ceiling, so one input cannot
-    * dominate a block by inflating alone.
-    *
-    * '''It is now known to be too low for its own rationale.''' The doubled
-    * `fibonacci` kernel proves at 269790 bytes raw and deflates to 54546, so it
-    * is inline-eligible by the only test that matters and this node would refuse
-    * to inflate it, 7646 bytes over. Compression ratio decays with trace depth,
-    * which means inline eligibility and inflated size are not the same axis and
-    * a cap on the second cannot stand in for a bound on the first. Raising the
-    * cap widens the zip bomb window; pricing by inflated length under a
-    * streaming cap does not. Unchanged here because it is a consensus
-    * parameter.
-    */
-  val MaxInflatedBytes: Int = 256 * 1024
 
   /** Output buffer per inflate step. Small enough that the cap is enforced
     * promptly, large enough that the loop is not the cost. */
@@ -84,8 +67,14 @@ object ProofCompression {
   /**
     * Recover a proof, or `None` if these bytes are not one: malformed, truncated,
     * padded with anything after the stream, or inflating past `cap`.
+    *
+    * `cap` is what the caller is willing to hold, in bytes, and is required. On
+    * the consensus path it is what the cost model could ever pay for, so a proof
+    * refused here is one that could not have been admitted anyway and nothing
+    * legitimate is lost. A caller with no cost model of its own should say what
+    * its own memory can stand rather than reach for a number from here.
     */
-  def inflate(compressed: Array[Byte], cap: Int = MaxInflatedBytes): Option[Array[Byte]] =
+  def inflate(compressed: Array[Byte], cap: Int): Option[Array[Byte]] =
     if (compressed == null || compressed.isEmpty) {
       None
     } else {

@@ -7,8 +7,10 @@ spend is valid.
 
 Five files decide that, in the sense that a wrong line in one of them changes
 whether a transaction is accepted. They are the five `ModulusInterpreter.verify`
-consults, in the order it consults them. Everything else either fails loudly or
-is measurement.
+consults, in the order it consults them, plus the Rust the fifth is a bridge to,
+listed as 5b because it is in the other repository and in another language rather
+than because it matters less. Everything else either fails loudly or is
+measurement.
 
 Two more are worth a reader's time for different reasons, and are listed after,
 rather than pretending they are on the same path.
@@ -44,13 +46,16 @@ encoding rests on.
 
 Decides whether the proof bytes can be recovered at all. `inflate` returning
 `None` refuses the spend, so both a too-permissive and a too-strict answer here
-change validity. It is currently too strict: `MaxInflatedBytes` at 256 KiB
-refuses a real proof that deflates to 54546 bytes and inflates to 269790.
+change validity. It was too strict, at a fixed 256 KiB that refused a real proof
+deflating to 54546 bytes; the constant is gone and the cap is now supplied by the
+caller, which on the consensus path is
+`ModulusInterpreter.affordableProofBytes`.
 
-Worth checking: that inflation is bounded as it is produced rather than after,
-that malformed, truncated and trailing-padded inputs are all refused so one
-proof has one spelling, and whether the cap should exist at all given that cost
-is already charged on the inflated length.
+Worth checking: that inflation is bounded as it is produced rather than after;
+that malformed, truncated and trailing-padded inputs are all refused so one proof
+has one spelling; and that the derived cap is genuinely a function of parameters
+every node agrees on at a height, because a cap that differed between nodes would
+be a chain split rather than a refusal.
 
 ### 4. `ModulusStatement.scala`
 
@@ -70,6 +75,21 @@ rather than invalid.
 Worth checking: the `LinkageError` catch, which was a bug (`Try` does not catch
 `Error`, so every node without the library died at startup); and that nothing
 past construction can throw on spender-supplied bytes.
+
+### 5b. `native/zkfol_zinc_plus/src/statement.rs` (zkFOL repository)
+
+What file 5 is a bridge to, and so the last thing between a spend and a verdict.
+Scala cannot be read to find a bug here. `parse` is a hand-written reader over
+spender-chosen bytes and `verify` is the entry point a JVM binds.
+
+Worth checking: that every read in `Reader` is fallible and none can run off the
+end; that `count` bounds a declared length by the bytes that remain, so four
+billion elements allocate nothing; that `r.done()` still refuses trailing bytes,
+which is what keeps one statement to one digest; that the `catch_unwind` is not
+defeated by a profile setting `panic = "abort"`; and that `runtime::WRITING` is
+held by every writer of the spec global, because a verdict that depends on which
+thread wrote last is two nodes disagreeing about one block. That last one was a
+real bug, found by running four threads at it rather than by reading it.
 
 ## Two more, not on that path
 
@@ -106,7 +126,7 @@ Worth checking: that the property actually holds, which
 `Examples.EUair.spec_belongs_to_the_statement` claims and can be run; and that
 nothing downstream still derives a spec quantity from the witness.
 
-## Four things this session got wrong
+## Five things this session got wrong
 
 Offered not as confession but as a map of where the reasoning is weakest, which
 is where a reviewer should push.
@@ -122,14 +142,20 @@ is where a reviewer should push.
    present cannot see it.
 3. **An inherited claim repeated without checking.** "`ErgoSettings.addressEncoder`
    is the single site changed" was in a docstring, and was false in nine places.
-4. **This document, on its first draft.** It named five files as the ones
+4. **An invariant that was true when it was written.** The prover thread's own
+   comment says it is "the spec's only writer", and it was, until a C entry point
+   callable from any thread became the second. Nothing flagged it: the comment was
+   accurate about the code it sat next to, the new code was correct in isolation,
+   and the two were only wrong together. Found by running four threads at two
+   statements and counting how many good proofs came back refused.
+5. **This document, on its first draft.** It named five files as the ones
    deciding validity and two of them were not on the path, while two that are,
    `PredicateProposition` and `ProofCompression`, were missing. A guide whose only
    job is to aim attention had aimed it at the wrong place. Caught by someone
    asking what "five files decide" meant, which is the fourth time in this work
    that a plain question found something careful reading had not.
 
-The pattern in all three: reading the code carefully produced a confident wrong
+The pattern in all of them: reading the code carefully produced a confident wrong
 answer, and running the system produced the right one. Weight the review
 accordingly, and prefer "run this and see" over "this looks right".
 

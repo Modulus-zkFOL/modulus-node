@@ -91,7 +91,7 @@ class ModulusInterpreter(params: BlockchainParameters,
     * At [[PredicateProposition.VersionInline]] the input carries the proof, and
     * at [[PredicateProposition.VersionInlineDeflated]] it carries the proof
     * deflated, which is refused rather than trusted if it is malformed or
-    * inflates past [[ProofCompression.MaxInflatedBytes]]. Either way what is
+    * inflates past [[affordableProofBytes]]. Either way what is
     * returned is what gets verified and what gets priced, so a compressible
     * proof buys no discount. At
     * [[PredicateProposition.VersionReferenced]] it carries the proof's digest and
@@ -105,7 +105,7 @@ class ModulusInterpreter(params: BlockchainParameters,
       case PredicateProposition.VersionInline =>
         Some(proof)
       case PredicateProposition.VersionInlineDeflated =>
-        ProofCompression.inflate(proof)
+        ProofCompression.inflate(proof, affordableProofBytes)
       case PredicateProposition.VersionReferenced if proof.length == PredicateCommitment.Length =>
         proofResolver.resolve(proof).filter { bytes =>
           java.util.Arrays.equals(BlockProofs.proofDigest(bytes), proof)
@@ -113,6 +113,34 @@ class ModulusInterpreter(params: BlockchainParameters,
       case _ =>
         None
     }
+
+  /**
+    * The largest inflated proof this chain could ever pay for, in bytes.
+    *
+    * There used to be a constant here, 256 KiB, and it was the wrong shape of
+    * answer. Inline eligibility is decided by the '''compressed''' length against the
+    * input field's 65535 bytes, and compression ratio decays with trace depth, so
+    * a fixed bound on the inflated length is not a bound on the same axis: it
+    * refused the doubled `fibonacci` kernel, which deflates to 54546 and is
+    * inline-eligible by the only test that matters, because it inflates to
+    * 269790. Raising the constant would only move where that happens.
+    *
+    * The cost model already bounds this and does it exactly.
+    * [[predicateVerificationCost]] charges [[PredicateBaseCost]] plus one unit
+    * per [[BytesPerCostUnit]] bytes of the inflated proof, so a proof larger than
+    * this cannot fit under `maxBlockCost` in any block and could never have been
+    * admitted. Refusing to inflate past it therefore loses nothing legitimate,
+    * while a zip bomb still pays for every byte it makes us hold.
+    *
+    * Deterministic across nodes: `maxBlockCost` is a voted parameter, and every
+    * node validating at a height sees the same value for it.
+    */
+  private lazy val affordableProofBytes: Int = {
+    val affordable =
+      (params.maxBlockCost.toLong - ModulusInterpreter.PredicateBaseCost) *
+        ModulusInterpreter.BytesPerCostUnit
+    affordable.max(0L).min(Int.MaxValue.toLong).toInt
+  }
 
   /**
     * Whether this spend has the shape upstream reserves for storage rent.

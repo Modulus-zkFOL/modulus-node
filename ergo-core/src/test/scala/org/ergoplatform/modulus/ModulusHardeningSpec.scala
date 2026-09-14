@@ -134,15 +134,22 @@ class ModulusHardeningSpec extends ErgoCorePropertyTest {
   * Everything reaching [[ProofCompression.inflate]] was chosen by whoever is
   * spending the box, so these are the cases an attacker picks, not the cases a
   * producer emits.
+  *
+  * The cap is an argument with no default, so every case here names one. On the
+  * consensus path the caller is `ModulusInterpreter.affordableProofBytes`, which
+  * `ModulusInterpreterSpec` covers; here the cap is whatever the case is about.
   */
 class ProofCompressionSpec extends ErgoCorePropertyTest {
 
   import org.scalacheck.Gen
 
+  /** Roomy enough that a case testing something other than the cap never hits it. */
+  private val Roomy: Int = 8 * 1024 * 1024
+
   property("a proof survives the round trip") {
     forAll(Gen.choose(1, 4096)) { n =>
       val proof = Array.tabulate[Byte](n)(i => (i * 37 + 11).toByte)
-      ProofCompression.inflate(ProofCompression.deflate(proof)).map(_.toSeq) shouldBe Some(proof.toSeq)
+      ProofCompression.inflate(ProofCompression.deflate(proof), Roomy).map(_.toSeq) shouldBe Some(proof.toSeq)
     }
   }
 
@@ -151,45 +158,51 @@ class ProofCompressionSpec extends ErgoCorePropertyTest {
     val proof = Array.tabulate[Byte](32768)(i => if (i % 8 == 0) (i / 8).toByte else 0)
     val squeezed = ProofCompression.deflate(proof)
     squeezed.length should be < proof.length / 2
-    ProofCompression.inflate(squeezed).map(_.toSeq) shouldBe Some(proof.toSeq)
+    ProofCompression.inflate(squeezed, Roomy).map(_.toSeq) shouldBe Some(proof.toSeq)
   }
 
   property("a bomb is refused rather than allocated") {
-    // 4 MiB of zeros deflates to a few KiB. Inflating it would be 16x the cap.
+    // 4 MiB of zeros deflates to a few KiB. Inflating it would be 16x this cap.
     val bomb = ProofCompression.deflate(new Array[Byte](4 * 1024 * 1024))
     bomb.length should be < 8 * 1024
-    ProofCompression.inflate(bomb) shouldBe None
+    ProofCompression.inflate(bomb, 256 * 1024) shouldBe None
   }
 
-  property("the cap is where it says it is") {
-    val justOver = ProofCompression.deflate(new Array[Byte](ProofCompression.MaxInflatedBytes + 1))
-    val justUnder = ProofCompression.deflate(new Array[Byte](ProofCompression.MaxInflatedBytes))
-    ProofCompression.inflate(justOver) shouldBe None
-    ProofCompression.inflate(justUnder).map(_.length) shouldBe Some(ProofCompression.MaxInflatedBytes)
+  property("the cap is where the caller put it, wherever that is") {
+    forAll(Gen.choose(64, 8192)) { cap =>
+      val justOver = ProofCompression.deflate(new Array[Byte](cap + 1))
+      val justUnder = ProofCompression.deflate(new Array[Byte](cap))
+      ProofCompression.inflate(justOver, cap) shouldBe None
+      ProofCompression.inflate(justUnder, cap).map(_.length) shouldBe Some(cap)
+    }
+  }
+
+  property("a cap of zero admits nothing") {
+    ProofCompression.inflate(ProofCompression.deflate(Array[Byte](1, 2, 3)), 0) shouldBe None
   }
 
   property("garbage is refused") {
-    ProofCompression.inflate(Array[Byte](1, 2, 3, 4, 5, 6, 7, 8)) shouldBe None
-    ProofCompression.inflate(Array.emptyByteArray) shouldBe None
-    ProofCompression.inflate(null) shouldBe None
+    ProofCompression.inflate(Array[Byte](1, 2, 3, 4, 5, 6, 7, 8), Roomy) shouldBe None
+    ProofCompression.inflate(Array.emptyByteArray, Roomy) shouldBe None
+    ProofCompression.inflate(null, Roomy) shouldBe None
   }
 
   property("a truncated stream is refused, not returned half read") {
     val whole = ProofCompression.deflate(Array.tabulate[Byte](8192)(i => (i % 251).toByte))
     forAll(Gen.choose(1, whole.length - 1)) { cut =>
-      ProofCompression.inflate(java.util.Arrays.copyOf(whole, cut)) shouldBe None
+      ProofCompression.inflate(java.util.Arrays.copyOf(whole, cut), Roomy) shouldBe None
     }
   }
 
   property("trailing bytes are refused, so one proof has one spelling") {
     val whole = ProofCompression.deflate(Array.tabulate[Byte](512)(i => i.toByte))
-    ProofCompression.inflate(whole ++ Array[Byte](0)) shouldBe None
-    ProofCompression.inflate(whole ++ Array[Byte](9, 9, 9)) shouldBe None
+    ProofCompression.inflate(whole ++ Array[Byte](0), Roomy) shouldBe None
+    ProofCompression.inflate(whole ++ Array[Byte](9, 9, 9), Roomy) shouldBe None
   }
 
   property("inflating is deterministic, which is what lets two nodes agree") {
     val squeezed = ProofCompression.deflate(Array.tabulate[Byte](2048)(i => (i * 5).toByte))
-    val runs = (1 to 8).map(_ => ProofCompression.inflate(squeezed).map(_.toSeq))
+    val runs = (1 to 8).map(_ => ProofCompression.inflate(squeezed, Roomy).map(_.toSeq))
     runs.distinct.size shouldBe 1
   }
 }

@@ -255,10 +255,46 @@ class ModulusValidationSpec extends ErgoCorePropertyTest {
       ModulusInterpreter.predicateVerificationCost(deflatedProof.length)
   }
 
-  property("a bomb in the proof field is refused") {
-    val bomb = ProofCompression.deflate(new Array[Byte](4 * 1024 * 1024))
-    validateDeflated(boxLockedBy(deflatedTree(commitment)), bomb,
-      inputsExtension(publicInputs)).isSuccess shouldBe false
+  ///////////////////////////////////////////////////////////
+  //     What bounds inflation, now that no constant does  //
+  ///////////////////////////////////////////////////////////
+
+  // The cost model, and nothing else. A proof of n bytes costs PredicateBaseCost
+  // plus one unit per BytesPerCostUnit, so anything past this cannot fit under
+  // maxBlockCost in any block and could never have been admitted.
+  private def affordableBytes: Long =
+    (emptyStateContext.currentParameters.maxBlockCost.toLong -
+      ModulusInterpreter.PredicateBaseCost) * ModulusInterpreter.BytesPerCostUnit
+
+  private def verifierFor(proof: Array[Byte]): PredicateVerifier =
+    TestVectorPredicateVerifier((commitment, publicInputs, proof))
+
+  private def validateDeflatedWith(v: PredicateVerifier, proof: Array[Byte]): Try[Int] = {
+    val box = boxLockedBy(deflatedTree(commitment))
+    withVersions {
+      spend(box, proof, inputsExtension(publicInputs))
+        .statefulValidity(IndexedSeq(box), IndexedSeq.empty, emptyStateContext)(
+          new ModulusInterpreter(emptyStateContext.currentParameters, v))
+    }
+  }
+
+  property("a proof past the old 256 KiB constant is admitted, because it can be paid for") {
+    // 269790 was the doubled `fibonacci` kernel, which the constant refused while
+    // it was inline-eligible by the only test that matters: its deflated length.
+    val big = Array.tabulate[Byte](269790)(i => if (i % 16 == 0) (i / 16).toByte else 0)
+    val squeezed = ProofCompression.deflate(big)
+    squeezed.length should be < 65535
+    ModulusInterpreter.predicateVerificationCost(big.length) should be <
+      emptyStateContext.currentParameters.maxBlockCost.toLong
+    validateDeflatedWith(verifierFor(big), squeezed).isSuccess shouldBe true
+  }
+
+  property("a bomb no block could pay for is refused rather than allocated") {
+    val over = (affordableBytes + 1).toInt
+    over should be > 256 * 1024 // the bound moved with the parameters, it is not the old constant
+    val bomb = ProofCompression.deflate(new Array[Byte](over))
+    bomb.length should be < 8 * 1024
+    validateDeflatedWith(verifierFor(new Array[Byte](over)), bomb).isSuccess shouldBe false
   }
 
   property("a raw proof offered to a deflated box is refused") {
