@@ -166,16 +166,57 @@ the moment something does. They are `DIVERGENCE.md` row 45 and they are cheap:
    `Array.emptyByteArray` where `CandidateGenerator.deriveUnprovenHeader` passes
    `modulusHeaderBytes(candidate)`. A miner would solve for one message and the
    node would assemble another, and every such block would fail `hdrPoW`.
-7. **The miner never applies its own proofs section.**
+
+   Three things a fix has to get right. The new parameter must go '''last''' on
+   `prove` and `proveBlock`, which already end in `minNonce`/`maxNonce` defaults
+   that every caller passes positionally. `proveBlock` builds its own
+   `ErgoFullBlock` without a proofs section, which is harmless only because
+   `ErgoMiningThread` keeps the solution and discards the block. And nothing
+   currently stops a block at version 1 carrying the commitment, where
+   `HeaderSerializer` gates `unparsedBytes` on `version > InitialVersion` on both
+   write and read, so it would be set in memory and silently never serialized.
+7. **The miner never applies its own proofs section, and stalls.**
    `ErgoFullBlock.mandatoryBlockSections` is transactions and extension only, so
-   in UTXO mode `sendToNodeView` commits to a section the miner never inserts and
-   then cannot serve to the peer that asks for it.
+   in UTXO mode `sendToNodeView` commits to a section the miner never inserts.
+   The consequence is worse than "cannot serve": `getFullBlockByBlockSection`
+   refuses to complete a block whose header has `hasProofs` until the section is
+   in hand, so the miner never applies its own block, `bestFullBlockOpt` never
+   advances, and it mines the same height for ever.
+
+   The obvious fix is wrong. `blockSections` is
+   `adProofs.toSeq ++ blockProofs.toSeq ++ mandatoryBlockSections`, so adding
+   `blockProofs` to `mandatoryBlockSections` would list the section twice.
 8. ~~**The section is stored and then ignored.**~~ **Fixed.**
    `ErgoState.execTransactions` takes a resolver, defaulting to empty so every
    existing caller keeps refusing unresolvable references, and both the UTXO and
    the digest path now pass `ErgoState.proofsOf(fb)`. One definition of "the
    resolver a block supplies for itself", so the two paths cannot drift into
    resolving differently, which would be two nodes disagreeing about one block.
+
+Four more gaps on the same path, found by adversarially checking the scoping
+rather than by writing it, and none of them fixed:
+
+9. **The reorg path throws rather than degrading.** `ErgoHistoryReader.getFullBlock`
+   never reads the proofs section, and `processBetterChain` asserts the rebuilt
+   chain's length with `.ensuring`, so one missing section is an `AssertionError`
+   on a reorg, not a soft failure. Startup state restore throws too. Note
+   `src/test/resources/application.conf` sets `blocksToKeep = 1000`, so pruning is
+   on in the node suite and this would bite tests, not only pruned production
+   nodes.
+10. **No consensus rule bounds the proofs section.** `ErgoStateContext.appendFullBlock`
+   bounds the transactions and extension sections and has no clause for this one,
+   and `ValidationRules` has no entry for it. Nothing requires a section's proofs
+   to be referenced by any spend either, so a block may carry unreferenced bytes.
+11. **`ErgoFullBlock`'s JSON codecs drop the section.** `jsonEncoder` omits
+   `blockProofs` and `jsonDecoder` never reads it, so a block round-tripped
+   through the API loses its proofs.
+12. **`ErgoHistory.correspondingHeader` has no `BlockProofs` case**, so a proofs
+   section reported invalid on its own does not invalidate its block. `Extension`
+   has the same gap upstream, so this is consistent rather than novel.
+13. **`maxBlockCost` is votable and can outgrow the wire limit.**
+   `affordableProofBytes` is 3,960,000 bytes at the stock `maxBlockCost`, while
+   `ModifiersSpec.maxMessageSize` is 2 MiB. A proof can be affordable by cost and
+   unsendable by protocol, and a vote raising `maxBlockCost` widens the gap.
 
 ### Decisions needed from a person
 

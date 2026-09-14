@@ -98,13 +98,6 @@ object ErgoState extends ScorexLogging {
   }
 
   /**
-    * Tries to validate and execute transactions.
-    * @param transactions to be validated and executed
-    * @param currentStateContext to be used for tx execution
-    * @param checkBoxExistence function to provide ErgoBox by BoxId
-    * @return Result of transactions execution with total cost inside
-    */
-  /**
     * The resolver a full block supplies for its own version 2 spends.
     *
     * One definition, so the UTXO and digest paths cannot drift into resolving
@@ -115,6 +108,14 @@ object ErgoState extends ScorexLogging {
   def proofsOf(fb: ErgoFullBlock): ProofResolver =
     fb.blockProofs.fold(ProofResolver.empty)(ProofResolver.fromBlockProofs)
 
+  /**
+    * Tries to validate and execute transactions.
+    * @param transactions to be validated and executed
+    * @param currentStateContext to be used for tx execution
+    * @param proofResolver how a version 2 predicate spend reaches its proof
+    * @param checkBoxExistence function to provide ErgoBox by BoxId
+    * @return Result of transactions execution with total cost inside
+    */
   def execTransactions(transactions: Seq[ErgoTransaction],
                        currentStateContext: ErgoStateContext,
                        nodeSettings: NodeConfigurationSettings,
