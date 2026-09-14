@@ -364,7 +364,7 @@ bytes of proofs of predicates the pipeline actually emits.
 Method: `analysis/dump_uairs.exs` in the zkFOL repository writes each UAIR out as
 the NIF receives it, and the Rust test `how_far_a_real_proof_compresses` proves
 each dump and compresses the proof it produced. Intel Xeon @ 2.10GHz, 4 cores,
-15 GiB, Linux 6.18.44-fc-v24, rustc 1.94.1, cargo release, backend
+15 GiB, Linux 6.18.44-fc-v24, rustc 1.91.0, cargo release, backend
 `zinc-plus-66776a3`, gzip 1.12 and xz 5.4.5.
 
 | statement | rows | cols | raw | gzip -9 | ratio | fits 65535 deflated? |
