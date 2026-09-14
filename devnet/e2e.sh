@@ -61,7 +61,11 @@ done
 echo "$BOX" | head -c 400; echo
 echo "$BOX" | grep -q '"boxId"' || { echo "FAIL: box never appeared in the UTXO set"; exit 1; }
 
-OUTADDR=$(curl -sS -m 10 "$N1/wallet/status" -H "$KEY" | jq_py "print(d['changeAddress'])")
+# /wallet/addresses, not /wallet/status. The two disagree about the network: on a
+# devnet at prefix 32 the wallet's own addresses come back at 32 and its
+# changeAddress comes back at 16, and the node's own address validator refuses the
+# latter. Any address the wallet owns will do here, so take one that parses.
+OUTADDR=$(curl -sS -m 10 "$N1/wallet/addresses" -H "$KEY" | jq_py "print(d[0])")
 HEIGHT=$(curl -sS -m 10 "$N1/info" | jq_py "print(d['fullHeight'])")
 echo "paying back to : $OUTADDR"
 echo "creationHeight : $HEIGHT"

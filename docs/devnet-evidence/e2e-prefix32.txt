@@ -1,0 +1,67 @@
+Modulus devnet end to end, network prefix 32.
+Run 2026-09-14, jar modulus-node-6.0.5-26-de734f86-20260914-0837-SNAPSHOT (plus the
+uncommitted address-encoder consolidation, committed as cb906df60).
+
+=== 0. predicate address ===
+commitment : 9f64a747e1b97f131fabb6b447296c9b6f0201e79fb3c5356e6c77e89b6a806a
+ergoTree   : 0822bc019f64a747e1b97f131fabb6b447296c9b6f0201e79fb3c5356e6c77e89b6a806a
+address    : 8gc39XJwFCe4kbgsVFyddGjzEvu1zyYcKoWdx61gCJFUsJaxWqmupsyU
+
+=== 1. pay 10 Erg to the predicate address ===
+"6b8f1abbaca256ce282b1dd1f69110d9885b71cbe13efc987bb04adee8926b47"
+
+=== 2. find the predicate box in that transaction ===
+predicate box: 14e976a1f815644f5a7434e3bbb059871dd88034ac2bfc736dee1c2ee0a596a3
+
+=== 3. wait for the funding transaction to confirm ===
+{
+  "boxId" : "14e976a1f815644f5a7434e3bbb059871dd88034ac2bfc736dee1c2ee0a596a3",
+  "value" : 10000000000,
+  "ergoTree" : "0822bc019f64a747e1b97f131fabb6b447296c9b6f0201e79fb3c5356e6c77e89b6a806a",
+  "assets" : [
+  ],
+  "creationHeight" : 735,
+  "additionalRegisters" : {
+    
+  },
+  "transactionId" : "6b8f1abbaca256ce282b1dd1f69110d9885b71cbe13efc987bb04adee8926b47",
+  "index" : 0
+}
+
+paying back to : 3Ww7dXVBaBpFgQa4tHnqSjSeMsh9nWsg3v4XAT4vWnrL9tjaomuG
+creationHeight : 737
+
+=== 4. INVALID proof, submitted to the mempool ===
+
+Steps 4 onward re-run after pointing OUTADDR at /wallet/addresses:
+
+=== 4. INVALID proof, submitted to the mempool ===
+HTTP 400
+{
+  "error" : 400,
+  "reason" : "bad.request",
+  "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. 10b504f3cc90bd1fb9eafb3d0e46026b7115e92f3cc04e7760b77a11c8784c2a: #0 => Success((false,10016))"
+}
+
+=== 5. VALID proof, submitted to the mempool ===
+HTTP 200
+spend txid: 10b504f3cc90bd1fb9eafb3d0e46026b7115e92f3cc04e7760b77a11c8784c2a
+
+=== 6. wait for the spend to confirm (box leaves the UTXO set) ===
+utxo/byId after spend: HTTP 404  (404 means spent)
+
+=== 7. node heights: node3 has no vectors and must stall on the block ===
+node1: height 1079 best e883694db044c504
+node2: height 1067 best 1a81e02210077186
+node3: height 1064 best cd3419aaba6bb860
+
+=== SUMMARY ===
+invalid proof at mempool : HTTP 400 (expect 400)
+valid proof at mempool   : HTTP 200 (expect 200)
+predicate box after spend: HTTP 404 (expect 404)
+
+node3 refused the block carrying the spend and stopped following the chain:
+
+08:54:48.612 WARN  [ref-critical-dispatcher-6] o.e.n.state.UtxoState - Error while applying full block with header 3e1f9d3f9d45318f4749479e248fed4304f2f561190cf6966e7e0dd437156655 to UTXOState with root 83d90cf8eb049493275c0d239048b24f557b9deb8b2a2f5f27d03afd67074af00c, reason: org.ergoplatform.validation.MalformedModifierError: Scripts of all transaction inputs should pass verification. 10b504f3cc90bd1fb9eafb3d0e46026b7115e92f3cc04e7760b77a11c8784c2a: #0 => Success((false,10016)) 
+
+heights ninety seconds later: node1 1095, node2 1090, node3 1064 (stalled)
