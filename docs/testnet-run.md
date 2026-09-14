@@ -1,0 +1,301 @@
+# Running a Modulus testnet node
+
+The Modulus testnet is not Ergo's testnet. This fork replaces the validator, so
+the two can never share a chain, and everything that identifies a network is its
+own: the genesis, the magic bytes, the address prefix, and the verifier. A node
+that gets any of those wrong is on a different network, usually silently.
+
+Evidence labels: `[E]` executed here, `[S]` read from source, `[A]` argued.
+
+## 1. The four things every operator must have identical
+
+Consensus is not only the code. Two operators who agree on the jar and disagree
+on any of these four are running two chains.
+
+| What | Value | Where it comes from |
+|---|---|---|
+| network config | `src/main/resources/testnet.conf`, compiled into the jar | selected by the `--testnet` flag, **not** by `networkType` in your own file |
+| genesis state digest | `396c9b7fadbc4e2f96ab3a86bdef133f82617bca22481e3231d4d8f40e53d8b402` | derived from the genesis boxes; printed at startup |
+| verifier | `zkfol-native:zkfol-statement-v1/zinc-plus-66776a3` | the zkFOL library reports it; the config names it; the node checks |
+| network magic | `[77, 79, 68, 84]`, ASCII `MODT` | `testnet.conf`; a wrong value means no handshake at all |
+
+The address prefix is 48. Ergo uses 0 for mainnet and 16 for testnet, the Modulus
+devnet uses 32, and 64 is reserved for a Modulus mainnet. An address minted here
+cannot be spelled on any of them.
+
+A node whose registered verifier does not match `chain.predicateVerifierId`
+refuses every predicate spend rather than substituting its own answer. That is
+deliberate: a node that guesses is a node that can split the chain.
+
+## 2. Build
+
+Java 8 and a Rust toolchain. The Rust compiler version is pinned inside the zkFOL
+tree by `native/zkfol_zinc_plus/rust-toolchain.toml`; do not override it.
+
+```sh
+# 1. the verifier. Needs a zkFOL checkout; prints the id and the SHA-256.
+bin/build-verifier.sh /path/to/zkFOL
+
+# 2. the node
+. ./env8.sh
+sbt -batch "++2.12.20" assembly
+```
+
+`bin/build-verifier.sh` puts the library at `native/libzkfol_zinc_plus.so` and
+prints three lines that belong in your notes:
+
+```
+library    : .../native/libzkfol_zinc_plus.so
+sha256     : <64 hex>
+id         : zkfol-native:zkfol-statement-v1/zinc-plus-66776a3
+```
+
+If the id differs from the table in section 1, your library is not this network's
+verifier and the node will say so and refuse predicate spends. Rebuild from the
+pinned zkFOL commit rather than editing the config to agree with your library.
+
+**A differing sha256 is not a differing verifier** `[E]`. Two builds of the same
+commit, same toolchain, same lockfile produce different bytes: measured here they
+differ in `.strtab` and so in the ELF build id. Rust's release profile is not
+byte reproducible at the default `codegen-units`. The sha256 therefore identifies
+one build, which is what you want when checking that a library someone published
+is the one you received. What pins the rules is the id and the zkFOL commit.
+Do not build the verifier with `mix compile` either: rustler builds the same
+crate with its own NIF version flags, and the result is a different library that
+happens to export the same symbol.
+
+The Docker image carries the library and points at it already; see `Dockerfile`.
+
+## 3. Configure
+
+`testnet/make-configs.sh` writes one config per node for a single machine. Read
+`testnet/node.conf.template` before trusting it: it holds only local matters,
+because everything consensus-bearing is in the jar.
+
+```sh
+bash testnet/make-configs.sh /home/user/testnet 3
+```
+
+Node 1 mines with `offlineGeneration = true`; nodes 2 and 3 validate only. On a
+real deployment across machines, set `declaredAddress` to your reachable address
+and put the other operators in `knownPeers`.
+
+**Change the API key.** The template ships `blake2b256("hello")`, which is public.
+
+## 4. Bootstrapping: there are no seed nodes
+
+`knownPeers` in `testnet.conf` is empty and Ergo's seeds were deliberately not
+inherited: pointing a Modulus node at them only wastes handshakes against a chain
+with different magic bytes. The first operators name each other directly:
+
+```
+scorex.network.knownPeers = ["1.2.3.4:9023", "5.6.7.8:9023"]
+```
+
+Once the network has a stable node, its address can go into `testnet.conf` and be
+released as a seed. Until then, a node with no peers and no `offlineGeneration`
+sits at height 0 and looks broken. It is not; it has nobody to talk to.
+
+## 5. Start, and check the three lines that matter
+
+```sh
+bash testnet/start-node.sh 1 /home/user/testnet
+```
+
+`--testnet` is what selects the network config. `networkType = "testnet"` in your
+own file does **not**: it names the network for the node's own bookkeeping and
+leaves the chain settings at mainnet, which is a different genesis. A node
+started without the flag comes up on Ergo's mainnet genesis and will never agree
+with anyone. This cost real time to find, so it is stated twice.
+
+Three lines must appear in the log before you trust the node `[E]`:
+
+```
+INFO org.ergoplatform.ErgoApp$ - Modulus predicate verifier registered from the zkFOL
+  library, as zkfol-native:zkfol-statement-v1/zinc-plus-66776a3.
+INFO org.ergoplatform.ErgoApp$ - Modulus predicate verifier
+  zkfol-native:zkfol-statement-v1/zinc-plus-66776a3 matches chainSettings.predicateVerifierId.
+INFO o.e.n.state.ErgoState$ - Genesis UTXO state generated with hex digest
+  396c9b7fadbc4e2f96ab3a86bdef133f82617bca22481e3231d4d8f40e53d8b402
+```
+
+What the alternatives mean:
+
+| Line | Meaning |
+|---|---|
+| `No zkFOL library ...` | `-Dzkfol.library` unset or the file missing. The node refuses every predicate spend. |
+| `Modulus STUB verifier registered ...` | a devnet test-vector file was found. It proves nothing. Never on a network holding value. |
+| `predicateVerifierId is <id> but this node registered <other>` | your library is not this network's verifier. Rebuild, do not edit the config. |
+| a different genesis digest | your chain settings are not this network's. Almost always a missing `--testnet`. |
+
+To mine, the wallet must exist and be unlocked:
+
+```sh
+curl -sS -X POST http://127.0.0.1:9062/wallet/init \
+  -H "Content-Type: application/json" -H "api_key: hello" \
+  -d '{"pass":"<yours>","mnemonicPass":""}'
+```
+
+Stop with `bash testnet/stop-nodes.sh /home/user/testnet`, which kills by pid file
+only and so can never kill your own shell.
+
+## 6. Chain parameters, and why
+
+Everything not about identity is Ergo's, unchanged, because it is known-good and
+a testnet gains nothing from being different. What is not:
+
+| Parameter | Modulus testnet | Ergo testnet | Why |
+|---|---|---|---|
+| `addressPrefix` | 48 | 16 | its own network. Section 1. |
+| `blockInterval` | 10s | 45s | two hours from a cold genesis to a spendable reward, rather than nine. Ample margin over the 1.5ms to 40ms a predicate spend costs to verify. |
+| `foundersInitialReward` | 0 | 7500000000 | there is nobody to pay, and the box would be locked by an ErgoScript vesting contract on a chain whose premise is that the validator is not ErgoScript. At zero the box is omitted rather than built with a negative value. Per-network: a mainnet may set whatever it likes. |
+| `magicBytes` | `MODT` | `[2,3,2,3]` | no handshake with Ergo. |
+| `knownPeers` | empty | Ergo's seeds | section 4. |
+| `predicateVerifierId` | the zkFOL library id | absent upstream | section 1. |
+| `noPremineProof` | placeholder strings that say they are placeholders | newspaper headlines | an offline build has no public data. A mainnet genesis must carry real unpredictable public data from its own date. |
+
+`minerRewardDelay` stays at Ergo's 720 blocks. The emission curve is Ergo's,
+unchanged: 75 coins a block for 525600 blocks, then 3 less every 64800.
+
+Every one of these is in `DIVERGENCE.md`.
+
+## 7. Spending a predicate box
+
+A Modulus contract is a first-order logic predicate. The box commits to the whole
+statement, and the spend carries the statement and a Zinc+ proof of it.
+
+Author the spend in zkFOL, which returns the three things a spend needs:
+
+```elixir
+{:ok, spend} = Zkfol.Spend.build(pred, witness, claims: [{"n", 1, 2}], len: 2)
+Zkfol.Spend.hex(spend)   # => %{commitment: ..., statement: ..., proof: ...}
+```
+
+The commitment is SHA-256 of the canonical statement encoding, so the box is
+pinned to the statement and not merely to a hash somebody chose. Build the
+address and the transaction with `devnet/ModulusTx.scala`, which also serves the
+testnet:
+
+```sh
+JAR=$(ls -t target/scala-2.12/modulus-node-*.jar | head -1)
+java -cp "$TOOL:$JAR" ModulusTx address  <commitmentHex> 48 3   # prefix 48, version 3
+java -cp "$TOOL:$JAR" ModulusTx deflate  @proof.hex             # @file: argv holds 128 KiB
+java -cp "$TOOL:$JAR" ModulusTx spend    <boxJson> <outAddr> <deflatedProofHex> <statementHex> <height>
+```
+
+Two proposition versions carry the proof differently. Version 1 carries it raw;
+version 3 carries it under raw DEFLATE. A real Zinc+ proof runs to hundreds of
+kilobytes and an input's spending proof field holds 65535, so a real spend uses
+version 3. The proof measured here is 161323 bytes raw and 19074 deflated `[E]`.
+Cost is charged on the inflated length, not the compressed one, so cheap
+admission cannot buy expensive verification.
+
+## 8. What has actually been run `[E]`
+
+2026-09-14, on the host in `docs/baseline.md` section 3. Jar
+`modulus-node-6.0.5-33-78056e02`, verifier sha256 `791a88fd...1735e4`.
+
+### 8.1 The chain exists and three nodes agree on it
+
+```
+node1: height 577 peers 2   (mining, offlineGeneration)
+node2: height 577 peers 1   (validating)
+node3: height 577 peers 1   (validating)
+```
+
+Nodes 2 and 3 were started against an empty data directory and synced the whole
+chain from node 1 over P2P. All three printed the same genesis digest and the
+same verifier line:
+
+```
+Modulus predicate verifier registered from the zkFOL library, as
+  zkfol-native:zkfol-statement-v1/zinc-plus-66776a3.
+Modulus predicate verifier zkfol-native:zkfol-statement-v1/zinc-plus-66776a3
+  matches chainSettings.predicateVerifierId.
+Genesis UTXO state generated with hex digest
+  396c9b7fadbc4e2f96ab3a86bdef133f82617bca22481e3231d4d8f40e53d8b402
+```
+
+That is the check working end to end rather than in principle: the chain names a
+verifier, the library reports one, and the node compares them. The devnet's
+`unchecked` path is not what ran here.
+
+### 8.2 Difficulty from a cold start, measured
+
+The number in section 6 that surprises an operator. Measured on one machine, one
+miner:
+
+| height | difficulty | seconds per block over the epoch |
+|---|---|---|
+| 1 to 256 | 1 | 0.22 |
+| 257 to 384 | 45 | 0.24 |
+| 385 to 512 | 3687 | 4.4 |
+| 513 on | 11884 | 25 to 55 |
+
+The target is 10s. A cold chain at difficulty 1 makes its first epochs about
+forty times too fast, so the retarget corrects hard and then overcorrects: 1 to
+45 to 3687 to 11884, the middle step an 82x jump in one epoch. The chain is
+correct throughout and settles, but between the overshoot and the next retarget
+one machine is slower than the target rather than faster.
+
+This is Ergo's classic difficulty rule, which has no per-epoch step limit; EIP-37
+adds one and is mainnet-only and gated on a hardcoded height. `initialDifficultyHex`
+stays at Ergo's `01` deliberately: it is what lets any machine bootstrap the
+chain at all, which matters more for a testnet than a smooth first hour. Expect
+the stretch, give the node more than one miner thread, and prefer several miners
+from genesis.
+
+### 8.3 The predicate address at prefix 48
+
+```
+commitment 960c8a3ca32bec94c21b7213cdf9ea6630326d6626f55dbc425d1705d3f4a89d
+version 1  ergoTree 0822bc01960c...  CC8CBwCFSuF1dbHmiLYohd9ft1nAwmPtLL3jMnLFZVLSnZhrJAeXdh7G
+version 3  ergoTree 0822bc03960c...  CC8CBwG8wFhuhJ98AcBy7SJusvRNVbd7mdTR7McPmydpaZ1s59xRXvxS
+```
+
+Neither address decodes on Ergo mainnet, Ergo testnet or the Modulus devnet.
+
+### 8.4 The verifier against the real proof
+
+The real library, the real statement and the real proof, no chain involved:
+
+```
+statement  : 2581 bytes        proof : 161323 bytes
+pins       : true              deflated : 19074 bytes, ratio 8.46, round trip true
+real proof : true  in 6.0 ms
+last byte  : false in 2.9 ms      first byte : false in 1.1 ms
+truncated  : false in 0.4 ms      bent statement : false in 0.1 ms
+```
+
+Under four threads at once, 40 verifications of two known-good proofs, none
+refused. That last line is a regression check rather than a formality: before
+`runtime::WRITING` existed, 6, 13 and 18 of 40 came back refused on three runs,
+because two verifications in flight crossed a spec global. `DIVERGENCE.md` row 40.
+
+### 8.5 What has not been run on the testnet
+
+**A predicate spend has not been confirmed in a testnet block.** Funding one
+needs a spendable miner reward, `minerRewardDelay` is Ergo's 720 blocks, and
+section 8.2 is why that takes hours on one CPU here rather than the two hours the
+10s block interval implies. The delay was not shortened: it is a consensus
+parameter and waiting costs less than a divergence.
+
+What that leaves unproven is narrow, and worth being precise about. The
+validation path is the same code, the same jar and the same library as the devnet
+run in `docs/devnet-run.md` section 9, which did confirm a real Zinc+ proof in a
+block on three nodes and refused a tampered one and an empty one against a box
+still in the UTXO set. The testnet differs from the devnet in config values only:
+genesis, magic bytes, address prefix, block interval, treasury, and
+`predicateVerifierId` being checked rather than `unchecked`. Of those, the
+verifier check and the address prefix are the two that could have broken a spend,
+and 8.1 and 8.3 exercise both.
+
+To run it when the chain has the height, or on a network with real miners:
+
+```sh
+# <spend-dir> holds commitment.hex, statement.hex and proof.hex, as
+# Zkfol.Spend.hex/1 writes them. The script funds a box at that commitment,
+# submits a tampered proof, then an empty one, then the real one, all against
+# the same box, and reports each verdict.
+bash testnet/spend.sh <spend-dir>
+```
