@@ -9,7 +9,7 @@ import org.ergoplatform.nodeView.mempool.ErgoMemPoolReader
 import org.ergoplatform.settings.{Algos, ErgoSettings}
 import org.ergoplatform.settings.Algos.HF
 import org.ergoplatform.wallet.boxes.ErgoBoxSerializer
-import org.ergoplatform.modulus.ModulusInterpreter
+import org.ergoplatform.modulus.{ModulusInterpreter, ProofResolver}
 import org.ergoplatform.wallet.interpreter.ErgoInterpreter
 import org.ergoplatform.validation.MalformedModifierError
 import scorex.crypto.authds.avltree.batch.{Lookup, PersistentBatchAVLProver, VersionedLDBAVLStorage}
@@ -48,9 +48,13 @@ trait UtxoStateReader extends ErgoStateReader with UtxoSetSnapshotPersistence {
   def validateWithCost(tx: ErgoTransaction,
                        context: ErgoStateContext,
                        costLimit: Int,
-                       interpreterOpt: Option[ErgoInterpreter]): Try[Int] = {
+                       interpreterOpt: Option[ErgoInterpreter],
+                       proofResolver: ProofResolver = ProofResolver.empty): Try[Int] = {
     val parameters = context.currentParameters.withBlockCost(costLimit)
-    val verifier = interpreterOpt.getOrElse(ModulusInterpreter(parameters, context.chainSettings))
+    // A resolver rather than a whole interpreter, so `withBlockCost` stays defined
+    // in one place. A caller supplying its own interpreter owns that invariant.
+    val verifier =
+      interpreterOpt.getOrElse(ModulusInterpreter(parameters, context.chainSettings, proofResolver))
 
     tx.statelessValidity().flatMap { _ =>
       val boxesToSpend = tx.inputs.flatMap(i => boxById(i.boxId))

@@ -1,5 +1,6 @@
 package org.ergoplatform.nodeView.mempool
 
+import org.ergoplatform.modulus.{MempoolProof, ProofResolver}
 import org.ergoplatform.ErgoBox.BoxId
 import org.ergoplatform.mining.emission.EmissionRules
 import org.ergoplatform.modifiers.mempool.{ErgoTransaction, ErgoTransactionSerializer, UnconfirmedTransaction}
@@ -264,7 +265,24 @@ class ErgoMemPool private[mempool](private[mempool] val pool: OrderedTxPool,
                 }
 
                 val validationContext = utxo.stateContext.simplifiedUpcoming()
-                utxoWithPool.validateWithCost(tx, validationContext, costLimit, None) match {
+                // The transaction's own proofs, so a version 2 spend can be resolved
+                // before any block carries it. Empty for everything else.
+                val resolver = ProofResolver.fromProofs(unconfirmedTx.proofs)
+
+                // A proof that has not arrived is not a proof that is wrong. Asked
+                // before validating, because the interpreter cannot tell them apart
+                // and must not: on the block path an unresolvable reference is
+                // simply invalid. Declining leaves the transaction re-requestable,
+                // where invalidating would blacklist it for good over a proof still
+                // in flight.
+                val missing = MempoolProof.unresolved(tx, utxo.boxById, resolver)
+                if (missing.nonEmpty) {
+                  val exc = new Exception(
+                    s"${missing.size} referenced proof(s) not yet available for ${tx.id}")
+                  return (this, new ProcessingOutcome.Declined(exc, validationStartTime))
+                }
+
+                utxoWithPool.validateWithCost(tx, validationContext, costLimit, None, resolver) match {
                   case Success(cost) =>
                     acceptIfNoDoubleSpend(unconfirmedTx.withCost(cost), validationStartTime)
                   case Failure(ex) =>

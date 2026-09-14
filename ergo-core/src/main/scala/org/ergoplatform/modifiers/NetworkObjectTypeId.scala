@@ -96,6 +96,22 @@ object TransactionTypeId extends AuxiliaryTypeId {
 }
 
 /**
+  * A zkFOL proof travelling on its own, for an unconfirmed transaction whose
+  * predicate spend references it rather than inlining it.
+  *
+  * Auxiliary rather than a block section, because it is not history: it exists
+  * only between a transaction reaching the mempool and a block being built from
+  * it, at which point the proof rides in [[BlockProofsTypeId]] instead. Nothing
+  * stores one, so it is deliberately absent from `HistoryModifierSerializer`.
+  *
+  * 3 is the first free auxiliary value: 2 is a transaction and everything else
+  * upstream uses is negative or above `BlockSectionThreshold`.
+  */
+object MempoolProofTypeId extends AuxiliaryTypeId {
+  override val value: Value = fromByte(3)
+}
+
+/**
   * Virtual object which is not being sent over the wire rather, constructed locally from different sections
   * got over the wire (header, transactions, extension in the "utxo" mode, those three sections plus proofs in
   * the "digest" mode).

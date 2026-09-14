@@ -3,6 +3,7 @@ package org.ergoplatform.http.api
 import akka.actor.ActorRef
 import akka.http.scaladsl.server.Route
 import akka.http.scaladsl.server.{Directive1, ValidationRejection}
+import org.ergoplatform.modulus.ProofResolver
 import org.ergoplatform.modifiers.mempool.{ErgoTransaction, UnconfirmedTransaction}
 import org.ergoplatform.nodeView.ErgoReadersHolder.{GetReaders, Readers}
 import org.ergoplatform.nodeView.mempool.ErgoMemPoolReader
@@ -125,7 +126,8 @@ trait ErgoBaseApiRoute extends ApiRoute with ApiCodecs {
   protected def verifyTransaction(
     tx: ErgoTransaction,
     readersHolder: ActorRef,
-    ergoSettings: ErgoSettings
+    ergoSettings: ErgoSettings,
+    proofs: Seq[Array[Byte]] = Seq.empty
   ): Future[Try[UnconfirmedTransaction]] = {
     val now: Long = System.currentTimeMillis()
     val bytes     = Some(tx.bytes)
@@ -136,12 +138,13 @@ trait ErgoBaseApiRoute extends ApiRoute with ApiCodecs {
           val maxTxCost = ergoSettings.nodeSettings.maxTransactionCost
           val validationContext = utxo.stateContext.simplifiedUpcoming()
           utxo.withMempool(mp)
-            .validateWithCost(tx, validationContext, maxTxCost, None)
-            .map(cost => new UnconfirmedTransaction(tx, Some(cost), now, now, bytes, source = None))
+            .validateWithCost(tx, validationContext, maxTxCost, None, ProofResolver.fromProofs(proofs))
+            .map(cost =>
+              new UnconfirmedTransaction(tx, Some(cost), now, now, bytes, source = None, proofs))
         case _ =>
           tx.statelessValidity()
-            .map(_ => new UnconfirmedTransaction(tx, None, now, now, bytes, source = None)
-            )
+            .map(_ =>
+              new UnconfirmedTransaction(tx, None, now, now, bytes, source = None, proofs))
       }
   }
 

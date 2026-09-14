@@ -1,0 +1,106 @@
+package org.ergoplatform.modulus
+
+import org.ergoplatform.ErgoBox
+import org.ergoplatform.modifiers.mempool.ErgoTransaction
+import org.ergoplatform.modifiers.{ErgoNodeViewModifier, MempoolProofTypeId, NetworkObjectTypeId}
+import org.ergoplatform.serialization.ErgoSerializer
+import scorex.util.serialization.{Reader, Writer}
+
+/**
+  * One zkFOL proof travelling on its own, ahead of any block.
+  *
+  * A version 2 predicate spend puts a 32 byte digest in its input and keeps the
+  * proof outside the transaction. In a block that proof rides in
+  * [[BlockProofs]]; but a transaction reaches the mempool before any block
+  * exists, so between those two moments the proof has to travel by itself. This
+  * is that object.
+  *
+  * '''Its id is the proof's own digest.''' That is not a convenience. The
+  * synchronizer checks `id == mod.id` on every received modifier, so a peer
+  * cannot answer a request for one proof with a different one: the check that
+  * would otherwise have to be written here is already there, and it is the same
+  * digest the spend named and the same one [[BlockProofs.proofFor]] looks up by.
+  * Content addressing also means a node requests only what it lacks, and two
+  * peers offering the same proof offer the same id.
+  *
+  * '''Not history.''' A mempool proof is deliberately absent from
+  * `HistoryModifierSerializer`: nothing stores one. It is held in a bounded,
+  * expiring cache until the transaction that needs it is admitted, and after that
+  * the block carries it. A node that never sees the transaction drops the proof.
+  */
+case class MempoolProof(proof: Array[Byte], override val sizeOpt: Option[Int] = None)
+  extends ErgoNodeViewModifier {
+
+  override val modifierTypeId: NetworkObjectTypeId.Value = MempoolProof.modifierTypeId
+
+  override def serializedId: Array[Byte] = BlockProofs.proofDigest(proof)
+
+  override type M = MempoolProof
+
+  override def serializer: ErgoSerializer[MempoolProof] = MempoolProofSerializer
+
+  override def toString: String = s"MempoolProof($id, ${proof.length} bytes)"
+}
+
+object MempoolProof {
+
+  /** Auxiliary type id 3, beside transactions at 2. See [[MempoolProofTypeId]]. */
+  val modifierTypeId: NetworkObjectTypeId.Value = MempoolProofTypeId.value
+
+  /**
+    * The proof digests this transaction refers to but which `resolver` cannot supply.
+    *
+    * '''Why this is a query and not a verdict.''' The mempool needs to tell "this
+    * proof has not arrived yet" from "this proof is wrong", because the first
+    * deserves a retry and the second deserves a blacklisting, and
+    * [[ModulusInterpreter.verify]] collapses both into a refusal. It has to: on
+    * the block path an unresolvable reference is simply invalid, and softening
+    * that would be a consensus change. So the distinction is drawn here, before
+    * validation, by asking what this node holds rather than what is true.
+    * `verify` is untouched and the block path stays byte-identical.
+    *
+    * Empty for every ordinary transaction and for version 1 and 3 predicate
+    * spends, which carry their proof in the input. An input whose box cannot be
+    * found is not reported: that is a missing-input problem, and validation says
+    * so far better than this could.
+    */
+  def unresolved(tx: ErgoTransaction,
+                 boxById: ErgoBox.BoxId => Option[ErgoBox],
+                 resolver: ProofResolver): Seq[Array[Byte]] =
+    tx.inputs.flatMap { input =>
+      boxById(input.boxId).flatMap { box =>
+        PredicateProposition.parseVersioned(box.ergoTree.bytes) match {
+          case Some((_, PredicateProposition.VersionReferenced))
+            if input.spendingProof.proof.length == PredicateCommitment.Length &&
+              resolver.resolve(input.spendingProof.proof).isEmpty =>
+            Some(input.spendingProof.proof)
+          case _ => None
+        }
+      }
+    }
+}
+
+object MempoolProofSerializer extends ErgoSerializer[MempoolProof] {
+
+  /** Per proof ceiling on parse, matching [[BlockProofsSerializer.MaxProofBytes]].
+    *
+    * The bytes arriving here were chosen by a peer, so a declared length is a
+    * request to allocate and is bounded before anything is read. Matching the
+    * block section's ceiling keeps one number: a proof that could not ride in a
+    * block is not worth relaying towards one. */
+  val MaxProofBytes: Int = BlockProofsSerializer.MaxProofBytes
+
+  override def serialize(obj: MempoolProof, w: Writer): Unit = {
+    w.putUInt(obj.proof.length.toLong)
+    w.putBytes(obj.proof)
+  }
+
+  override def parse(r: Reader): MempoolProof = {
+    val startPosition = r.position
+    val len = r.getUInt().toInt
+    require(len > 0 && len <= MaxProofBytes,
+      s"MempoolProof declares a $len byte proof, limit is $MaxProofBytes")
+    val proof = r.getBytes(len)
+    MempoolProof(proof, Some(r.position - startPosition))
+  }
+}
