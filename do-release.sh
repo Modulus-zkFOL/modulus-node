@@ -13,14 +13,14 @@ fi
 rm -rf target
 sbt clean assembly
 
-jar=$(find "target/scala-2.12" -name 'ergo-*.jar' -print -quit)
+jar=$(find "target/scala-2.12" -name 'modulus-node-*.jar' -print -quit)
 
 if [[ -z $jar ]]; then
   echo "Ergo jar not found."
   exit 1
 fi
 
-jar_version=$(echo "$jar" | sed 's/^.*ergo-\(.*\)\.jar$/\1/')
+jar_version=$(echo "$jar" | sed 's/^.*modulus-node-\(.*\)\.jar$/\1/')
 conf_file="src/main/resources/application.conf"
 conf_version=$(grep "appVersion =" "$conf_file" | cut -d '=' -f2 | tr -d '[:space:]')
 

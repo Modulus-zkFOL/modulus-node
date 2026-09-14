@@ -11,7 +11,7 @@ COPY ergo-wallet/project/ ergo-wallet/project/
 RUN sbt update
 COPY . ./
 RUN sbt assembly
-RUN mv `find target/scala-*/stripped/ -name ergo-*.jar` ergo.jar
+RUN mv `find target/scala-*/stripped/ -name modulus-node-*.jar` ergo.jar
 
 FROM eclipse-temurin:11-jre-jammy
 RUN apt-get update && apt-get install -y curl jq && rm -rf /var/lib/apt/lists/*
