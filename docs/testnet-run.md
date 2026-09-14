@@ -54,15 +54,22 @@ If the id differs from the table in section 1, your library is not this network'
 verifier and the node will say so and refuse predicate spends. Rebuild from the
 pinned zkFOL commit rather than editing the config to agree with your library.
 
-**A differing sha256 is not a differing verifier** `[E]`. Two builds of the same
-commit, same toolchain, same lockfile produce different bytes: measured here they
-differ in `.strtab` and so in the ELF build id. Rust's release profile is not
-byte reproducible at the default `codegen-units`. The sha256 therefore identifies
-one build, which is what you want when checking that a library someone published
-is the one you received. What pins the rules is the id and the zkFOL commit.
-Do not build the verifier with `mix compile` either: rustler builds the same
-crate with its own NIF version flags, and the result is a different library that
-happens to export the same symbol.
+**A differing sha256 is not a differing verifier** `[E]`. Two consecutive
+`cargo build --release --locked` runs over the same commit, same toolchain, same
+lockfile produced different bytes here: 7418576 against 7418632, differing in
+`.strtab` and so in the ELF build id. The cause was not chased down; the fact is
+enough. The sha256 therefore identifies one build, which is what you want when
+checking that a library someone published is the one you received, and it is not
+a way to confirm you compiled the same source. What pins the rules is the id and
+the zkFOL commit.
+
+Build it with `bin/build-verifier.sh` rather than `mix compile` `[S]`. Both
+compile the same crate in release mode, but the script is the recipe the
+published id and sha256 come from, it passes `--locked` so the lockfile rather
+than today's resolution picks the dependency versions, and it puts the library
+where the node and the image look for it. `mix compile` builds for the BEAM and
+copies its result to `priv/native/`, which is a different file in a different
+place.
 
 The Docker image carries the library and points at it already; see `Dockerfile`.
 
