@@ -207,12 +207,30 @@ java -cp "$TOOL:$JAR" ModulusTx deflate  @proof.hex             # @file: argv ho
 java -cp "$TOOL:$JAR" ModulusTx spend    <boxJson> <outAddr> <deflatedProofHex> <statementHex> <height>
 ```
 
-Two proposition versions carry the proof differently. Version 1 carries it raw;
-version 3 carries it under raw DEFLATE. A real Zinc+ proof runs to hundreds of
-kilobytes and an input's spending proof field holds 65535, so a real spend uses
-version 3. The proof measured here is 161323 bytes raw and 19074 deflated `[E]`.
+Three proposition versions carry the proof differently, and the input's spending
+proof field holds 65535 bytes, which decides between them. Version 1 carries the
+proof raw and so cannot hold a real one. Version 3 carries it under raw DEFLATE:
+the proof measured here is 161323 bytes raw and 19074 deflated `[E]`, so it fits.
 Cost is charged on the inflated length, not the compressed one, so cheap
 admission cannot buy expensive verification.
+
+Version 2 does not put the proof in the transaction at all. The input names it by
+32 byte digest and the proof travels separately: beside the transaction into the
+mempool, then in the block's own proofs section, which the header commits to.
+Nothing has to compress, because nothing has to fit in the input field.
+
+```sh
+java -cp "$TOOL:$JAR" ModulusTx address <commitmentHex> 48 2   # prefix 48, version 2
+# spend reads the version off the input box and prints the right body for it:
+# {transaction, proofs} for a version 2 box, a bare transaction otherwise
+java -cp "$TOOL:$JAR" ModulusTx spend <boxJson> <outAddr> @proof.hex <statementHex> <height> 48
+curl -X POST $API/transactions/withProofs -d @body.json    # not POST /transactions
+```
+
+`POST /transactions` cannot take a version 2 spend. It would decline it as an
+unresolvable reference and have nowhere to learn the proof from, which is the
+whole reason the second route exists. `testnet/spend-v2.sh` drives the flow end to
+end, as `testnet/spend.sh` does for version 3.
 
 ## 8. What has actually been run `[E]`
 
@@ -371,3 +389,48 @@ nothing, the script posted an empty body, and the node answered
 `400 Request entity expected but not supplied` three times, which reads exactly
 like three refusals and is not one. `testnet/spend.sh` now refuses to post an
 empty transaction.
+
+### 8.7 A version 2 spend, confirmed, and a fresh node syncing past it `[E]`
+
+2026-09-14, same host. Jar `modulus-node-6.0.5-54-e41c0763`, three nodes,
+`testnet/spend-v2.sh` against the same predicate as 8.5: `hop_64`, commitment
+`960c8a3c...d3f4a89d`, proof 161323 bytes raw and **not compressed at all**,
+because a version 2 input carries a 32 byte digest instead of the proof.
+
+| Submission to `POST /transactions/withProofs` | HTTP | Node's answer |
+|---|---|---|
+| tampered proof, last byte flipped, box unspent | 400 | `Scripts of all transaction inputs should pass verification ... Success((false,50331))` |
+| no proof at all, same box | 400 | `... Success((false,10000))` |
+| the real proof, same box | 200 | tx `248388ce...6b72e21a` |
+
+The order matters for the same reason it did in 8.5: both refusals are against a
+box still in the UTXO set, so neither is a missing input dressed up as a verdict.
+The cost in the first refusal is 50331 and in the second 10000, which is the
+difference between verifying a well formed proof and refusing an empty field.
+
+The block that carried it, `1f2de6d3...c4948f6d`, height 995:
+
+```
+header unparsedBytes : 01c4db18c3239e74c6fc9097701d8d68fa3e336b6421d1c2f8d3b58b8240e64fac
+proofs section       : 1 proof, 161323 bytes
+section digest       : c4db18c3239e74c6fc9097701d8d68fa3e336b6421d1c2f8d3b58b8240e64fac
+transactions         : 3
+```
+
+The `01` is the Modulus tag and the rest is the section digest, byte for byte.
+The commitment is inside the Autolykos preimage, so the miner solved for exactly
+this block. Nodes 2 and 3 received the block and its section over P2P and
+accepted both.
+
+Then node3's data directory was deleted entirely and it was restarted with
+nothing: no history, no state, no wallet. It synced all 996 blocks from its
+peers, requested the type 110 section, validated the version 2 spend and refused
+nothing `[E]`. A fresh node bootstrapping past a spend authorised by a proof it
+had to fetch separately is the strongest end to end evidence available, and it is
+what closes the reachability of the referenced format.
+
+One thing this found, and it is the same bug as 8.6 in a new place: a raw proof is
+322646 characters of hex, past the 128 KiB Linux allows in one argv entry, so
+`spend` has to be handed `@proof.hex` rather than the hex itself. Version 3 hides
+this because it deflates first and squeaks under the limit; version 2 never
+compresses and so always hits it. `testnet/spend-v2.sh` passes the file.

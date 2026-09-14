@@ -35,7 +35,10 @@ T="$BASE/tool:$JAR"
 tx() { java -cp "$T" ModulusTx "$@" | grep -v "Picked up"; }
 
 COMMIT=$(cat "$SCR/commitment.hex"); PI=$(cat "$SCR/statement.hex")
-PROOF=$(cat "$SCR/proof.hex")
+# A raw proof is hundreds of kilobytes of hex, past the 128 KiB a single argv
+# entry holds, so it reaches the tool by file. Version 3's script deflates first
+# and squeaks under; version 2 does not compress at all and never could.
+PROOFLEN=$(( $(wc -c < "$SCR/proof.hex") / 2 ))
 # Tamper the last byte, so refusal one is the verifier's verdict on a well formed
 # proof rather than a parse failure.
 python3 - "$SCR/proof.hex" > "$BASE/proof-bad-v2.hex" <<'PY'
@@ -43,12 +46,11 @@ import sys
 p = open(sys.argv[1]).read().strip()
 sys.stdout.write(p[:-2] + "%02x" % (int(p[-2:], 16) ^ 0xff))
 PY
-BAD=$(cat "$BASE/proof-bad-v2.hex")
 ADDR=$(tx address "$COMMIT" $PREFIX $VERSION)
 TREE=$(tx ergotree "$COMMIT" $VERSION)
 echo "commitment : $COMMIT"
 echo "address    : $ADDR   (network prefix $PREFIX, proposition version $VERSION)"
-echo "proof      : $(( ${#PROOF} / 2 )) bytes, carried beside the transaction, not in it"
+echo "proof      : $PROOFLEN bytes, carried beside the transaction, not in it"
 
 BAL=$(curl -sS -m 10 $API/wallet/balances -H "api_key: $KEY" | python3 -c "
 import sys,json
@@ -89,8 +91,10 @@ echo "$BOX" | grep -q '"boxId"' || { echo "FAIL: box never confirmed"; exit 1; }
 OUT=$(curl -sS -m 10 $API/wallet/addresses -H "api_key: $KEY" | python3 -c "import sys,json;print(json.load(sys.stdin)[0])")
 H=$(curl -sS -m 10 $API/info | python3 -c "import sys,json;print(json.load(sys.stdin)['fullHeight'])")
 
+# $1 is a path to a proof's hex, or `-` for no proof at all.
 post() {
-  tx spend "$BOX" "$OUT" "$1" "$PI" "$H" $PREFIX > "$BASE/tx-v2.json"
+  arg="-"; [ "$1" = "-" ] || arg="@$1"
+  tx spend "$BOX" "$OUT" "$arg" "$PI" "$H" $PREFIX > "$BASE/tx-v2.json"
   [ -s "$BASE/tx-v2.json" ] || { echo "FAIL: the tool built no submission"; exit 1; }
   # the tool emits {transaction, proofs} for a version 2 box; refuse to post
   # anything else, since posting a bare transaction here would 400 for the wrong
@@ -105,14 +109,14 @@ sys.exit(0 if 'transaction' in d and 'proofs' in d else 1)" || {
 }
 
 echo; echo "=== 1. tampered proof, box unspent ==="
-BADCODE=$(post "$BAD" bad-v2); echo "HTTP $BADCODE"; cat "$BASE/bad-v2.out"; echo
+BADCODE=$(post "$BASE/proof-bad-v2.hex" bad-v2); echo "HTTP $BADCODE"; cat "$BASE/bad-v2.out"; echo
 echo -n "box still unspent: "; curl -sS -m 10 "$API/utxo/byId/$BOXID" | grep -c '"boxId"'
 
 echo; echo "=== 2. no proof at all, same box ==="
 NILCODE=$(post "-" nil-v2); echo "HTTP $NILCODE"; cat "$BASE/nil-v2.out"; echo
 
 echo; echo "=== 3. the real proof, same box ==="
-CODE=$(post "$PROOF" good-v2); echo "HTTP $CODE"; cat "$BASE/good-v2.out"; echo
+CODE=$(post "$SCR/proof.hex" good-v2); echo "HTTP $CODE"; cat "$BASE/good-v2.out"; echo
 SPENDID=$(tr -d '"' < "$BASE/good-v2.out" | tr -d ' \n')
 
 G=1

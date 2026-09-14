@@ -11,6 +11,14 @@ delivery rather than validation.
 
 ## 1. Finish moving proofs out of transactions
 
+**Closed 2026-09-14.** Version 2 works end to end and is confirmed on the
+testnet: a spend authorised by a 161323 byte proof that never entered the
+transaction, in block `1f2de6d3...c4948f6d`, and a node started with an empty
+data directory synced 996 blocks past it and refused nothing. `docs/testnet-run.md`
+section 8.7. What follows is the record of how it got there; every numbered item
+below is either done or, for item 12, open and consistent with upstream.
+
+
 **Status: needed, and now measured rather than assumed.** Deflating every proof
 this project has, against the 65535 byte input field `[E]`:
 
