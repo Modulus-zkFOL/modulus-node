@@ -9,10 +9,13 @@ ergo {
   networkType = "testnet"
   node {
     mining = __MINING__
-    # Local, not consensus. A cold chain starts at difficulty 1, so the first
-    # blocks arrive far faster than the 10s target and the first retarget
-    # overshoots hard; more threads is what carries a single machine through
-    # that stretch. Leave a core for the node itself.
+    # Local, not consensus. Leave this at 1 unless you have measured otherwise.
+    # Ergo's internal miner races itself above one thread: a late solution for a
+    # candidate that has since been replaced fails PoW validation, and the
+    # fallback path does `cachedPreviousCandidate.get` on a None, killing the
+    # CandidateGenerator actor. Measured here at 3 threads: 76 such crashes for
+    # 3 blocks mined, roughly ten times slower than the same node at 1 thread.
+    # Upstream code, not ours; use an external miner to go wider.
     internalMinersCount = __MINERS__
     # A lone node makes blocks with no peers. Only node 1 does this, and only
     # because a fresh network has nobody to receive work from.

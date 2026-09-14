@@ -242,8 +242,28 @@ This is Ergo's classic difficulty rule, which has no per-epoch step limit; EIP-3
 adds one and is mainnet-only and gated on a hardcoded height. `initialDifficultyHex`
 stays at Ergo's `01` deliberately: it is what lets any machine bootstrap the
 chain at all, which matters more for a testnet than a smooth first hour. Expect
-the stretch, give the node more than one miner thread, and prefer several miners
-from genesis.
+the stretch, and prefer several miners from genesis over one.
+
+### 8.2a Do not raise `internalMinersCount` `[E]`
+
+The obvious response to 8.2 is more miner threads, and it makes things worse.
+Ergo's internal miner races itself above one thread: a solution that arrives for
+a candidate which has since been replaced fails `powScheme.validate`, and the
+fallback at `CandidateGenerator.scala:262` does
+`state.cachedPreviousCandidate.get` on a `None`, which kills the
+`CandidateGenerator` actor. It restarts, and the work is gone.
+
+Measured on the same node and the same chain:
+
+| `internalMinersCount` | crashes | blocks mined | over | seconds per block |
+|---|---|---|---|---|
+| 3 | 76 | 3 | 12 minutes | 240 |
+| 1 | 0 | 10 | 2.3 minutes | 14 |
+
+Upstream code, unmodified here: the only Modulus edits to `CandidateGenerator`
+are the interpreter it builds and the proofs section, and on a chain with no
+predicate spends the header bytes it emits are byte-identical to upstream's. Use
+an external miner to go wider; `internalMinersCount` stays at 1.
 
 ### 8.3 The predicate address at prefix 48
 

@@ -4,8 +4,8 @@
 set -e
 BASE="${1:-/home/user/testnet}"
 COUNT="${2:-3}"
-# Miner threads on the mining node. One core is left for the node itself.
-MINERS="${3:-$(( $(nproc) > 1 ? $(nproc) - 1 : 1 ))}"
+# Miner threads on the mining node. One, deliberately: see node.conf.template.
+MINERS="${3:-1}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$BASE"
 for N in $(seq 1 "$COUNT"); do
