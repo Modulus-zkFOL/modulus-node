@@ -353,7 +353,7 @@ The helper `devnet/ModulusTx.scala` builds the addresses and transactions. Compi
 it against the assembly jar:
 
 ```sh
-JAR=$(ls target/scala-2.12/ergo-*.jar | head -1)
+JAR=$(ls target/scala-2.12/modulus-node-*.jar | head -1)
 SCALAC=.../scala-compiler-2.12.20.jar
 java -cp "$SCALAC:$SCALALIB:$SCALAREFL" scala.tools.nsc.Main \
   -classpath "$JAR" -d /home/user/devnet/tool devnet/ModulusTx.scala
@@ -372,12 +372,17 @@ Stated so they are not mistaken for finished work.
    fresh genesis chain that never disables a rule cannot reach this. The durable
    fix is to refuse rule-disabling votes outright.
 2. **`ModulusVerifier` is a process-global.** It is installed once at startup and
-   defaults to rejecting everything. Honest for a devnet with one stub, but it
-   should become settings plumbing when the real verifier lands.
-3. **The verification cost of 10000 is provisional**, pending a measured zkFOL
-   verification latency.
-4. **Addresses reuse Ergo's testnet prefix 16.** Section 3 explains why a Modulus
-   prefix needs an encoder change and sign-off.
+   defaults to rejecting everything. The real verifier has landed since this was
+   written, and `ErgoApp` now prefers it over the stub, but the registry itself is
+   still a global rather than settings plumbing.
+3. **Verification is priced by proof length**, `PredicateBaseCost` plus one unit
+   per `BytesPerCostUnit` bytes, since measured verification runs about 1.5 ms to
+   40 ms across trace shapes and a single price is wrong in both directions. The
+   constant itself is still provisional.
+4. ~~**Addresses reuse Ergo's testnet prefix 16.**~~ Closed. `ModulusNetworkEncoder`
+   widened the one decoder method that refused a third network, and the devnet now
+   runs on prefix `32`, the value upstream declares for `NetworkType.DevNet` and
+   then works around. `DIVERGENCE.md` rows 25 and 31.
 5. **The stub is file-driven and unauthenticated.** Every node must be given the
    same `modulus-test-vectors.txt` by hand. Divergent files mean divergent chains.
 
