@@ -153,7 +153,8 @@ object ChainGenerator {
                 txs: Seq[ErgoTransaction],
                 extension: ExtensionCandidate,
                 blockVersion: Header.Version = Header.InitialVersion,
-                nBits: Long = chainSettings.initialNBits): ErgoFullBlock = {
+                nBits: Long = chainSettings.initialNBits,
+                blockProofs: Seq[Array[Byte]] = Seq.empty): ErgoFullBlock = {
     val interlinks = prev.toSeq.flatMap(x =>
       nipopowAlgos.updateInterlinks(x.header, NipopowAlgos.unpackInterlinks(x.extension.fields).get))
     val validExtension = extension ++ nipopowAlgos.interlinksToExtension(interlinks)
@@ -167,7 +168,8 @@ object ChainGenerator {
       Math.max(System.currentTimeMillis(), prev.map(_.header.timestamp + 1).getOrElse(System.currentTimeMillis())),
       validExtension,
       Array.fill(3)(0: Byte),
-      defaultMinerSecretNumber
+      defaultMinerSecretNumber,
+      blockProofs = blockProofs
     ).get
   }
 
@@ -186,7 +188,11 @@ object ChainGenerator {
       val historyWithBlockHeader = appendOrPass(block.header, history)
       val historyWithTxs = appendOrPass(block.blockTransactions, historyWithBlockHeader)
       val historyWithExtension = appendOrPass(block.extension, historyWithTxs)
-      block.adProofs.map(p => appendOrPass(p, historyWithExtension)).getOrElse(historyWithExtension)
+      // The proofs section is applied like any other. Without it a header that
+      // commits to one never completes into a full block.
+      val historyWithProofs =
+        block.blockProofs.map(p => appendOrPass(p, historyWithExtension)).getOrElse(historyWithExtension)
+      block.adProofs.map(p => appendOrPass(p, historyWithProofs)).getOrElse(historyWithProofs)
     }
   }
 

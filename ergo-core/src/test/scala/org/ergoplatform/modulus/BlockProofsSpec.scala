@@ -287,6 +287,18 @@ class BlockProofsRoutingSpec extends ErgoCorePropertyTest {
     BlockProofs.modifierTypeId shouldBe BlockProofsTypeId.value
   }
 
+  property("a proofs section round trips through JSON, and a block keeps it") {
+    import io.circe.syntax._
+    forAll(Gen.choose(1, 5)) { n =>
+      val proofs = (0 until n).map(i => Array.tabulate[Byte](40 + i)(j => (i * 17 + j).toByte))
+      val original = section(proofs)
+      val back = original.asJson.as[BlockProofs].toOption.get
+      back.headerId shouldBe original.headerId
+      back.proofs.map(_.toSeq) shouldBe proofs.map(_.toSeq)
+      back.id shouldBe original.id
+    }
+  }
+
   property("an empty section still round trips, because a block may have no referenced proofs") {
     val empty = section(Seq.empty)
     val back = HistoryModifierSerializer.parseBytes(HistoryModifierSerializer.toBytes(empty))

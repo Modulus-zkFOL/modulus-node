@@ -29,10 +29,20 @@ case class ErgoFullBlock(header: Header,
 
   override def parentId: ModifierId = header.parentId
 
-  lazy val mandatoryBlockSections: Seq[NonHeaderBlockSection] = Seq(blockTransactions, extension)
+  /**
+    * The sections a node cannot produce for itself, so must be given.
+    *
+    * `adProofs` is not among them because a UTXO node derives them from its own
+    * state, which is why a miner in UTXO mode applies only these. A proofs
+    * section is nothing but the spenders' bytes and cannot be derived from
+    * anything, so it belongs here: without it a miner would commit in its own
+    * header to a section it never inserts, and then wait for itself to send it.
+    */
+  lazy val mandatoryBlockSections: Seq[NonHeaderBlockSection] =
+    blockProofs.toSeq ++ Seq(blockTransactions, extension)
 
   lazy val blockSections: Seq[NonHeaderBlockSection] =
-    adProofs.toSeq ++ blockProofs.toSeq ++ mandatoryBlockSections
+    adProofs.toSeq ++ mandatoryBlockSections
 
   lazy val toSeq: Seq[BlockSection] = header +: blockSections
 
@@ -59,6 +69,11 @@ object ErgoFullBlock extends ApiCodecs {
       "blockTransactions" -> b.blockTransactions.asJson,
       "extension" -> b.extension.asJson,
       "adProofs" -> b.adProofs.asJson,
+      // Absent from a block with no version 2 spends, so a plain block's JSON is
+      // exactly Ergo's. Present and round-tripping when there is one: without it a
+      // block fetched from the API loses the proofs its header commits to, and
+      // cannot be resubmitted or re-validated from what came back.
+      "blockProofs" -> b.blockProofs.asJson,
       "size" -> b.size.asJson
     )
   }
@@ -69,7 +84,8 @@ object ErgoFullBlock extends ApiCodecs {
       transactions <- c.downField("blockTransactions").as[BlockTransactions]
       extension <- c.downField("extension").as[Extension]
       adProofs <- c.downField("adProofs").as[Option[ADProofs]]
-    } yield ErgoFullBlock(header, transactions, extension, adProofs)
+      blockProofs <- c.downField("blockProofs").as[Option[org.ergoplatform.modulus.BlockProofs]]
+    } yield ErgoFullBlock(header, transactions, extension, adProofs, blockProofs)
   }
 
   val blockSizeEncoder: Encoder[ErgoFullBlock] = Encoder.instance { b: ErgoFullBlock =>

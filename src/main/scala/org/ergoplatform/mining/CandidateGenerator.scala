@@ -4,7 +4,6 @@ import akka.actor.{Actor, ActorRef, ActorRefFactory, Props}
 import akka.pattern.StatusReply
 import com.google.common.primitives.Longs
 import org.ergoplatform.ErgoBox.TokenId
-import org.ergoplatform.mining.AutolykosPowScheme.derivedHeaderFields
 import org.ergoplatform.mining.difficulty.DifficultySerializer
 import org.ergoplatform.modifiers.ErgoFullBlock
 import org.ergoplatform.modifiers.history._
@@ -22,12 +21,11 @@ import org.ergoplatform.nodeView.mempool.ErgoMemPoolReader
 import org.ergoplatform.nodeView.state.{ErgoState, ErgoStateContext, StateType, UtxoStateReader}
 import org.ergoplatform.settings.{ErgoSettings, ErgoValidationSettingsUpdate, Parameters}
 import org.ergoplatform.sdk.wallet.Constants.MaxAssetsPerBox
-import org.ergoplatform.modulus.ModulusInterpreter
+import org.ergoplatform.modulus.{BlockProofs, BlockProofsSerializer, MempoolProof, ModulusInterpreter, ProofResolver}
 import org.ergoplatform.wallet.interpreter.ErgoInterpreter
 import org.ergoplatform.{ErgoBox, ErgoBoxCandidate, ErgoTreePredef, Input}
-import scorex.crypto.hash.Digest32
 import scorex.util.encode.Base16
-import scorex.util.{ModifierId, ScorexLogging}
+import scorex.util.{bytesToId, ModifierId, ScorexLogging}
 import sigma.ast.syntax.ErgoBoxRType
 import sigma.Extensions.ArrayOps
 import sigma.crypto.CryptoFacade
@@ -39,7 +37,6 @@ import sigma.{Coll, Colls}
 import scala.annotation.tailrec
 import scala.concurrent.duration._
 import scala.util.{Failure, Random, Success, Try}
-import org.ergoplatform.modulus.BlockProofs
 
 /** Responsible for generating block candidates and validating solutions.
   * It is observing changes of history, utxo state, mempool and newly applied blocks
@@ -689,14 +686,27 @@ object CandidateGenerator extends ScorexLogging {
         500000
       }
 
+      // Every proof the pool is holding for its transactions, by digest. A version 2
+      // spend's proof travels beside its transaction and this is where the two are
+      // brought back together for the block.
+      val heldProofs: Map[ModifierId, Array[Byte]] =
+        poolTxs.flatMap(_.proofs).map(p => bytesToId(BlockProofs.proofDigest(p)) -> p).toMap
+
       val (txs, toEliminate) = collectTxs(
         minerPk,
         state.stateContext.currentParameters.maxBlockCost - safeGap,
         state.stateContext.currentParameters.maxBlockSize,
         state,
         upcomingContext,
-        emissionTxs ++ prioritizedTransactions ++ poolTxs.map(_.transaction)
+        emissionTxs ++ prioritizedTransactions ++ poolTxs.map(_.transaction),
+        heldProofs
       )
+
+      // Only the proofs the collected transactions name. A proof the pool holds for
+      // a transaction that did not make this block belongs in the next one, not in
+      // a section every node has to download and store.
+      val blockProofs: Seq[Array[Byte]] =
+        MempoolProof.proofsFor(txs, d => heldProofs.get(bytesToId(d)))
 
       val eliminateTransactions = EliminateTransactions(toEliminate)
 
@@ -725,7 +735,8 @@ object CandidateGenerator extends ScorexLogging {
             txs,
             timestamp,
             extensionCandidate,
-            votes
+            votes,
+            blockProofs
           )
           val ext = deriveWorkMessage(candidate)
           log.info(
@@ -758,6 +769,7 @@ object CandidateGenerator extends ScorexLogging {
                     timestamp,
                     extensionCandidate,
                     votes
+                    // no proofs section: the emission transaction has no version 2 inputs
                   )
                   Candidate(
                     candidate,
@@ -921,14 +933,33 @@ object CandidateGenerator extends ScorexLogging {
 
   /**
     * Helper function which decides whether transactions can fit into a block with given cost and size limits
+    *
+    * `heldProofs` adds a third limit of ours: the proofs these transactions name
+    * have to fit in one modifier, because that is how the section travels. Cost
+    * bounds the proofs at roughly twice the message limit, so without this a miner
+    * could assemble a perfectly valid block that no peer could ever be sent.
     */
   def correctLimits(
     blockTxs: Seq[CostedTransaction],
     maxBlockCost: Long,
-    maxBlockSize: Long
+    maxBlockSize: Long,
+    heldProofs: Map[ModifierId, Array[Byte]] = Map.empty
   ): Boolean = {
-    blockTxs.map(_._2).sum < maxBlockCost && blockTxs.map(_._1.size).sum < maxBlockSize
+    blockTxs.map(_._2).sum < maxBlockCost &&
+      blockTxs.map(_._1.size).sum < maxBlockSize &&
+      proofsSectionSize(blockTxs.map(_._1), heldProofs) <= BlockProofs.MaxSectionSize
   }
+
+  /** Serialized size of the proofs section these transactions would need. */
+  private def proofsSectionSize(txs: Seq[ErgoTransaction],
+                                heldProofs: Map[ModifierId, Array[Byte]]): Int =
+    if (heldProofs.isEmpty) {
+      0
+    } else {
+      val proofs = MempoolProof.proofsFor(txs, d => heldProofs.get(bytesToId(d)))
+      if (proofs.isEmpty) 0
+      else BlockProofsSerializer.toBytes(BlockProofs(txs.head.id, proofs)).length
+    }
 
   /**
     * Collects valid non-conflicting transactions from `mandatoryTxs` and then `mempoolTxsIn` and adds a transaction
@@ -945,7 +976,8 @@ object CandidateGenerator extends ScorexLogging {
                   maxBlockSize: Int,
                   us: UtxoStateReader,
                   upcomingContext: ErgoStateContext,
-                  transactions: Seq[ErgoTransaction]
+                  transactions: Seq[ErgoTransaction],
+                  heldProofs: Map[ModifierId, Array[Byte]] = Map.empty
                 ): (Seq[ErgoTransaction], Seq[ModifierId]) = {
 
     val currentHeight = us.stateContext.currentHeight
@@ -955,8 +987,12 @@ object CandidateGenerator extends ScorexLogging {
       s"Assembling a block candidate for block #$nextHeight from ${transactions.length} transactions available"
     )
 
+    // The resolver is what makes a version 2 spend admissible here at all: its
+    // input names a proof the transaction does not carry, so without it every
+    // such transaction is refused and never reaches a block.
     val verifier: ErgoInterpreter =
-      ModulusInterpreter(upcomingContext.currentParameters, upcomingContext.chainSettings)
+      ModulusInterpreter(upcomingContext.currentParameters, upcomingContext.chainSettings,
+        ProofResolver.fromProofs(heldProofs.values.toSeq))
 
     @tailrec
     def loop(
@@ -998,7 +1034,7 @@ object CandidateGenerator extends ScorexLogging {
                     feeTx.statefulValidity(boxesToSpend, IndexedSeq(), upcomingContext)(verifier) match {
                       case Success(cost) =>
                         val blockTxs: Seq[CostedTransaction] = (feeTx -> cost) +: newTxs
-                        if (correctLimits(blockTxs, maxBlockCost, maxBlockSize)) {
+                        if (correctLimits(blockTxs, maxBlockCost, maxBlockSize, heldProofs)) {
                           loop(mempoolTxs.tail, newTxs, Some(feeTx -> cost), invalidTxs)
                         } else {
                           log.debug(s"Finishing block assembly on limits overflow, " +
@@ -1015,7 +1051,7 @@ object CandidateGenerator extends ScorexLogging {
                   case None =>
                     log.info(s"No fee proposition found in txs ${newTxs.map(_._1.id)} ")
                     val blockTxs: Seq[CostedTransaction] = newTxs ++ lastFeeTx.toSeq
-                    if (correctLimits(blockTxs, maxBlockCost, maxBlockSize)) {
+                    if (correctLimits(blockTxs, maxBlockCost, maxBlockSize, heldProofs)) {
                       loop(mempoolTxs.tail, blockTxs, lastFeeTx, invalidTxs)
                     } else {
                       current -> invalidTxs
@@ -1046,38 +1082,15 @@ object CandidateGenerator extends ScorexLogging {
   }
 
   /**
-    * Derives header without pow from a block candidate provided
+    * Derives header without pow from a block candidate provided.
+    *
+    * The same derivation an external miner is given through
+    * `deriveExternalCandidate`, and it has to be: both feed a proof of work
+    * preimage, and two derivations would mean the miner solving a message the
+    * assembled block does not match.
     */
-  def deriveUnprovenHeader(candidate: CandidateBlock): HeaderWithoutPow = {
-    val (parentId, height) = derivedHeaderFields(candidate.parentOpt)
-    val transactionsRoot =
-      BlockTransactions.transactionsRoot(candidate.transactions, candidate.version)
-    val adProofsRoot = ADProofs.proofDigest(candidate.adProofBytes)
-    val extensionRoot: Digest32 = candidate.extension.digest
-
-    HeaderWithoutPow(
-      candidate.version,
-      parentId,
-      adProofsRoot,
-      candidate.stateRoot,
-      transactionsRoot,
-      candidate.timestamp,
-      candidate.nBits,
-      height,
-      extensionRoot,
-      candidate.votes,
-      modulusHeaderBytes(candidate)
-    )
-  }
-
-  /** The Modulus header bytes for this candidate: a commitment to its proofs
-    * section, or nothing at all when it carries no predicate spends. */
-  private def modulusHeaderBytes(candidate: CandidateBlock): Array[Byte] =
-    if (candidate.blockProofs.isEmpty) {
-      Array.emptyByteArray
-    } else {
-      Header.modulusHeaderBytes(BlockProofs.digest(candidate.blockProofs))
-    }
+  def deriveUnprovenHeader(candidate: CandidateBlock): HeaderWithoutPow =
+    CandidateUtils.deriveUnprovenHeader(candidate)
 
   /**
     * Assemble `ErgoFullBlock` using candidate block and provided pow solution.

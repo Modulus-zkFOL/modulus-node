@@ -221,7 +221,7 @@ case class TransactionsApiRoute(readersHolder: ActorRef,
       val byDigest =
         submission.proofs.map(p => MempoolProof(p).id -> p).toMap
       val referenced =
-        MempoolProof.stagedFor(submission.transaction, d => byDigest.get(scorex.util.bytesToId(d)))
+        MempoolProof.proofsFor(Seq(submission.transaction), d => byDigest.get(scorex.util.bytesToId(d)))
       validateTransactionAndProcess(submission.transaction, referenced) { validTx =>
         sendLocalTransactionRoute(nodeViewActorRef, validTx)
       }

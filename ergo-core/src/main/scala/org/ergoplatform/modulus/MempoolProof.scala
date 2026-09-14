@@ -5,6 +5,7 @@ import org.ergoplatform.modifiers.mempool.ErgoTransaction
 import org.ergoplatform.modifiers.{ErgoNodeViewModifier, MempoolProofTypeId, NetworkObjectTypeId}
 import org.ergoplatform.serialization.ErgoSerializer
 import scorex.util.serialization.{Reader, Writer}
+import scorex.util.idToBytes
 
 /**
   * One zkFOL proof travelling on its own, ahead of any block.
@@ -48,23 +49,26 @@ object MempoolProof {
   val modifierTypeId: NetworkObjectTypeId.Value = MempoolProofTypeId.value
 
   /**
-    * Staged proofs this transaction might need, matched by digest alone.
+    * The proofs these transactions refer to, of those `held` can supply.
     *
-    * The synchronizer has no UTXO access, so it cannot tell a version 2 input
-    * from any other: the version byte lives in the '''spent box''''s proposition, not
-    * in the input. What it can do is match on shape. A version 2 input's proof
-    * field '''is''' the 32 byte digest, so every proof this transaction needs is found;
-    * a false positive attaches a proof the transaction turns out not to reference,
-    * which costs a map entry and resolves for nothing. Being wrong in that
-    * direction is free, and being wrong in the other would strand a transaction.
+    * Matched by digest alone, because the caller has no UTXO access and so cannot
+    * tell a version 2 input from any other: the version byte lives in the
+    * '''spent box''''s proposition, not in the input. What it can do is match on
+    * shape. A version 2 input's proof field '''is''' the 32 byte digest, so every
+    * proof needed is found; a false positive picks up a proof no transaction
+    * actually references, which costs a map entry or a section entry. Being wrong
+    * in that direction is free, and being wrong in the other would strand a
+    * transaction. An ordinary signature is not 32 bytes, so the filter is tight.
     *
-    * An ordinary signature is not 32 bytes, so in practice the filter is tight.
+    * Deduplicated by digest rather than by array identity, and in the order the
+    * digests are first named, so the same transactions always give the same
+    * sequence. A block's proofs section is built from this and its digest is
+    * committed to in the header, so an order that varied by call would be a
+    * miner disagreeing with itself.
     */
-  def stagedFor(tx: ErgoTransaction, staged: Array[Byte] => Option[Array[Byte]]): Seq[Array[Byte]] =
-    tx.inputs
-      .filter(_.spendingProof.proof.length == PredicateCommitment.Length)
-      .flatMap(i => staged(i.spendingProof.proof))
-      .distinct
+  def proofsFor(txs: Seq[ErgoTransaction],
+                held: Array[Byte] => Option[Array[Byte]]): Seq[Array[Byte]] =
+    BlockProofs.digestsNamedBy(txs).flatMap(id => held(idToBytes(id)))
 
   /**
     * The proof digests this transaction refers to but which `resolver` cannot supply.

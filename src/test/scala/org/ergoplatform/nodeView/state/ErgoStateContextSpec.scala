@@ -6,7 +6,12 @@ import org.ergoplatform.modifiers.history.popow.NipopowAlgos
 import org.ergoplatform.settings.Constants
 import org.ergoplatform.settings.ErgoValidationSettingsUpdate
 import org.ergoplatform.settings.Parameters._
+import org.ergoplatform.modifiers.mempool.ErgoTransaction
+import org.ergoplatform.modulus.BlockProofs
 import org.ergoplatform.utils.ErgoCorePropertyTest
+import org.ergoplatform.{ErgoBoxCandidate, Input}
+import scorex.crypto.authds.ADKey
+import sigma.interpreter.{ContextExtension, ProverResult}
 
 class ErgoStateContextSpec extends ErgoCorePropertyTest {
   import org.ergoplatform.utils.ErgoCoreTestConstants._
@@ -187,6 +192,44 @@ class ErgoStateContextSpec extends ErgoCorePropertyTest {
     upcomingContext.sigmaLastHeaders.toArray.map(_.id)
       .zip(validationContext.sigmaLastHeaders.toArray.map(_.id))
       .foreach { case (a, b) => a.toArray shouldEqual b.toArray }
+  }
+
+  ///////////////////////////////////////////////////////////
+  //          The Modulus proofs section, bounded          //
+  ///////////////////////////////////////////////////////////
+
+  property("a proofs section carries only proofs the block's inputs name") {
+    val fb = genChain(1).head
+    val proof = Array.tabulate[Byte](64)(i => (i * 3).toByte)
+    val section = BlockProofs(fb.header.id, Seq(proof))
+
+    // as Ergo: no section at all
+    emptyStateContext.appendFullBlock(fb) shouldBe 'success
+
+    // a section nothing in the block refers to is bytes every node stores for nothing
+    emptyStateContext.appendFullBlock(fb.copy(blockProofs = Some(section))) shouldBe 'failure
+
+    // the same section, with an input naming it
+    val naming = fb.blockTransactions.copy(txs = Seq(spendNaming(BlockProofs.proofDigest(proof))))
+    emptyStateContext.appendFullBlock(
+      fb.copy(blockTransactions = naming, blockProofs = Some(section))) shouldBe 'success
+  }
+
+  property("a proofs section no message could carry is refused") {
+    val fb = genChain(1).head
+    val huge = Array.fill[Byte](BlockProofs.MaxSectionSize + 1)(7)
+    val naming = fb.blockTransactions.copy(txs = Seq(spendNaming(BlockProofs.proofDigest(huge))))
+    // referenced, so it passes the first rule, and still unsendable
+    emptyStateContext.appendFullBlock(
+      fb.copy(blockTransactions = naming,
+        blockProofs = Some(BlockProofs(fb.header.id, Seq(huge))))) shouldBe 'failure
+  }
+
+  /** A transaction whose single input names `digest`, as a version 2 spend does. */
+  private def spendNaming(digest: Array[Byte]): ErgoTransaction = {
+    val input = Input(ADKey @@ Array.fill[Byte](32)(1), ProverResult(digest, ContextExtension.empty))
+    val out = new ErgoBoxCandidate(1000000L, Constants.TrueTree, 0)
+    ErgoTransaction(IndexedSeq(input), IndexedSeq(out))
   }
 
 }

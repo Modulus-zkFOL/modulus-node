@@ -6,6 +6,7 @@ import org.ergoplatform.modifiers.history._
 import org.ergoplatform.modifiers.history.extension.Extension
 import org.ergoplatform.modifiers.history.header.{Header, PreGenesisHeader}
 import org.ergoplatform.modifiers.{BlockSection, ErgoFullBlock, NetworkObjectTypeId, NonHeaderBlockSection}
+import org.ergoplatform.modulus.BlockProofs
 import org.ergoplatform.nodeView.history.ErgoHistoryUtils.{EmptyHistoryHeight, GenesisHeight, Height}
 import org.ergoplatform.nodeView.history.extra.ExtraIndex
 import org.ergoplatform.nodeView.history.storage._
@@ -441,15 +442,32 @@ trait ErgoHistoryReader
     }
   }
 
+  /**
+    * A block read back out of history, or nothing if a section it needs is absent.
+    *
+    * The Modulus proofs section is loaded whenever the header commits to one, and
+    * its absence makes the block unavailable. Both halves matter. A block replayed
+    * without its proofs has every version 2 spend in it refused, which is a node
+    * disagreeing with itself about a block it already accepted, on a reorg and on
+    * every startup state restore. And reporting a block as complete without a
+    * section the header names would hand that refusal to the state layer instead
+    * of keeping the block out of reach until the section arrives.
+    */
   def getFullBlock(header: Header): Option[ErgoFullBlock] = {
-    (typedModifierById[BlockTransactions](header.transactionsId),
-      typedModifierById[Extension](header.extensionId),
-      typedModifierById[ADProofs](header.ADProofsId)) match {
-      case (Some(txs), Some(ext), Some(proofs)) =>
-        Some(ErgoFullBlock(header, txs, ext, Some(proofs)))
-      case (Some(txs), Some(ext), None) if !nodeSettings.stateType.requireProofs =>
-        Some(ErgoFullBlock(header, txs, ext, None))
-      case _ => None
+    val proofsOpt =
+      if (header.hasProofs) typedModifierById[BlockProofs](header.proofsId) else None
+    if (header.hasProofs && proofsOpt.isEmpty) {
+      None
+    } else {
+      (typedModifierById[BlockTransactions](header.transactionsId),
+        typedModifierById[Extension](header.extensionId),
+        typedModifierById[ADProofs](header.ADProofsId)) match {
+        case (Some(txs), Some(ext), Some(adProofs)) =>
+          Some(ErgoFullBlock(header, txs, ext, Some(adProofs), proofsOpt))
+        case (Some(txs), Some(ext), None) if !nodeSettings.stateType.requireProofs =>
+          Some(ErgoFullBlock(header, txs, ext, None, proofsOpt))
+        case _ => None
+      }
     }
   }
 

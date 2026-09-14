@@ -866,7 +866,7 @@ class ErgoNodeViewSynchronizer(networkControllerRef: ActorRef,
         case Success(tx) if id == tx.id =>
           // Proof and transaction arrive in either order. If the proof got here
           // first it is staged, and this is where the two meet.
-          val held = MempoolProof.stagedFor(tx, d => stagedProofs.get(bytesToId(d)).map(_._1))
+          val held = MempoolProof.proofsFor(Seq(tx), d => stagedProofs.get(bytesToId(d)).map(_._1))
           val utx = UnconfirmedTransaction(tx, bytes, Some(remote)).withProofs(held)
           viewHolderRef ! TransactionFromRemote(utx)
         case _ =>

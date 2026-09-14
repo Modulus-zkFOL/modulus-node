@@ -24,8 +24,9 @@ class DefaultFakePowScheme(k: Int, n: Int) extends AutolykosPowScheme(k, n) {
                      extensionHash: Digest32,
                      votes: Array[Byte],
                      sk: PrivateKey,
-                     minNonce: Long = Long.MinValue,
-                     maxNonce: Long = Long.MaxValue): Option[Header] = {
+                     minNonce: Long,
+                     maxNonce: Long,
+                     unparsedBytes: Array[Byte]): Option[Header] = {
     val (parentId, height) = AutolykosPowScheme.derivedHeaderFields(parentOpt)
     val pk: EcPointType = genPk(sk)
     val w: EcPointType = genPk(Random.nextLong())
@@ -33,7 +34,7 @@ class DefaultFakePowScheme(k: Int, n: Int) extends AutolykosPowScheme(k, n) {
     val d: BigInt = q / (height + 10)
     val s = AutolykosSolution(pk, w, n, d)
     Some(Header(version, parentId, adProofsRoot, stateRoot, transactionsRoot, timestamp,
-      nBits, height, extensionHash, s, votes, Array.emptyByteArray))
+      nBits, height, extensionHash, s, votes, unparsedBytes))
   }
 
   override def realDifficulty(header: Header): PrivateKey = header.requiredDifficulty

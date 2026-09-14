@@ -228,6 +228,16 @@ object ValidationRules {
 
     exEmpty -> RuleStatus(im => fatal(s"Extension of non-genesis block should not be empty. ${im.error}", im.modifierId, im.modifierTypeId),
       Seq(classOf[Extension]),
+      mayBeDisabled = true),
+
+    // Modulus. Only rules `initial` holds are ever serialized as a disable, so
+    // adding this one leaves every validation settings encoding byte identical.
+    bpUnreferencedProof -> RuleStatus(im => fatal(s"Proofs section should carry only proofs the block's inputs name. ${im.error}", im.modifierId, im.modifierTypeId),
+      Seq(classOf[org.ergoplatform.modulus.BlockProofs]),
+      mayBeDisabled = true),
+
+    bpSectionSize -> RuleStatus(im => fatal(s"Size of proofs section should not exceed ${org.ergoplatform.modulus.BlockProofs.MaxSectionSize}. ${im.error}", im.modifierId, im.modifierTypeId),
+      Seq(classOf[org.ergoplatform.modulus.BlockProofs]),
       mayBeDisabled = true)
   )
 
@@ -285,6 +295,10 @@ object ValidationRules {
   val bsTooOld: Short = 305
   val bsBlockTransactionsSize: Short = 306
   val bsBlockTransactionsCost: Short = 307
+
+  // Modulus proofs section validation
+  val bpUnreferencedProof: Short = 310
+  val bpSectionSize: Short = 311
 
   // extension validation
   val exSize: Short = 400

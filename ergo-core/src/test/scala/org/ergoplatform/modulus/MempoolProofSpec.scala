@@ -80,34 +80,34 @@ class MempoolProofSpec extends ErgoCorePropertyTest {
   //          Pairing a proof with its transaction         //
   ///////////////////////////////////////////////////////////
 
-  property("stagedFor asks about every 32 byte input field and finds what is held") {
+  property("proofsFor asks about every 32 byte input field and finds what is held") {
     forAll(proofGen, proofGen) { (a, b) =>
       val held = Seq(a, b).map(p => bytesToId(BlockProofs.proofDigest(p)) -> p).toMap
       val tx = spending(Seq(BlockProofs.proofDigest(a), BlockProofs.proofDigest(b)))
-      val found = MempoolProof.stagedFor(tx, d => held.get(bytesToId(d)))
+      val found = MempoolProof.proofsFor(Seq(tx), d => held.get(bytesToId(d)))
       found.map(_.toSeq).toSet shouldBe Set(a.toSeq, b.toSeq)
     }
   }
 
-  property("stagedFor returns nothing for a transaction with no 32 byte field") {
+  property("proofsFor returns nothing for a transaction with no 32 byte field") {
     forAll(proofGen.suchThat(_.length != 32)) { inline =>
       val tx = spending(Seq(inline))
-      MempoolProof.stagedFor(tx, _ => Some(Array[Byte](1))) shouldBe empty
+      MempoolProof.proofsFor(Seq(tx), _ => Some(Array[Byte](1))) shouldBe empty
     }
   }
 
-  property("stagedFor holds one copy when two inputs name the same proof") {
+  property("proofsFor holds one copy when two inputs name the same proof") {
     forAll(proofGen) { proof =>
       val digest = BlockProofs.proofDigest(proof)
       val tx = spending(Seq(digest, digest))
-      MempoolProof.stagedFor(tx, _ => Some(proof)).size shouldBe 1
+      MempoolProof.proofsFor(Seq(tx), _ => Some(proof)).size shouldBe 1
     }
   }
 
-  property("stagedFor reports only what the node actually holds") {
+  property("proofsFor reports only what the node actually holds") {
     forAll(proofGen) { proof =>
       val tx = spending(Seq(BlockProofs.proofDigest(proof)))
-      MempoolProof.stagedFor(tx, _ => None) shouldBe empty
+      MempoolProof.proofsFor(Seq(tx), _ => None) shouldBe empty
     }
   }
 }

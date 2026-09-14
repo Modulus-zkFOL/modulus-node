@@ -10,6 +10,7 @@ import org.ergoplatform.modifiers.history.extension.ExtensionCandidate
 import org.ergoplatform.modifiers.history.header.Header.{Timestamp, Version}
 import org.ergoplatform.modifiers.history.header.{Header, HeaderSerializer, HeaderWithoutPow}
 import org.ergoplatform.modifiers.mempool.ErgoTransaction
+import org.ergoplatform.modulus.BlockProofs
 import org.ergoplatform.nodeView.history.ErgoHistoryUtils.GenesisHeight
 import org.ergoplatform.nodeView.mempool.TransactionMembershipProof
 import scorex.crypto.authds.{ADDigest, SerializedAdProof}
@@ -295,11 +296,12 @@ class AutolykosPowScheme(val k: Int, val n: Int) extends ScorexLogging {
             votes: Array[Byte],
             sk: PrivateKey,
             minNonce: Long = Long.MinValue,
-            maxNonce: Long = Long.MaxValue): Option[Header] = {
+            maxNonce: Long = Long.MaxValue,
+            unparsedBytes: Array[Byte] = Array.emptyByteArray): Option[Header] = {
     val (parentId, height) = AutolykosPowScheme.derivedHeaderFields(parentOpt)
 
     val h = HeaderWithoutPow(version, parentId, adProofsRoot, stateRoot, transactionsRoot, timestamp,
-      nBits, height, extensionHash, votes, Array.emptyByteArray)
+      nBits, height, extensionHash, votes, unparsedBytes)
     val msg = msgByHeader(h)
     val b = getB(nBits)
     val x = randomSecret()
@@ -323,17 +325,24 @@ class AutolykosPowScheme(val k: Int, val n: Int) extends ScorexLogging {
                  votes: Array[Byte],
                  sk: PrivateKey,
                  minNonce: Long = Long.MinValue,
-                 maxNonce: Long = Long.MaxValue): Option[ErgoFullBlock] = {
+                 maxNonce: Long = Long.MaxValue,
+                 blockProofs: Seq[Array[Byte]] = Seq.empty): Option[ErgoFullBlock] = {
 
     val transactionsRoot = BlockTransactions.transactionsRoot(transactions, version)
     val adProofsRoot = ADProofs.proofDigest(adProofBytes)
+    // The commitment is inside the preimage, so it is fixed before a nonce is
+    // searched for rather than added to the header afterwards.
+    val unparsedBytes =
+      if (blockProofs.isEmpty) Array.emptyByteArray
+      else Header.modulusHeaderBytes(BlockProofs.digest(blockProofs))
 
     prove(parentOpt, version, nBits, stateRoot, adProofsRoot, transactionsRoot,
-      timestamp, extensionCandidate.digest, votes, sk, minNonce, maxNonce).map { h =>
+      timestamp, extensionCandidate.digest, votes, sk, minNonce, maxNonce, unparsedBytes).map { h =>
       val adProofs = ADProofs(h.id, adProofBytes)
       val blockTransactions = BlockTransactions(h.id, version, transactions)
       val extension = extensionCandidate.toExtension(h.id)
-      new ErgoFullBlock(h, blockTransactions, extension, Some(adProofs))
+      val proofs = if (blockProofs.isEmpty) None else Some(BlockProofs(h.id, blockProofs))
+      new ErgoFullBlock(h, blockTransactions, extension, Some(adProofs), proofs)
     }
   }
 
@@ -356,7 +365,8 @@ class AutolykosPowScheme(val k: Int, val n: Int) extends ScorexLogging {
       candidateBlock.votes,
       sk,
       minNonce,
-      maxNonce
+      maxNonce,
+      candidateBlock.blockProofs
     )
   }
 

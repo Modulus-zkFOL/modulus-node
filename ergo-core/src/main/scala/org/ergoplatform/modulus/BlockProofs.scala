@@ -1,10 +1,15 @@
 package org.ergoplatform.modulus
 
+import io.circe.syntax._
+import io.circe.{Decoder, Encoder, HCursor}
+import org.ergoplatform.http.api.ApiCodecs
+import org.ergoplatform.modifiers.mempool.ErgoTransaction
+import org.ergoplatform.network.message.ModifiersSpec
 import org.ergoplatform.modifiers.{BlockProofsTypeId, NetworkObjectTypeId, NonHeaderBlockSection}
 import org.ergoplatform.serialization.ErgoSerializer
 import org.ergoplatform.settings.Algos
 import scorex.crypto.hash.Digest32
-import scorex.util.ModifierId
+import scorex.util.{bytesToId, ModifierId}
 import scorex.util.serialization.{Reader, Writer}
 
 /**
@@ -24,8 +29,10 @@ import scorex.util.serialization.{Reader, Writer}
   * content addressed and order independent: a spend names the proof it needs and
   * does not care where in the section it sits.
   *
-  * Like `ADProofs`, this section is prunable. A node that has already validated a
-  * block does not need to keep the proofs that justified it.
+  * The section is pruned with its height, not on its own: `pruneBlockDataAt`
+  * enumerates `header.sectionIds`, which appends this section when the header
+  * commits to one. There is no axis on which a node keeps a block's transactions
+  * and drops only its proofs, and nothing needs one. See DIVERGENCE row 44.
   */
 case class BlockProofs(headerId: ModifierId,
                        proofs: Seq[Array[Byte]],
@@ -47,7 +54,7 @@ case class BlockProofs(headerId: ModifierId,
     s"BlockProofs(headerId: $headerId, ${proofs.size} proofs, ${proofs.map(_.length).sum} bytes)"
 }
 
-object BlockProofs {
+object BlockProofs extends ApiCodecs {
 
   /** Section type id for the wire. Ergo uses 101 header, 102 transactions,
     * 104 AD proofs, 108 extension; 110 is free and is Modulus's. */
@@ -66,6 +73,66 @@ object BlockProofs {
 
   /** An empty section, for a block with no predicate spends. */
   def empty(headerId: ModifierId): BlockProofs = BlockProofs(headerId, Seq.empty)
+
+  /**
+    * Largest proofs section a block may carry, in bytes.
+    *
+    * A section travels as one modifier, so a section past `maxMessageSize` cannot
+    * be sent to anyone: the block committing to it would be unrelayable and the
+    * chain would stall on it. The cost model alone does not prevent that. A
+    * proof costs `PredicateBaseCost` plus one unit per `BytesPerCostUnit` bytes,
+    * which at the stock `maxBlockCost` allows about 3.8 MiB of proofs in a block,
+    * comfortably past what a message holds. So the wire is the tighter bound and
+    * it is the one stated here, rather than left implied by two numbers that were
+    * calibrated for different reasons.
+    */
+  val MaxSectionSize: Int = ModifiersSpec.maxMessageSize
+
+  /**
+    * Every proof digest these transactions could be naming.
+    *
+    * A version 2 input's proof field '''is''' the 32 byte digest, so this finds every
+    * one. It also admits any other 32 byte field, which only ever makes the set
+    * larger: a caller uses this to decide what a transaction '''may''' refer to, and
+    * being generous there costs a lookup while being strict would strand a spend.
+    */
+  def digestsNamedBy(txs: Seq[ErgoTransaction]): Seq[ModifierId] =
+    txs
+      .flatMap(_.inputs.map(_.spendingProof.proof))
+      .filter(_.length == PredicateCommitment.Length)
+      .map(bytesToId)
+      .distinct
+
+  /**
+    * The proofs in `section` that no input of `txs` names.
+    *
+    * A block carrying these is asking every node to download and keep bytes that
+    * justify nothing. Nothing else bounds the section: a version 2 spend pays for
+    * the proof it names through its own cost, so a section holding only named
+    * proofs is bounded by the block's cost limit, and one holding anything else
+    * is not bounded at all.
+    */
+  def unreferenced(section: BlockProofs, txs: Seq[ErgoTransaction]): Seq[Array[Byte]] = {
+    val named = digestsNamedBy(txs).toSet
+    section.proofs.filterNot(p => named.contains(bytesToId(proofDigest(p))))
+  }
+
+  implicit val jsonEncoder: Encoder[BlockProofs] = Encoder.instance { section: BlockProofs =>
+    Map(
+      "headerId" -> Algos.encode(section.headerId).asJson,
+      "proofs" -> section.proofs.map(Algos.encode).asJson,
+      "digest" -> Algos.encode(section.digest).asJson,
+      "size" -> section.size.asJson
+    ).asJson
+  }
+
+  implicit val jsonDecoder: Decoder[BlockProofs] = Decoder.instance { c: HCursor =>
+    for {
+      headerId <- c.downField("headerId").as[ModifierId]
+      proofs <- c.downField("proofs").as[Seq[Array[Byte]]]
+      size <- c.downField("size").as[Option[Int]]
+    } yield BlockProofs(headerId, proofs, size)
+  }
 }
 
 object BlockProofsSerializer extends ErgoSerializer[BlockProofs] {

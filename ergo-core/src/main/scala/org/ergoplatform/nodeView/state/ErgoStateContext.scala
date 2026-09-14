@@ -7,6 +7,7 @@ import org.ergoplatform.modifiers.history._
 import org.ergoplatform.modifiers.history.extension.{Extension, ExtensionSerializer}
 import org.ergoplatform.modifiers.history.header.{Header, HeaderSerializer}
 import org.ergoplatform.modifiers.history.popow.NipopowAlgos
+import org.ergoplatform.modulus.BlockProofs
 import org.ergoplatform.nodeView.history.ErgoHistoryUtils
 import org.ergoplatform.nodeView.history.storage.modifierprocessors.ExtensionValidator
 import org.ergoplatform.settings.ValidationRules._
@@ -330,6 +331,26 @@ class ErgoStateContext(val lastHeaders: Seq[Header],
       .validate(exSize,
         fb.extension.size <= Constants.MaxExtensionSize,
         InvalidModifier(s"${fb.id} => ${fb.extension.size} == ${Constants.MaxExtensionSize}", fb.extension.id, fb.extension.modifierTypeId)) // id/type of Block here?
+      // Modulus: a proofs section carries only the proofs the block's own inputs
+      // name. Nothing else bounds it. A version 2 spend pays for its proof through
+      // its own cost, so a section of named proofs is bounded by the block's cost
+      // limit, while unreferenced bytes are bytes every node stores for nothing.
+      .validate(bpUnreferencedProof,
+        fb.blockProofs.forall(BlockProofs.unreferenced(_, fb.blockTransactions.txs).isEmpty),
+        InvalidModifier(
+          s"${fb.id} => ${fb.blockProofs.map(BlockProofs.unreferenced(_, fb.blockTransactions.txs).size).getOrElse(0)} unreferenced",
+          fb.blockProofs.map(_.id).getOrElse(fb.id),
+          BlockProofs.modifierTypeId))
+      // And it has to be sendable. A section is one modifier, so one past the
+      // message limit reaches nobody and the block committing to it stalls the
+      // chain. Cost bounds the section at roughly twice that, so the wire is the
+      // binding constraint and neither number alone expresses it.
+      .validate(bpSectionSize,
+        fb.blockProofs.forall(_.size <= BlockProofs.MaxSectionSize),
+        InvalidModifier(
+          s"${fb.id} => ${fb.blockProofs.map(_.size).getOrElse(0)} == ${BlockProofs.MaxSectionSize}",
+          fb.blockProofs.map(_.id).getOrElse(fb.id),
+          BlockProofs.modifierTypeId))
       .result
       .toTry
       .flatMap(_ => checkHeaderHeight(fb.header))

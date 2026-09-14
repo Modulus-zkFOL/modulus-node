@@ -127,13 +127,16 @@ input field still holds opaque bytes, now a digest rather than a proof.
    `BlockProofsRoutingSpec` drives the round trip. Before this, a node could
    commit to a proofs section in its header and no node could ever ask for one.
 
-3. **Mempool proof carriage.** A transaction reaches the mempool before any block
-   exists, so its proof must travel with it. `ProofResolver.fromProofs` is the
-   hook; what is missing is how a submitter supplies the proof and how it is
-   relayed. Bitcoin's segwit solves the same problem and is worth reading first.
+3. ~~**Mempool proof carriage.**~~ **Done.** A separate network object, chosen
+   from the three shapes below. `MempoolProof`, auxiliary type id 3, content
+   addressed by proof digest, announced and served like any other modifier;
+   `POST /transactions/withProofs` is how a submitter supplies one; an
+   unresolvable reference is declined rather than invalidated, and a proof whose
+   transaction has not arrived is staged bounded by both of Ergo's numbers.
+   `DIVERGENCE.md` rows 47 to 49.
 
-   Scoped 2026-09-14. Roughly 600 to 900 lines with tests, and it needs a
-   decision first, because two of the three shapes change the wire:
+   Scoped 2026-09-14. The three shapes that were on the table, kept for the
+   record:
 
    - a proof field on the transaction relay message, so a proof travels with the
      transaction that needs it and nothing new is announced;
@@ -149,19 +152,28 @@ input field still holds opaque bytes, now a digest rather than a proof.
    whose proof simply has not arrived yet. Softening that to "declined, retry"
    lets a peer occupy staging capacity with a proof that never comes, so the
    bound on that is a decision too.
-4. **Block assembly.** `CandidateGenerator` must gather the proofs of the
-   transactions it selects into a `BlockProofs` section and commit it.
+4. ~~**Block assembly.**~~ **Done.** `CandidateGenerator.createCandidate` pairs
+   the transactions `collectTxs` selected with the proofs the pool holds for
+   them, by digest, and puts only those in the section. `collectTxs` takes the
+   held proofs so a version 2 spend can validate during collection at all, and
+   `correctLimits` stops before the section outgrows a network message.
+   `DIVERGENCE.md` row 50.
 5. ~~**Pruning and storage**~~ **Already free** `[S]`. `FullBlockProcessor.pruneBlockDataAt`
    enumerates `header.sectionIds`, and `Header.sectionIds` appends the proofs
    section when `hasProofs`, so the section is pruned with its height already.
    The "prunable like `ADProofs`" wording promised a per-section prune that Ergo
    does not have and nobody needs; `DIVERGENCE.md` row 44 corrects it.
 
-Three latent defects were found while scoping the above, none reachable today
-because nothing populates `CandidateBlock.blockProofs`, all three certain to fire
-the moment something does. They are `DIVERGENCE.md` row 45 and they are cheap:
+Three latent defects were found while scoping the above, none reachable then
+because nothing populated `CandidateBlock.blockProofs`, all three certain to fire
+the moment something did. Something now does, and all three are fixed. They were
+`DIVERGENCE.md` row 45; the fixes are rows 51, 52 and 46.
 
-6. **The proof of work preimage omits the Modulus commitment.**
+6. ~~**The proof of work preimage omits the Modulus commitment.**~~ **Fixed**,
+   `DIVERGENCE.md` row 51. The derivation now lives once, in
+   `CandidateUtils.deriveUnprovenHeader`, and `CandidateGenerator` delegates to
+   it, so the two paths cannot disagree. A version 1 candidate carrying proofs is
+   refused rather than silently stripped. Original note:
    `CandidateUtils.deriveUnprovenHeader` and `AutolykosPowScheme.prove` hardcode
    `Array.emptyByteArray` where `CandidateGenerator.deriveUnprovenHeader` passes
    `modulusHeaderBytes(candidate)`. A miner would solve for one message and the
@@ -175,7 +187,11 @@ the moment something does. They are `DIVERGENCE.md` row 45 and they are cheap:
    currently stops a block at version 1 carrying the commitment, where
    `HeaderSerializer` gates `unparsedBytes` on `version > InitialVersion` on both
    write and read, so it would be set in memory and silently never serialized.
-7. **The miner never applies its own proofs section, and stalls.**
+7. ~~**The miner never applies its own proofs section, and stalls.**~~ **Fixed**,
+   `DIVERGENCE.md` row 52. `mandatoryBlockSections` is
+   `blockProofs.toSeq ++ Seq(blockTransactions, extension)` and `blockSections`
+   is `adProofs.toSeq ++ mandatoryBlockSections`, so the section is listed once
+   and a UTXO miner applies it. Original note:
    `ErgoFullBlock.mandatoryBlockSections` is transactions and extension only, so
    in UTXO mode `sendToNodeView` commits to a section the miner never inserts.
    The consequence is worse than "cannot serve": `getFullBlockByBlockSection`
@@ -194,35 +210,54 @@ the moment something does. They are `DIVERGENCE.md` row 45 and they are cheap:
    resolving differently, which would be two nodes disagreeing about one block.
 
 Four more gaps on the same path, found by adversarially checking the scoping
-rather than by writing it, and none of them fixed:
+rather than by writing it. Four of the five are now closed:
 
-9. **The reorg path throws rather than degrading.** `ErgoHistoryReader.getFullBlock`
+9. ~~**The reorg path throws rather than degrading.**~~ **Fixed**,
+   `DIVERGENCE.md` row 53. `getFullBlock` loads the section when the header
+   commits to one and answers `None` when it cannot, so a block is either
+   complete with its proofs or not a full block at all. Original note: `ErgoHistoryReader.getFullBlock`
    never reads the proofs section, and `processBetterChain` asserts the rebuilt
    chain's length with `.ensuring`, so one missing section is an `AssertionError`
    on a reorg, not a soft failure. Startup state restore throws too. Note
    `src/test/resources/application.conf` sets `blocksToKeep = 1000`, so pruning is
    on in the node suite and this would bite tests, not only pruned production
    nodes.
-10. **No consensus rule bounds the proofs section.** `ErgoStateContext.appendFullBlock`
+10. ~~**No consensus rule bounds the proofs section.**~~ **Fixed**,
+   `DIVERGENCE.md` row 54, by two rules: every proof must be named by an input of
+   the block, and the section must fit in one network message. Original note: `ErgoStateContext.appendFullBlock`
    bounds the transactions and extension sections and has no clause for this one,
    and `ValidationRules` has no entry for it. Nothing requires a section's proofs
    to be referenced by any spend either, so a block may carry unreferenced bytes.
-11. **`ErgoFullBlock`'s JSON codecs drop the section.** `jsonEncoder` omits
+11. ~~**`ErgoFullBlock`'s JSON codecs drop the section.**~~ **Fixed**,
+   `DIVERGENCE.md` row 55. Original note: `jsonEncoder` omits
    `blockProofs` and `jsonDecoder` never reads it, so a block round-tripped
    through the API loses its proofs.
 12. **`ErgoHistory.correspondingHeader` has no `BlockProofs` case**, so a proofs
    section reported invalid on its own does not invalidate its block. `Extension`
    has the same gap upstream, so this is consistent rather than novel.
-13. **`maxBlockCost` is votable and can outgrow the wire limit.**
+13. ~~**`maxBlockCost` is votable and can outgrow the wire limit.**~~ **Fixed**
+   as the second half of row 54: the section is bounded by
+   `ModifiersSpec.maxMessageSize` in consensus and by the same number in the
+   miner's own collection loop, so the wire is the binding constraint and it is
+   stated rather than implied. The inline path was never affected: a version 3
+   proof rides inside a transaction, which `maxTransactionSize` already bounds at
+   96 KB, and `affordableProofBytes` bounds what it inflates to, which never
+   travels. Original note:
    `affordableProofBytes` is 3,960,000 bytes at the stock `maxBlockCost`, while
    `ModifiersSpec.maxMessageSize` is 2 MiB. A proof can be affordable by cost and
    unsendable by protocol, and a vote raising `maxBlockCost` widens the gap.
 
 ### Decisions needed from a person
 
-- Whether the section is mandatory or optional in a full block.
+- ~~Whether the section is mandatory or optional in a full block.~~ Settled by
+  the shape the code took: mandatory exactly when the header commits to one, and
+  absent otherwise, so a block with no version 2 spends is byte for byte Ergo's.
+  A header with the commitment is not a full block until the section is in hand.
+  `DIVERGENCE.md` rows 52 and 53.
 - Whether version 1, the inline format, should survive at all, or whether a chain
-  that has proofs this large should simply refuse it.
+  that has proofs this large should simply refuse it. Still open, and now cheaper
+  to decide: version 2 works end to end, so version 1 is no longer the only way
+  to spend a predicate box.
 
 ---
 
