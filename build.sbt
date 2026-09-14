@@ -124,7 +124,11 @@ assembly / mainClass := Some("org.ergoplatform.ErgoApp")
 
 assembly / test := {}
 
-assembly / assemblyJarName := s"ergo-${version.value}.jar"
+// Follows the project name rather than repeating it, because the two drifted apart
+// once: the rename to Modulus updated devnet/start-node.sh and devnet/e2e.sh to look
+// for modulus-node-*.jar while this line kept producing ergo-*.jar, so every devnet
+// script failed to find a jar that was sitting right there.
+assembly / assemblyJarName := s"${name.value}-${version.value}.jar"
 
 assembly / assemblyMergeStrategy := {
   case "logback.xml" => MergeStrategy.last

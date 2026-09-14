@@ -4,7 +4,6 @@ import org.ergoplatform.utils.ErgoCorePropertyTest
 import scorex.util.encode.Base16
 
 import scala.io.Source
-import scala.util.Using
 
 /**
   * The two languages agreeing on what a box is locked to.
@@ -25,13 +24,18 @@ class ModulusStatementVectorsSpec extends ErgoCorePropertyTest {
 
   private case class Vector(name: String, statement: Array[Byte], digest: Array[Byte])
 
-  private lazy val vectors: Seq[Vector] =
-    Using.resource(Source.fromResource("modulus/statement-vectors.txt")) { source =>
+  // Read with try/finally rather than scala.util.Using, which 2.12's standard
+  // library does not have: it compiles here only because something transitive
+  // happens to supply it, and this module cross-builds down to 2.11.
+  private lazy val vectors: Seq[Vector] = {
+    val source = Source.fromResource("modulus/statement-vectors.txt")
+    try {
       source.getLines().filter(_.trim.nonEmpty).map { line =>
         val Array(name, statement, digest) = line.trim.split(" ")
         Vector(name, Base16.decode(statement).get, Base16.decode(digest).get)
       }.toList
-    }
+    } finally source.close()
+  }
 
   property("the vectors are there to be checked") {
     vectors.map(_.name) should contain allOf ("hop-5-bare", "hop-5-claimed", "hop-16-claimed")
