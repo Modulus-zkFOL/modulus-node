@@ -8,6 +8,7 @@ import org.ergoplatform.modifiers.history.header.Header
 import org.ergoplatform.modifiers.history.ADProofs
 import org.ergoplatform.modifiers.mempool.ErgoTransaction
 import org.ergoplatform.modifiers.{BlockSection, ErgoFullBlock}
+import org.ergoplatform.modulus.ProofResolver
 import org.ergoplatform.settings.Algos.HF
 import org.ergoplatform.settings.ValidationRules.{fbDigestIncorrect, fbOperationFailed}
 import org.ergoplatform.settings.{Algos, ErgoSettings, Parameters}
@@ -73,7 +74,8 @@ class UtxoState(override val persistentProver: PersistentBatchAVLProver[Digest32
   private[state] def applyTransactions(transactions: Seq[ErgoTransaction],
                                        headerId: ModifierId,
                                        expectedDigest: ADDigest,
-                                       currentStateContext: ErgoStateContext): Try[Unit] = {
+                                       currentStateContext: ErgoStateContext,
+                                       proofResolver: ProofResolver = ProofResolver.empty): Try[Unit] = {
     val createdOutputs = transactions.flatMap(_.outputs).map(o => (ByteArrayWrapper(o.id), o)).toMap
 
     def checkBoxExistence(id: ErgoBox.BoxId): Try[ErgoBox] = createdOutputs
@@ -81,7 +83,8 @@ class UtxoState(override val persistentProver: PersistentBatchAVLProver[Digest32
       .orElse(boxById(id))
       .fold[Try[ErgoBox]](Failure(new Exception(s"Box with id ${Algos.encode(id)} not found")))(Success(_))
 
-    val txProcessing = ErgoState.execTransactions(transactions, currentStateContext, ergoSettings.nodeSettings)(checkBoxExistence)
+    val txProcessing = ErgoState.execTransactions(transactions, currentStateContext,
+      ergoSettings.nodeSettings, proofResolver)(checkBoxExistence)
     if (txProcessing.isValid) {
       log.debug(s"Cost of block $headerId (${currentStateContext.currentHeight}): ${txProcessing.payload.getOrElse(0)}")
       val blockOpsTry = ErgoState.stateChanges(transactions).flatMap { stateChanges =>
@@ -136,7 +139,11 @@ class UtxoState(override val persistentProver: PersistentBatchAVLProver[Digest32
         val inRoot = rootDigest
 
         val stateTry = stateContext.appendFullBlock(fb).flatMap { newStateContext =>
-          val txsTry = applyTransactions(fb.blockTransactions.txs, fb.header.id, fb.header.stateRoot, newStateContext)
+          // The block carries its own proofs, so a version 2 spend inside it can be
+          // resolved. Without this the section is delivered, validated against the
+          // header, stored, and then never consulted.
+          val txsTry = applyTransactions(fb.blockTransactions.txs, fb.header.id, fb.header.stateRoot,
+            newStateContext, ErgoState.proofsOf(fb))
 
           txsTry.map { _: Unit =>
             val emissionBox = extractEmissionBox(fb)

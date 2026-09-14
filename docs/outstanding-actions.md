@@ -11,10 +11,32 @@ delivery rather than validation.
 
 ## 1. Finish moving proofs out of transactions
 
-**Status: no longer urgent, and that is the news.** Proofs compress about 2.5x
-(zkFOL `analysis/PROOF_SIZE.md`), so proposition version 3 puts a deflated proof
-back inside the input and every predicate measured fits the 65535 byte field
-again. The 256 KiB inflate cap that used to refuse the largest of them is gone,
+**Status: needed, and now measured rather than assumed.** Deflating every proof
+this project has, against the 65535 byte input field `[E]`:
+
+| predicate | raw | deflated | ratio | fits version 3 |
+|---|---|---|---|---|
+| hop_64 | 161291 | 18940 | 8.52 | yes |
+| fib_10000_doubled_mod | 269790 | 54616 | 4.94 | yes |
+| regmod_0256 | 130900 | 58408 | 2.24 | yes, at 89% of the field |
+| regmod_0512 | 148501 | 74357 | 2.00 | **no** |
+| regmod_1000 | 148501 | 79495 | 1.87 | **no** |
+| regmod_2000 | 176410 | 95061 | 1.86 | **no** |
+
+Three of thirteen do not fit. The largest is 145% of the field. So version 3 does
+not cover everything and version 2 is not optional, which was an open question
+until it was measured: the boundary sits between 256 and 512 register-mod steps,
+and it is set by compression ratio decaying with trace depth rather than by raw
+proof size, since `fib_10000_doubled_mod` is the largest raw proof here and fits
+comfortably.
+
+The rest of this section was written when the answer looked like "no longer
+urgent". It is not urgent for `hop` or `fibonacci`; it is required for anything
+with a deep register trace.
+
+ Proofs compress 1.86x to 8.5x
+depending on trace depth, so proposition version 3 puts a deflated proof back
+inside the input for most predicates but not all. The 256 KiB inflate cap that used to refuse the largest of them is gone,
 replaced by a bound derived from the cost model; `DIVERGENCE.md` row 42. Version 2, the referenced form, keeps its format, its validation path and
 now its network registration, and waits for a predicate that outgrows even the
 compressed field. The steps below are what version 2 still needs when that
@@ -109,6 +131,24 @@ input field still holds opaque bytes, now a digest rather than a proof.
    exists, so its proof must travel with it. `ProofResolver.fromProofs` is the
    hook; what is missing is how a submitter supplies the proof and how it is
    relayed. Bitcoin's segwit solves the same problem and is worth reading first.
+
+   Scoped 2026-09-14. Roughly 600 to 900 lines with tests, and it needs a
+   decision first, because two of the three shapes change the wire:
+
+   - a proof field on the transaction relay message, so a proof travels with the
+     transaction that needs it and nothing new is announced;
+   - a separate network object type, content-addressed by proof digest and
+     announced, requested and served like section 110, which needs a new type id
+     and the same sign-off `DIVERGENCE.md` row 22 got;
+   - a node-local store keyed by digest, filled at API submission and never
+     relayed, which changes no format and means a transaction is only spendable
+     by the node it was submitted to.
+
+   A fourth question sits under all of them. Mempool admission today treats an
+   unresolvable proof as invalid, which poisons the pool against a transaction
+   whose proof simply has not arrived yet. Softening that to "declined, retry"
+   lets a peer occupy staging capacity with a proof that never comes, so the
+   bound on that is a decision too.
 4. **Block assembly.** `CandidateGenerator` must gather the proofs of the
    transactions it selects into a `BlockProofs` section and commit it.
 5. ~~**Pruning and storage**~~ **Already free** `[S]`. `FullBlockProcessor.pruneBlockDataAt`
@@ -130,10 +170,12 @@ the moment something does. They are `DIVERGENCE.md` row 45 and they are cheap:
    `ErgoFullBlock.mandatoryBlockSections` is transactions and extension only, so
    in UTXO mode `sendToNodeView` commits to a section the miner never inserts and
    then cannot serve to the peer that asks for it.
-8. **The section is stored and then ignored.** It arrives, validates against the
-   header, and persists, but `ErgoState.execTransactions` builds its interpreter
-   without a resolver, so every version 2 spend in it resolves to nothing and is
-   refused. This is the wiring that makes the whole section count.
+8. ~~**The section is stored and then ignored.**~~ **Fixed.**
+   `ErgoState.execTransactions` takes a resolver, defaulting to empty so every
+   existing caller keeps refusing unresolvable references, and both the UTXO and
+   the digest path now pass `ErgoState.proofsOf(fb)`. One definition of "the
+   resolver a block supplies for itself", so the two paths cannot drift into
+   resolving differently, which would be two nodes disagreeing about one block.
 
 ### Decisions needed from a person
 

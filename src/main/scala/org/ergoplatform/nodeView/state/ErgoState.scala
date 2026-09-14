@@ -6,14 +6,14 @@ import org.ergoplatform.ErgoLikeContext.Height
 import org.ergoplatform._
 import org.ergoplatform.mining.emission.EmissionRules
 import org.ergoplatform.mining.groupElemFromBytes
-import org.ergoplatform.modifiers.BlockSection
+import org.ergoplatform.modifiers.{BlockSection, ErgoFullBlock}
 import org.ergoplatform.modifiers.history.header.Header
 import org.ergoplatform.modifiers.mempool.ErgoTransaction
 import org.ergoplatform.modifiers.state.StateChanges
 import org.ergoplatform.nodeView.history.ErgoHistoryUtils._
 import org.ergoplatform.settings.ValidationRules._
 import org.ergoplatform.settings.{ChainSettings, ErgoSettings, NodeConfigurationSettings, Parameters}
-import org.ergoplatform.modulus.ModulusInterpreter
+import org.ergoplatform.modulus.{ModulusInterpreter, ProofResolver}
 import org.ergoplatform.wallet.interpreter.ErgoInterpreter
 import org.ergoplatform.validation.ValidationResult.Valid
 import org.ergoplatform.validation.{ModifierValidator, ValidationResult}
@@ -104,12 +104,30 @@ object ErgoState extends ScorexLogging {
     * @param checkBoxExistence function to provide ErgoBox by BoxId
     * @return Result of transactions execution with total cost inside
     */
+  /**
+    * The resolver a full block supplies for its own version 2 spends.
+    *
+    * One definition, so the UTXO and digest paths cannot drift into resolving
+    * differently, which would be two nodes disagreeing about one block. A block
+    * with no proofs section resolves nothing, and a version 2 spend inside it is
+    * refused rather than admitted.
+    */
+  def proofsOf(fb: ErgoFullBlock): ProofResolver =
+    fb.blockProofs.fold(ProofResolver.empty)(ProofResolver.fromBlockProofs)
+
   def execTransactions(transactions: Seq[ErgoTransaction],
                        currentStateContext: ErgoStateContext,
-                       nodeSettings: NodeConfigurationSettings)
+                       nodeSettings: NodeConfigurationSettings,
+                       proofResolver: ProofResolver = ProofResolver.empty)
                       (checkBoxExistence: ErgoBox.BoxId => Try[ErgoBox]): ValidationResult[Long] = {
+    // The resolver is how a version 2 predicate spend reaches its proof, which
+    // lives in the block's BlockProofs section rather than in the input. Default
+    // empty so every existing caller keeps refusing unresolvable references,
+    // which is the safe direction: a missing resolver refuses a spend, it never
+    // admits one.
     val verifier: ErgoInterpreter =
-      ModulusInterpreter(currentStateContext.currentParameters, currentStateContext.chainSettings)
+      ModulusInterpreter(currentStateContext.currentParameters, currentStateContext.chainSettings,
+        proofResolver)
 
     def preAllocatedBuilder[T: ClassTag](sizeHint: Int): mutable.ArrayBuilder[T] = {
       val b = mutable.ArrayBuilder.make[T]()

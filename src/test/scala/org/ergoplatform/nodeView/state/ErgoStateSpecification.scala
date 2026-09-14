@@ -24,6 +24,29 @@ class ErgoStateSpecification extends ErgoCorePropertyTest with ErgoCompilerHelpe
   import org.ergoplatform.utils.generators.ErgoCoreTransactionGenerators._
   import org.ergoplatform.utils.generators.ValidBlocksGenerators._
 
+  property("a block supplies its own proofs to validation, or nothing at all") {
+    // The BlockProofs section is delivered, validated against the header and
+    // stored, and until this was threaded through it was then never consulted:
+    // ErgoState.execTransactions built its interpreter with no resolver, so every
+    // version 2 predicate spend in an applied block resolved to nothing and was
+    // refused. proofsOf is the single definition both the UTXO and the digest
+    // path use, so the two cannot drift into resolving differently, which would
+    // be two nodes disagreeing about one block.
+    val (us, bh) = createUtxoState(settings)
+    val block = validFullBlock(None, us, bh)
+
+    ErgoState.proofsOf(block).resolve(Array.fill[Byte](32)(1)) shouldBe None
+
+    val proofs = Seq(Array[Byte](1, 2, 3), Array[Byte](4, 5, 6, 7))
+    val section = org.ergoplatform.modulus.BlockProofs(block.header.id, proofs)
+    val withProofs = block.copy(blockProofs = Some(section))
+    val resolver = ErgoState.proofsOf(withProofs)
+    proofs.foreach { p =>
+      resolver.resolve(org.ergoplatform.settings.Algos.hash(p)).map(_.toSeq) shouldBe Some(p.toSeq)
+    }
+    resolver.resolve(Array.fill[Byte](32)(9)) shouldBe None
+  }
+
   property("applyModifier() - double spending") {
     forAll(boxesHolderGen, Gen.choose(1: Byte, 2: Byte)) { case (bh, version) =>
       val us = createUtxoState(bh, parameters)
