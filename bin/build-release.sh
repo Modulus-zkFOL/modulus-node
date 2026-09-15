@@ -13,10 +13,11 @@
 # clean commit or the jar will be named `<something>-SNAPSHOT` and should not be
 # handed to anyone.
 #
-# Two builds of the same commit do not produce identical bytes: measured here,
-# twice, with the same toolchain and `--locked`. So the checksums identify the
-# artefacts published with this manifest and nothing wider. What pins the
-# consensus rules is the verifier id and the zkFOL commit, both recorded below.
+# The verifier library is not byte reproducible: measured, twice, same toolchain
+# and `--locked`, differing in `.strtab`. The jar's reproducibility is unmeasured.
+# So the checksums identify the artefacts published with this manifest and nothing
+# wider. What pins the consensus rules is the verifier id and the zkFOL commit,
+# both recorded below.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -74,9 +75,10 @@ cp "$HERE/native/libzkfol_zinc_plus.so" "$OUT/"
   echo "checksums"
   sed 's/^/  /' "$OUT/SHA256SUMS"
   echo
-  echo "Two builds of the same commit differ byte for byte; these checksums"
-  echo "identify these artefacts, not the source. The verifier id and the zkFOL"
-  echo "commit are what pin the rules a node enforces."
+  echo "The verifier library is not byte reproducible, measured; the jar's"
+  echo "reproducibility is unmeasured. These checksums identify these artefacts,"
+  echo "not the source. The verifier id and the zkFOL commit are what pin the"
+  echo "rules a node enforces."
 } > "$OUT/MANIFEST.txt"
 
 rm -f "$OUT/assembly.log"

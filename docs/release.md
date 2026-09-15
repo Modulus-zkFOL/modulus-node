@@ -48,14 +48,17 @@ named `-SNAPSHOT` should not reach anyone.
 ## The two artefacts, and which of their numbers mean anything
 
 **The node jar** is Scala 2.12.20 on JDK 8. Its checksum identifies the file you
-were handed. It does not identify the source: two builds of the same commit with
-the same toolchain differ byte for byte, measured here twice. So check the
-checksum against the one published with the artefact, not against a build of your
-own, and do not read a difference as tampering.
+were handed, so check it against the one published beside the artefact rather
+than against a build of your own. Whether it is byte reproducible is unmeasured:
+two builds here agreed, but they had identical compiled inputs, which is weak
+evidence and not a claim.
 
-**The verifier library** is the same story with a much higher stake, because which
-verifier a node runs is consensus: two operators whose libraries disagree about a
-spend have a chain split. What pins that is not the checksum but these two:
+**The verifier library** is not byte reproducible, and that is measured: two
+builds of the same commit, same toolchain, same lockfile, differ in `.strtab` and
+so in the build id. A differing checksum here is not evidence of tampering. The
+stake is higher than the jar's, because which verifier a node runs is consensus:
+two operators whose libraries disagree about a spend have a chain split. What
+pins that is not the checksum but these two:
 
 | | |
 |---|---|
@@ -71,6 +74,27 @@ should stop a node, not fork a chain.
 
 Build it yourself with `bin/build-verifier.sh /path/to/zkFOL`, which prints the id
 and the checksum, or take the published one and check the checksum matches.
+
+## What was checked about these artefacts `[E]`
+
+2026-09-15, from `release/`, on the host in `docs/baseline.md` section 3. A node
+started from the published jar and the published library, with a config generated
+by `testnet/make-configs.sh` and an empty data directory, printed all three lines
+section 5 of the runbook requires:
+
+```
+Modulus predicate verifier registered from the zkFOL library,
+  as zkfol-native:zkfol-statement-v1/zinc-plus-66776a3.
+Modulus predicate verifier zkfol-native:zkfol-statement-v1/zinc-plus-66776a3
+  matches chainSettings.predicateVerifierId.
+Genesis UTXO state generated with hex digest
+  396c9b7fadbc4e2f96ab3a86bdef133f82617bca22481e3231d4d8f40e53d8b402
+```
+
+It reported `appVersion 0.1.0-testnet.1`, so the tag reached the artefact, and
+logged no errors. That genesis digest is the one in the runbook, which is the
+check that matters: a node on a different genesis never agrees with anyone and
+this is how you find out in the first minute rather than the first hour.
 
 ## Running one
 
