@@ -170,6 +170,47 @@ The pattern in all of them: reading the code carefully produced a confident wron
 answer, and running the system produced the right one. Weight the review
 accordingly, and prefer "run this and see" over "this looks right".
 
+## Judgement calls worth second-guessing
+
+Decisions taken on my own judgement where a reasonable person could choose
+differently, and where the choice is easy to reverse. Listed so a reviewer does
+not have to reconstruct them from a diff.
+
+### The container suites no longer gate a push
+
+`.github/workflows/integration.yml` runs `it:test` nightly and on demand. Until
+2026-09-15 it ran on every push, as `test_it` in `ci.yml`.
+
+**Why.** The suite starts real nodes in Docker and mines hundreds of blocks in
+them: `DeepRollBackSpec` mines 200 on one node and 50 on another, then allows ten
+minutes for the second to download and switch to the longer chain. It takes 28
+minutes, against thirteen for everything else put together. On GitHub's hosted
+runners it came out 12 of 13 twice, with a different suite timing out each time,
+while the same commits were 13 of 13 on a developer box. So the red mark was
+reporting how fast the machine was, and a red mark that usually means that is a
+red mark people stop reading. This repository has already lost 98 node tests for
+six commits to nobody watching, which is the failure this is meant to avoid
+repeating.
+
+**What it costs, and why you might reverse it.** Those are the only tests that
+start separate nodes and make them talk over a real network. Everything else runs
+in one process. They are therefore the tests most likely to catch a mistake in
+exactly the area the version 2 work touched: block section requests, what a miner
+applies, what a node does reading a block back off disk. Nightly means a sync
+regression sits until morning and arrives tangled with whatever else landed. If
+you would rather have a slow, noisy gate than that, put the job back in `ci.yml`
+and accept the false reds.
+
+**The alternative I rejected.** Raising the ten minute window in
+`DeepRollBackSpec` would go green next run. It also makes a 28 minute job longer
+and hands the problem to whichever suite is next slowest. I did not want to start
+tuning timeouts one at a time against hardware we do not control.
+
+**How to check the claim rather than take it.** `DOCKER_BUILDKIT=0 sbt -Denv=test
+it:test` on a machine you control; it was 13 of 13 here. The two hosted-runner
+failures are runs 8 and 9 of the CI workflow. `DIVERGENCE.md` rows 57, 59 and 60
+cover the image name, the serialisation, and this.
+
 ## What is not worth reviewing
 
 `analysis/` in the zkFOL repository, the measurement harnesses, and the devnet

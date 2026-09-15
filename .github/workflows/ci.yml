@@ -1,5 +1,12 @@
 name: CI
 
+# Everything here is deterministic and finishes in about thirteen minutes: the
+# wallet and ergo-core suites across three Scala versions, and the node suite.
+# The container suites moved to integration.yml, which runs nightly rather than
+# on every push, because they are bounded by machine speed rather than by
+# correctness and were red for that reason. The reasoning, and the invitation to
+# reverse it, are in that file and in docs/review-guide.md.
+
 on:
   # Modulus develops on `main`. Upstream Ergo used `master` and `develop`, neither
   # of which exists here, so this workflow could never have fired on a push even
@@ -139,49 +146,3 @@ jobs:
 
       - name: Runs node tests
         run: sbt -Denv=test clean ++${{ matrix.scala }} test
-
-  test_it:
-     name: Run it node tests
-     strategy:
-       matrix:
-         os: [ ubuntu-latest ]
-         scala: [ 2.12.20 ]
-         java: [ adopt@1.8 ]
-     runs-on: ${{ matrix.os }}
-     steps:
-       - name: Checkout current branch (full)
-         uses: actions/checkout@v4
-         with:
-           path: it
-           fetch-depth: 0
-
-       - name: Setup Java and Scala
-         uses: olafurpg/setup-scala@v10
-         with:
-           java-version: ${{ matrix.java }}
-
-       - name: Cache sbt
-         uses: actions/cache@v4
-         with:
-           path: |
-             ~/.sbt
-             ~/.ivy2/cache
-             ~/.coursier/cache/v1
-             ~/.cache/coursier/v1
-             ~/AppData/Local/Coursier/Cache/v1
-             ~/Library/Caches/Coursier/v1
-           key: ${{ runner.os }}-sbt-cache-v4-${{ hashFiles('**/*.sbt') }}-${{ hashFiles('project/build.properties') }}
-
-       - name: Runs it node tests
-         env:
-           # sbt-docker parses the legacy build output, and Docker's default
-           # BuildKit path writes into the containerd image store instead, so the
-           # build succeeds and the tag never lands. The suite then dies with
-           # `No such image: org.ergoplatform/ergo:latest`, which reads like a
-           # missing dependency and is not one. Same finding as
-           # docs/outstanding-actions.md item 6 and docs/devnet-run.md.
-           DOCKER_BUILDKIT: "0"
-         run: |
-           cd it
-           mkdir tmp
-           TMPDIR=$(pwd)/tmp sbt -Denv=test clean ++${{ matrix.scala }} it:test

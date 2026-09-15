@@ -351,9 +351,16 @@ it is code that does not exist; it is decisions and operations.
    signal, which on a hosted runner burns the whole job limit and reports nothing;
    it is bounded now.
 
-   So the remaining step really is only the toggle. If it is off at the
-   organisation level rather than the repository level, it has to be turned on in
-   both places.
+   **Done 2026-09-14.** Actions is on, and within the hour it found four things
+   no local run could: `ergo-core` had stopped compiling at Scala 2.11.12, the
+   integration suites were looking for a Docker image the build had stopped
+   producing, and `CandidateGeneratorSpec` had two races. All fixed;
+   `DIVERGENCE.md` rows 56 to 59.
+
+   The five deterministic jobs gate every push and are green. The container
+   suites moved to a nightly workflow because they are bounded by runner speed
+   rather than correctness; that is a judgement call and
+   `docs/review-guide.md` records how to reverse it.
 7. **No human has reviewed any of this.** `docs/review-guide.md` says which files
    decide and is the place to start.
 
