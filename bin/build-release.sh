@@ -61,7 +61,8 @@ cp "$HERE/native/libzkfol_zinc_plus.so" "$OUT/"
   echo "node tag       : $(git describe --tags --exact-match)"
   echo "built          : $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "scala          : 2.12.20"
-  echo "jdk            : $(java -version 2>&1 | head -1)"
+  # grep away the JAVA_TOOL_OPTIONS banner this environment prepends
+  echo "jdk            : $(java -version 2>&1 | grep -v "^Picked up" | head -1)"
   echo "sbt            : $(grep sbt.version project/build.properties | cut -d= -f2)"
   echo
   echo "$VERIFIER_LOG" | grep -E "^(zkFOL|toolchain|cargo|sha256|size|id) " || true
