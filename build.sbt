@@ -178,10 +178,15 @@ inConfig(Linux)(
 Defaults.itSettings
 configs(IntegrationTest extend Test)
 inConfig(IntegrationTest)(Seq(
-  // Run integration suites in parallel. Each suite is forked into its own JVM (testGrouping
-  // below) and the number running at once is bounded by the global Tags.ForkedTestGroup limit,
-  // so we get parallelism without exhausting host RAM (a suite can launch ~4 node containers).
-  parallelExecution := true,
+  // Serial, unlike the unit suites. Each integration suite forks its own JVM
+  // (testGrouping below) and starts three or four node containers, and two of
+  // those at once does not fit a four core machine: `UtxoStateNodesSyncSpec`
+  // fails with its four nodes on different headers, which is what starvation
+  // looks like rather than a sync bug. Measured twice, on a four core devbox on
+  // 2026-09-13 and on a GitHub runner on 2026-09-14, the same suite both times.
+  // The node unit suites keep their two-way parallelism; they do not start
+  // containers.
+  parallelExecution := false,
   testGrouping := {
     val opts = forkOptions.value
     definedTests.value.map { t =>

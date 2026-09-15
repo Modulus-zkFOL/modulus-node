@@ -453,13 +453,17 @@ rate, which leaves room for hardware slower than the machine measured.
 
 ## 6. ~~Run the Docker integration suites~~ Done
 
-Run 2026-09-13. **12 of 13 passed**, including `DeepRollBackSpec` and
+**13 of 13 green, 2026-09-14**, once the suites stopped running two at a time.
+
+Run 2026-09-13 first: **12 of 13 passed**, including `DeepRollBackSpec` and
 `PrunedDigestNodeSync2Spec`, which are the ones a validation change is most
 likely to bite. `UtxoStateNodesSyncSpec` failed in the full run and **passed in
 isolation**, with all four nodes agreeing on header `f567af22`, which is the
 exact assertion that had failed. Ten suites each starting three or four
-containers on a four core box is the likely cause. Not proven: that would need
-the same run on `upstream-master`.
+containers on a four core box was the suspected cause, and it now is proven
+rather than suspected: the same suite failed the same way on a GitHub runner on
+2026-09-14, and making the config serial turned the whole set green here.
+`DIVERGENCE.md` row 59.
 
 A third thing was needed and was only found once CI ran these suites: the image
 the build produces and the image the suite starts containers from had drifted
