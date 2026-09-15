@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Build the artefacts of a Modulus release and write a manifest describing them.
+#
+#   bin/build-release.sh [path-to-zkfol-checkout]
+#
+# Produces, in release/:
+#   modulus-node-<version>.jar      the node
+#   libzkfol_zinc_plus.so           the predicate verifier
+#   SHA256SUMS                      checksums of both
+#   MANIFEST.txt                    what they are and what built them
+#
+# The version comes from the git tag, through sbt-dynver. Run this on a tagged,
+# clean commit or the jar will be named `<something>-SNAPSHOT` and should not be
+# handed to anyone.
+#
+# Two builds of the same commit do not produce identical bytes: measured here,
+# twice, with the same toolchain and `--locked`. So the checksums identify the
+# artefacts published with this manifest and nothing wider. What pins the
+# consensus rules is the verifier id and the zkFOL commit, both recorded below.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+ZKFOL="${1:-${ZKFOL_SRC:-../zkFOL}}"
+OUT="$HERE/release"
+cd "$HERE"
+
+[ -z "$(git status --porcelain)" ] || {
+  echo "working tree is dirty; a release has to be built from a commit that exists" >&2
+  exit 1
+}
+
+VERSION=$(git describe --tags --exact-match 2>/dev/null | sed 's/^v//') || {
+  echo "HEAD is not tagged; tag it first, the version comes from the tag" >&2
+  exit 1
+}
+
+rm -rf "$OUT"; mkdir -p "$OUT"
+
+echo "==> verifier"
+VERIFIER_LOG=$(bash "$HERE/bin/build-verifier.sh" "$ZKFOL")
+echo "$VERIFIER_LOG"
+
+echo
+echo "==> node"
+# JDK 8, as docs/baseline.md section 3 pins and the Docker image expects.
+source "$HERE/env8.sh" >/dev/null 2>&1 || true
+sbt -batch "++2.12.20" assembly > "$OUT/assembly.log" 2>&1 || {
+  echo "assembly failed; see $OUT/assembly.log" >&2
+  exit 1
+}
+JAR=$(ls -t "$HERE"/target/scala-2.12/modulus-node-*.jar | head -1)
+
+cp "$JAR" "$OUT/"
+cp "$HERE/native/libzkfol_zinc_plus.so" "$OUT/"
+( cd "$OUT" && sha256sum "$(basename "$JAR")" libzkfol_zinc_plus.so > SHA256SUMS )
+
+{
+  echo "Modulus node, version $VERSION"
+  echo
+  echo "node commit    : $(git rev-parse HEAD)"
+  echo "node tag       : $(git describe --tags --exact-match)"
+  echo "built          : $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  echo "scala          : 2.12.20"
+  echo "jdk            : $(java -version 2>&1 | head -1)"
+  echo "sbt            : $(grep sbt.version project/build.properties | cut -d= -f2)"
+  echo
+  echo "$VERIFIER_LOG" | grep -E "^(zkFOL|toolchain|cargo|sha256|size|id) " || true
+  echo
+  echo "network        : testnet, address prefix 48"
+  echo "verifier id must equal chain.predicateVerifierId in the network config:"
+  grep -n "predicateVerifierId" src/main/resources/testnet.conf | sed 's/^/  /'
+  echo
+  echo "checksums"
+  sed 's/^/  /' "$OUT/SHA256SUMS"
+  echo
+  echo "Two builds of the same commit differ byte for byte; these checksums"
+  echo "identify these artefacts, not the source. The verifier id and the zkFOL"
+  echo "commit are what pin the rules a node enforces."
+} > "$OUT/MANIFEST.txt"
+
+rm -f "$OUT/assembly.log"
+echo
+cat "$OUT/MANIFEST.txt"

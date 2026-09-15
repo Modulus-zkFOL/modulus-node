@@ -75,3 +75,4 @@ out/
 # compiler output that has to match a pinned source commit, so it is produced
 # rather than committed; the script prints the id and hash to publish with it.
 native/libzkfol_zinc_plus.so
+release/
