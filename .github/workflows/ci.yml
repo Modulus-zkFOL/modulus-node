@@ -1,11 +1,9 @@
 name: CI
 
-# Everything here is deterministic and finishes in about thirteen minutes: the
+# Five deterministic jobs on every push, finishing in about thirteen minutes: the
 # wallet and ergo-core suites across three Scala versions, and the node suite.
-# The container suites moved to integration.yml, which runs nightly rather than
-# on every push, because they are bounded by machine speed rather than by
-# correctness and were red for that reason. The reasoning, and the invitation to
-# reverse it, are in that file and in docs/review-guide.md.
+# The container suites are here too but run only on workflow_dispatch, for the
+# reason on `test_it` below.
 
 on:
   # Modulus develops on `main`. Upstream Ergo used `master` and `develop`, neither
@@ -146,3 +144,71 @@ jobs:
 
       - name: Runs node tests
         run: sbt -Denv=test clean ++${{ matrix.scala }} test
+
+  # Off the push path on purpose, and runnable from the Actions tab.
+  #
+  # `it:test` starts real nodes in Docker and mines hundreds of blocks in them:
+  # `DeepRollBackSpec` mines 200 on one node and 50 on another, then allows ten
+  # minutes for the second to download and switch to the longer chain. It takes 28
+  # minutes against thirteen for everything above put together, and it is bounded
+  # by how fast the machine is rather than by whether the code is right. On a
+  # hosted runner it came out 12 of 13 twice, a different suite timing out each
+  # time, while the same commits were 13 of 13 on a developer box. A red mark that
+  # usually means "the runner was slow" is a red mark people stop reading, and this
+  # repository has already lost 98 tests for six commits to nobody watching.
+  #
+  # This wants to be nightly and is not, because GitHub runs `schedule` only from
+  # a repository's default branch and this one's is `upstream-master`, the pristine
+  # fork mirror. A workflow living only on `main` is invisible to GitHub: tried as
+  # a separate `integration.yml` and dispatching it answered 404. Moving the
+  # default branch to `main` is a repository setting and would make a nightly
+  # possible; until then this runs when a person asks for it.
+  #
+  # docs/review-guide.md, "Judgement calls worth second-guessing", has the cost of
+  # this and how to reverse it.
+  test_it:
+     if: github.event_name == 'workflow_dispatch'
+     name: Run it node tests
+     strategy:
+       matrix:
+         os: [ ubuntu-latest ]
+         scala: [ 2.12.20 ]
+         java: [ adopt@1.8 ]
+     runs-on: ${{ matrix.os }}
+     steps:
+       - name: Checkout current branch (full)
+         uses: actions/checkout@v4
+         with:
+           path: it
+           fetch-depth: 0
+
+       - name: Setup Java and Scala
+         uses: olafurpg/setup-scala@v10
+         with:
+           java-version: ${{ matrix.java }}
+
+       - name: Cache sbt
+         uses: actions/cache@v4
+         with:
+           path: |
+             ~/.sbt
+             ~/.ivy2/cache
+             ~/.coursier/cache/v1
+             ~/.cache/coursier/v1
+             ~/AppData/Local/Coursier/Cache/v1
+             ~/Library/Caches/Coursier/v1
+           key: ${{ runner.os }}-sbt-cache-v4-${{ hashFiles('**/*.sbt') }}-${{ hashFiles('project/build.properties') }}
+
+       - name: Runs it node tests
+         env:
+           # sbt-docker parses the legacy build output, and Docker's default
+           # BuildKit path writes into the containerd image store instead, so the
+           # build succeeds and the tag never lands. The suite then dies with
+           # `No such image: org.ergoplatform/ergo:latest`, which reads like a
+           # missing dependency and is not one. Same finding as
+           # docs/outstanding-actions.md item 6 and docs/devnet-run.md.
+           DOCKER_BUILDKIT: "0"
+         run: |
+           cd it
+           mkdir tmp
+           TMPDIR=$(pwd)/tmp sbt -Denv=test clean ++${{ matrix.scala }} it:test

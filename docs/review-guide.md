@@ -178,8 +178,9 @@ not have to reconstruct them from a diff.
 
 ### The container suites no longer gate a push
 
-`.github/workflows/integration.yml` runs `it:test` nightly and on demand. Until
-2026-09-15 it ran on every push, as `test_it` in `ci.yml`.
+`test_it` in `ci.yml` is gated on `if: github.event_name == 'workflow_dispatch'`,
+so it runs when a person presses Run workflow and not on a push. Until
+2026-09-15 it ran on every push.
 
 **Why.** The suite starts real nodes in Docker and mines hundreds of blocks in
 them: `DeepRollBackSpec` mines 200 on one node and 50 on another, then allows ten
@@ -191,6 +192,17 @@ reporting how fast the machine was, and a red mark that usually means that is a
 red mark people stop reading. This repository has already lost 98 node tests for
 six commits to nobody watching, which is the failure this is meant to avoid
 repeating.
+
+**It should be nightly and is not.** GitHub runs `schedule` triggers only from a
+repository's default branch, and this repository's default branch is
+`upstream-master`, the pristine fork mirror, not `main`. A workflow file that
+exists only on `main` is invisible to GitHub: I tried it as a separate
+`integration.yml`, and asking the API to dispatch it answered 404. Gating the job
+inside `ci.yml` works because `ci.yml` does exist on the default branch, so it is
+registered, and a dispatch against `main` reads `main`'s copy of it. Moving the
+default branch to `main` is a repository setting, it would make a nightly
+possible, and it would also stop the repository's front page showing upstream
+Ergo rather than Modulus. It is in the launch checklist.
 
 **What it costs, and why you might reverse it.** Those are the only tests that
 start separate nodes and make them talk over a real network. Everything else runs

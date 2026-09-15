@@ -358,9 +358,19 @@ it is code that does not exist; it is decisions and operations.
    `DIVERGENCE.md` rows 56 to 59.
 
    The five deterministic jobs gate every push and are green. The container
-   suites moved to a nightly workflow because they are bounded by runner speed
-   rather than correctness; that is a judgement call and
+   suites are gated on `workflow_dispatch` because they are bounded by runner
+   speed rather than correctness; that is a judgement call and
    `docs/review-guide.md` records how to reverse it.
+
+8. **The default branch is `upstream-master`, and should be `main`.** A repository
+   setting, so it is yours. Three things follow from it. GitHub runs `schedule`
+   triggers only from the default branch, so the container suites cannot be
+   nightly and have to be asked for by hand. A workflow file added on `main` is
+   invisible to GitHub entirely: dispatching one answered 404 `[E]`, which is why
+   that job lives gated inside `ci.yml` rather than in a file of its own. And
+   anyone opening the repository sees pristine upstream Ergo rather than Modulus.
+   Changing it is Settings, Branches, default branch; the mirror branch stays
+   where it is and `DIVERGENCE.md` row 1 still describes it.
 7. **No human has reviewed any of this.** `docs/review-guide.md` says which files
    decide and is the place to start.
 
