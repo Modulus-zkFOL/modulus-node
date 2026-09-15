@@ -949,9 +949,26 @@ class CandidateGeneratorSpec extends AnyFlatSpec with Matchers with ErgoTestHelp
       .proveCandidate(initCandidate.candidateBlock, defaultMinerSecret.w, 0, 1000)
       .get
     candidateGenerator.tell(initBlock.header.powSolution, testProbe.ref)
-    testProbe.fishForMessage(blockValidationDelay) {
-      case StatusReply.Success(()) => true
-      case FullBlockApplied(header) if header.id != initBlock.header.parentId => true
+    // Both the mining ack and the block-applied notification, not whichever
+    // arrives first. Applying a block clears the generator's cached candidate, so
+    // a notification still in flight when the next request goes out clears the
+    // cache between the two requests below and the second one comes back freshly
+    // generated. That is what "was not equal to" means when those two timestamps
+    // are milliseconds apart, and the long candidate interval above cannot prevent
+    // it because the cache is not expiring, it is being cleared.
+    //
+    // The deadline is generous rather than `blockValidationDelay`, because this
+    // now waits for two things. A longer deadline costs nothing when they arrive:
+    // it is only reached on a run that was going to fail anyway.
+    var ackSeen = false
+    var appliedSeen = false
+    testProbe.fishForMessage(30.seconds) {
+      case StatusReply.Success(()) =>
+        ackSeen = true
+        ackSeen && appliedSeen
+      case FullBlockApplied(header) if header.id == initBlock.header.id =>
+        appliedSeen = true
+        ackSeen && appliedSeen
       case _ => false
     }
 
