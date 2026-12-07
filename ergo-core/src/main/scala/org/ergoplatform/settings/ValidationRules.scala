@@ -238,6 +238,10 @@ object ValidationRules {
 
     bpSectionSize -> RuleStatus(im => fatal(s"Size of proofs section should not exceed ${org.ergoplatform.modulus.BlockProofs.MaxSectionSize}. ${im.error}", im.modifierId, im.modifierTypeId),
       Seq(classOf[org.ergoplatform.modulus.BlockProofs]),
+      mayBeDisabled = true),
+
+    txNonPredicateProposition -> RuleStatus(im => fatal(s"Every input must be locked by a zkFOL predicate, except the propositions the protocol spends itself. ${im.error}", im.modifierId, im.modifierTypeId),
+      Seq(classOf[ErgoTransaction]),
       mayBeDisabled = true)
   )
 
@@ -299,6 +303,7 @@ object ValidationRules {
   // Modulus proofs section validation
   val bpUnreferencedProof: Short = 310
   val bpSectionSize: Short = 311
+  val txNonPredicateProposition: Short = 312
 
   // extension validation
   val exSize: Short = 400

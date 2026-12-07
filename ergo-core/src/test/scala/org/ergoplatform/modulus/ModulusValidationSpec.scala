@@ -2,7 +2,7 @@ package org.ergoplatform.modulus
 
 import org.ergoplatform.modifiers.history.CPreHeader
 import org.ergoplatform.modifiers.mempool.{ErgoTransaction, UnsignedErgoTransaction}
-import org.ergoplatform.nodeView.state.UpcomingStateContext
+import org.ergoplatform.nodeView.state.{ErgoStateContext, UpcomingStateContext}
 import org.ergoplatform.wallet.protocol.{Constants => WalletConstants}
 import org.ergoplatform.settings.Constants.TrueTree
 import org.ergoplatform.utils.ErgoCorePropertyTest
@@ -136,8 +136,31 @@ class ModulusValidationSpec extends ErgoCorePropertyTest {
   //          ErgoScript is bypassed, not deleted          //
   ///////////////////////////////////////////////////////////
 
-  property("an ordinary script-locked box still validates through the sigma path") {
+  property("an ordinary script-locked box still validates where the predicate rule is off") {
+    // Rule `txNonPredicateProposition` (312) is opt-in per chain: unset
+    // `predicateOnlyFromHeight` leaves Ergo's behaviour, which is what this context has.
     validate(boxLockedBy(TrueTree), Array.emptyByteArray, ContextExtension.empty).isSuccess shouldBe true
+  }
+
+  property("the same box is refused once the predicate rule has activated") {
+    // DIVERGENCE row 61. Same box, same proof, same interpreter: the only difference is
+    // that this chain switches the rule on, so the sigma path is no longer open to a user.
+    val r = withVersions {
+      spend(boxLockedBy(TrueTree), Array.emptyByteArray, ContextExtension.empty)
+        .statefulValidity(IndexedSeq(boxLockedBy(TrueTree)), IndexedSeq.empty, predicateOnlyContext)(interpreter)
+    }
+    r.isSuccess shouldBe false
+  }
+
+  property("the sigma path is still reachable after activation, for what the protocol spends") {
+    // What changed is who may reach ErgoScript, not that the dispatch went away.
+    ProtocolPropositions(chainSettings).permits(chainSettings.monetary.feeProposition) shouldBe true
+  }
+
+  /** The same context, on a chain that has switched rule 312 on from height one. */
+  private lazy val predicateOnlyContext = {
+    val on = chainSettings.copy(predicateOnlyFromHeight = Some(1))
+    ErgoStateContext.empty(genesisStateDigest, on, parameters)
   }
 
   property("a node with no verifier installed refuses every predicate spend") {

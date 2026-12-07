@@ -16,6 +16,7 @@ import org.ergoplatform.nodeView.state.ErgoStateContext
 import org.ergoplatform.sdk.utils.ArithUtils.{addExact, multiplyExact}
 import org.ergoplatform.sdk.wallet.protocol.context.TransactionContext
 import org.ergoplatform.settings.ValidationRules._
+import org.ergoplatform.modulus.{PredicateProposition, ProtocolPropositions}
 import org.ergoplatform.settings.{Algos, ErgoValidationSettings}
 import org.ergoplatform.utils.{BoxUtils, ScorexEncoding}
 import org.ergoplatform.wallet.boxes.ErgoBoxAssetExtractor
@@ -153,12 +154,30 @@ case class ErgoTransaction(override val inputs: IndexedSeq[Input],
     val currCost = addExact(currentTxCost, scriptCost)
 
     validationBefore
+      // Modulus. One language for anything a user writes: an input is either locked by a
+      // predicate, or is one of the few propositions the protocol spends on its own behalf.
+      // See ProtocolPropositions for why that list is not empty and how it is matched.
+      .validate(txNonPredicateProposition,
+        !predicateOnlyAt(stateContext) ||
+          PredicateProposition.parseVersioned(box.ergoTree.bytes).isDefined ||
+          ProtocolPropositions(stateContext.chainSettings).permits(box.ergoTree),
+        InvalidModifier(s"$id: #$inputIndex is locked by ErgoScript", id, modifierTypeId))
       // Check whether input box script interpreter raised exception
       .validate(txScriptValidation, costTry.isSuccess && isCostValid, InvalidModifier(s"$id: #$inputIndex => $costTry", id, modifierTypeId))
       // Check that cost of the transaction after checking the input becomes too big
       .validate(bsBlockTransactionsCost, currCost <= maxCost, InvalidModifier(s"$id: cost exceeds limit after input #$inputIndex", id, modifierTypeId))
       .map(c => addExact(c, scriptCost))
   }
+
+  /**
+    * Whether rule `txNonPredicateProposition` applies at this height.
+    *
+    * Off unless the chain sets `predicateOnlyFromHeight`, following the activation
+    * pattern EIP-27 already uses here. A chain that never sets it keeps Ergo's
+    * behaviour, which is what every test network and the upstream suite rely on.
+    */
+  private def predicateOnlyAt(stateContext: ErgoStateContext): Boolean =
+    stateContext.chainSettings.predicateOnlyFromHeight.exists(stateContext.currentHeight >= _)
 
   private def verifyOutput(validationBefore: ValidationState[Long],
                            out: ErgoBox,
