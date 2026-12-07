@@ -43,8 +43,13 @@ echo "$VERIFIER_LOG"
 
 echo
 echo "==> node"
-# JDK 8, as docs/baseline.md section 3 pins and the Docker image expects.
-source "$HERE/env8.sh" >/dev/null 2>&1 || true
+# env8.sh takes the first JDK that is present; the project sets -release 8, so
+# the class files are Java 8 whichever one that is. Its output is not swallowed:
+# a release should record which JDK built the artefact, and a missing toolchain
+# should say so here rather than surface as an opaque assembly failure.
+source "$HERE/env8.sh" || true
+command -v java >/dev/null || { echo "no java on PATH after env8.sh" >&2; exit 1; }
+command -v sbt  >/dev/null || { echo "no sbt on PATH after env8.sh" >&2; exit 1; }
 sbt -batch "++2.12.20" assembly > "$OUT/assembly.log" 2>&1 || {
   echo "assembly failed; see $OUT/assembly.log" >&2
   exit 1

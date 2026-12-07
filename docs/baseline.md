@@ -101,6 +101,14 @@ export PATH="$JAVA_HOME/bin:/opt/tools/sbt/bin:$PATH"
 export SBT_OPTS="-Xmx4G -Xss64m -XX:MaxMetaspaceSize=1G"
 ```
 
+That is the file as it stood for this baseline, and it has since been changed.
+JDK 8 is absent from some later images, and `export` of a path that does not
+exist succeeds, so this version left `JAVA_HOME` pointing at nothing and sbt
+off `PATH` without saying anything. `env8.sh` now takes the first JDK present
+of 8, 11, 17 and 21, prepends an sbt directory only when it exists, and prints
+which it picked. The target is unchanged: `build.sbt` sets `-release 8`, so the
+class files are Java 8 whichever JDK builds them.
+
 ## 3. Host
 
 | Property | Value |
