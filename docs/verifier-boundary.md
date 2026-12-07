@@ -63,8 +63,9 @@ script cost that feeds block cost accounting `[S]`. `PredicateVerifier` returns 
 plain `Boolean` because a zkFOL proof verifies in time essentially independent of
 the predicate it proves, so there is no meaningful per-predicate cost for the
 verifier to report. Costing becomes a node policy applied at the call site rather
-than a verifier output. What that policy should be is still open, and is listed
-in section 6.
+than a verifier output. That policy is item 2 of section 6: a flat
+`PredicateBaseCost` plus one unit per 4 proof bytes. What it does not price is
+item 7, the work a crafted statement can ask the verifier for.
 
 **The spending context.** The verifier is given public inputs, not a transaction.
 Deciding which parts of the spending context are bound into the public inputs is
@@ -559,17 +560,34 @@ sbt -batch -Denv=test "++2.12.20" "ergoCore/testOnly org.ergoplatform.modulus.Mo
 
 ## 6. Still open after Phase 2
 
-1. **The soft-fork trap is not yet closed.** Surgery map section 2.4: an
-   `UnparsedErgoTree` becomes `TrueSigmaProp`, spendable by anyone, if the
-   validation rule that rejected it is disabled by vote. Modulus propositions are
-   `UnparsedErgoTree`, so this applies to every Modulus box. Phase 3 must make the
-   predicate path take precedence over the soft-fork path, and should disable the
-   rule-disabling vote entirely on a chain that has no rules to fork away from.
-2. **Cost policy.** What a predicate verification contributes to block cost.
-3. **Storage rent ordering.** `checkExpiredBox` must be preserved and must run
-   ahead of the predicate path, keeping its empty-proof discriminator.
-4. **Address derivation.** A new address type prefix for predicate commitments.
-5. **Proof size against block size**, per section 3.5.
+Status at `e6786dc05`. Items 1 to 5 were the Phase 2 list and four of them are
+closed; items 6 and 7 are the ones to read.
+
+1. ~~**The soft-fork trap is not yet closed.**~~ Closed. Surgery map section
+   2.4: an `UnparsedErgoTree` becomes `TrueSigmaProp`, spendable by anyone, if
+   the validation rule that rejected it is disabled by vote, and every Modulus
+   proposition is an `UnparsedErgoTree`. `ModulusInterpreter.verify` answers a
+   non-empty proof on a Modulus proposition itself and never consults
+   `super.verify`, so a predicate spend cannot reach the ErgoTree path at all
+   (`ModulusInterpreter.scala:52-62`, reasoning at :28-33). `[S]`
+2. ~~**Cost policy.**~~ Answered, and item 7 is what it does not cover. A
+   predicate spend is charged `PredicateBaseCost` (10000) plus one unit per 4
+   proof bytes, read before any verification is attempted and charged on a
+   refusal too. `DIVERGENCE.md` row 9. `[S]`
+3. ~~**Storage rent ordering.**~~ Closed. `isStorageRentSpend` is checked
+   before the predicate branch and keeps the empty-proof discriminator verbatim
+   against `ErgoInterpreter.verify` so the two cannot drift
+   (`ModulusInterpreter.scala:52-55` and :153-156). `[S]`
+4. ~~**Address derivation.**~~ Closed. `ModulusAddress.AddressTypePrefix = 4`,
+   beside Ergo's 1, 2 and 3, with Ergo's Base58 and checksum unchanged.
+   `DIVERGENCE.md` rows 21, 25 and 43. `[S]`
+5. ~~**Proof size against block size**, per section 3.5.~~ Closed by the
+   version 2 and version 3 propositions. A version 2 input carries a 32 byte
+   digest and the proof travels in the `BlockProofs` section, which is capped
+   at 2,048,576 bytes by rule 311 and is not counted against `maxBlockSize`, so
+   the 65535 byte proof field and the 512 KiB transactions section stop bounding
+   throughput. Version 3 relieves the field for compressible proofs without a
+   section. `DIVERGENCE.md` rows 50 to 53. `[S]`
 6. **The proof is not bound to the spend it authorises.** The box commits to
    `Sha256(statement)`, and the statement is spec plus public columns: no
    transaction id, no box id, no input index, no outputs, no height. So a
@@ -578,8 +596,23 @@ sbt -batch -Denv=test "++2.12.20" "ergoCore/testOnly org.ergoplatform.modulus.Mo
    against any other box on the same predicate. Closing it needs the spend
    carried in the statement and therefore a zkFOL ABI change, not a node
    change. See sections 1.2 and 3.3.
+7. **Nothing bounds the work one verification can ask for.**
+   `predicateVerificationCost` reads proof length and nothing else, and the
+   cost ceiling is checked after `verifier.verify` has returned
+   (`ErgoTransaction.scala:139` against :168), so the cost model bills for work
+   it cannot refuse. There is no timeout, by the section 1.1 contract. Nothing
+   caps the statement: it rides in `ContextExtension` variable 0 and only the
+   enclosing transaction's size bounds it. In the public zkFOL 0.6.1 crate the
+   statement declares `num_vars` and verifier setup allocates `1 << num_vars`
+   (`native/zkfol_zinc_plus/src/lib.rs:76-79` and `config.rs:157`), with no
+   check between the two, and a box can be funded against any 32 bytes the
+   attacker likes. Whether the pinned private tree bounds `num_vars` in
+   `statement.rs` is not known here and is the first thing to establish. Until
+   a worst case is measured on a crafted input rather than an honest one, the
+   168 ms per full block in `ModulusInterpreter`'s cost scaladoc is a statement
+   about honest traffic.
 
-## 6. The Phase 4 blocker is not the language boundary
+## 7. The Phase 4 blocker is not the language boundary
 
 Measured 2026-09-13 against zkFOL 0.5.0 (`a99ce40`), zinc-plus pin `66776a3`.
 
