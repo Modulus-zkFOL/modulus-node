@@ -68,8 +68,10 @@ in section 6.
 
 **The spending context.** The verifier is given public inputs, not a transaction.
 Deciding which parts of the spending context are bound into the public inputs is
-a consensus question, settled in section 3, and it belongs at the call site where
-the context exists.
+a consensus question, and it belongs at the call site where the context exists.
+As built the answer is none of it: section 3.3 sets out what the statement
+carries, and it carries nothing about the spend. That is an open gap rather than
+a decision, and it is item 6 in section 6.
 
 ## 2. The bridge to Rust
 
@@ -137,8 +139,14 @@ those is new consensus-adjacent code. The in-process options add none of it.
 So: **JNI**, via the Rust `jni` crate, subject to hard rules on the Rust side.
 
 1. `catch_unwind` at every boundary function. A Rust panic unwinding into the JVM
-   is undefined behaviour. Panics become a typed error return, which the Scala
-   side turns into an exception, which is fail-closed per section 1.1.
+   is undefined behaviour. As built there is no typed error return to make: the
+   ABI is `zkfol_verify(statement, statementLen, proof, proofLen) -> int`, so a
+   caught panic comes back as 0 and the Scala side reads it as an ordinary
+   refusal rather than as a fault. That is still fail-closed, and still
+   deterministic, since a panic is a function of the input bytes and every node
+   panics on the same proof. What it costs is that a broken verifier and an
+   invalid proof are indistinguishable to consensus, and since `DIVERGENCE.md`
+   row 41 removed the log line, to the operator as well. `[S]`
 2. No timeouts, no threads, no clocks, no global mutable state anywhere on the
    verification path.
 3. Verification is total and bounded: every input returns, memory use is bounded
@@ -289,9 +297,17 @@ The reason to put them there rather than anywhere else is that
 `ErgoLikeTransaction.bytesToSign` strips every proof but **retains every context
 extension** `[S]`. So the public inputs are covered by the message the proof is
 made against and by the transaction id, and cannot be altered in flight by a
-relaying node. The proof itself is not covered, which is the same
-proof-malleability property segwit gives Bitcoin, and is why the proof must not
-be trusted to describe its own inputs.
+relaying node. The proof itself is not covered, and nothing else covers it
+either. This is unlike segwit, where the witness is malleable but the signature
+inside it still commits to the transaction through the sighash. Here no part of
+the spend reaches the verifier at all: `verifyPredicate`
+(`ModulusInterpreter.scala:174-185`) never consults `message`, and neither the
+`PredicateVerifier` trait nor the C ABI has a parameter for it. So a
+`(statement, proof)` pair that opens a commitment opens it in any transaction,
+against any box carrying that commitment, for anyone who has seen the bytes,
+and the proof must not be trusted to describe its own inputs. Binding the spend
+into the statement needs a zkFOL ABI change rather than a node change, and is
+item 6 in section 6. `[S]`
 
 ### 3.4 Worked size
 
@@ -554,6 +570,14 @@ sbt -batch -Denv=test "++2.12.20" "ergoCore/testOnly org.ergoplatform.modulus.Mo
    ahead of the predicate path, keeping its empty-proof discriminator.
 4. **Address derivation.** A new address type prefix for predicate commitments.
 5. **Proof size against block size**, per section 3.5.
+6. **The proof is not bound to the spend it authorises.** The box commits to
+   `Sha256(statement)`, and the statement is spec plus public columns: no
+   transaction id, no box id, no input index, no outputs, no height. So a
+   `(statement, proof)` pair is replayable into any transaction by anyone who
+   has seen it, which is front-running in the mempool and permanent reuse
+   against any other box on the same predicate. Closing it needs the spend
+   carried in the statement and therefore a zkFOL ABI change, not a node
+   change. See sections 1.2 and 3.3.
 
 ## 6. The Phase 4 blocker is not the language boundary
 
