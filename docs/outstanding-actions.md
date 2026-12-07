@@ -327,7 +327,10 @@ it is code that does not exist; it is decisions and operations.
    Two corrections fall out. Verification measures 3.2 to 7.9 ms across every
    predicate here, not the 1.5 to 40 ms recorded earlier in this tree; that older
    range predates the commitment-shape fix that took proof size from linear in
-   trace length to square root of trace cells, and it should not be quoted. And
+   trace length to square root of trace cells, and it should not be quoted. The
+   replacement figures come from `devnet/Calibrate.scala` on 2026-09-14, which
+   is not committed to this repository and names no hardware, so they cannot
+   currently be reproduced from a clone. And
    `fib_10000_doubled_mod`, the proof the removed 256 KiB cap refused, verifies in
    4.1 ms and fits twelve to a block.
 
@@ -458,15 +461,18 @@ The earlier note here said the shape was right and only the magnitude needed
 revisiting. That was wrong, and it was wrong because it was drawn from three
 predicates that were all about the same size. Measuring across trace shapes and
 cell widths (zkFOL `analysis/PROOF_SIZE.md`) put verification between about
-1.5 ms and about 40 ms, a factor of 25. A flat price for that is wrong in both
+1.5 ms and about 40 ms, a factor of 25. That range has since been retracted and
+the current calibration is 3.2 ms to 7.9 ms on honest proofs, a factor of 2.5;
+see item 5 above. A flat price for that is wrong in both
 directions: at the cheap case a block of large proofs stalls every validator, at
 the expensive case honest throughput is throttled for nothing.
 
 The price is now `PredicateBaseCost` (10000) plus one unit per 4 proof bytes,
 read before any verification is attempted and charged on a refusal too, so
 submitting garbage is not free. The default `maxBlockCost` of 1000000 admits
-about 4 MB of proof per block, about 400 ms of verification at the worst measured
-rate, which leaves room for hardware slower than the machine measured.
+about 4 MB of proof per block, about 400 ms of verification at the worst rate
+measured at the time, which leaves room for hardware slower than the machine
+measured. On the current calibration that figure is about 168 ms.
 
 ## 6. ~~Run the Docker integration suites~~ Done
 

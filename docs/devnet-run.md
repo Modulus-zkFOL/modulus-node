@@ -376,9 +376,9 @@ Stated so they are not mistaken for finished work.
    written, and `ErgoApp` now prefers it over the stub, but the registry itself is
    still a global rather than settings plumbing.
 3. **Verification is priced by proof length**, `PredicateBaseCost` plus one unit
-   per `BytesPerCostUnit` bytes, since measured verification runs about 1.5 ms to
-   40 ms across trace shapes and a single price is wrong in both directions. The
-   constant itself is still provisional.
+   per `BytesPerCostUnit` bytes, since measured verification runs about 3.2 ms to
+   7.9 ms across trace shapes on honest proofs and a single price is wrong in
+   both directions. The constant itself is still provisional.
 4. ~~**Addresses reuse Ergo's testnet prefix 16.**~~ Closed. `ModulusNetworkEncoder`
    widened the one decoder method that refused a third network, and the devnet now
    runs on prefix `32`, the value upstream declares for `NetworkType.DevNet` and

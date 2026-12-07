@@ -171,7 +171,7 @@ a testnet gains nothing from being different. What is not:
 | Parameter | Modulus testnet | Ergo testnet | Why |
 |---|---|---|---|
 | `addressPrefix` | 48 | 16 | its own network. Section 1. |
-| `blockInterval` | 10s | 45s | two hours from a cold genesis to a spendable reward, rather than nine. Ample margin over the 1.5ms to 40ms a predicate spend costs to verify. |
+| `blockInterval` | 10s | 45s | two hours from a cold genesis to a spendable reward, rather than nine. Ample margin over the 3.2ms to 7.9ms a predicate spend costs to verify on honest proofs. |
 | `foundersInitialReward` | 0 | 7500000000 | there is nobody to pay, and the box would be locked by an ErgoScript vesting contract on a chain whose premise is that the validator is not ErgoScript. At zero the box is omitted rather than built with a negative value. Per-network: a mainnet may set whatever it likes. |
 | `magicBytes` | `MODT` | `[2,3,2,3]` | no handshake with Ergo. |
 | `knownPeers` | empty | Ergo's seeds | section 4. |
