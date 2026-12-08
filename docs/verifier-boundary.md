@@ -306,9 +306,10 @@ the spend reaches the verifier at all: `verifyPredicate`
 `PredicateVerifier` trait nor the C ABI has a parameter for it. So a
 `(statement, proof)` pair that opens a commitment opens it in any transaction,
 against any box carrying that commitment, for anyone who has seen the bytes,
-and the proof must not be trusted to describe its own inputs. Binding the spend
-into the statement needs a zkFOL ABI change rather than a node change, and is
-item 6 in section 6. `[S]`
+and the proof must not be trusted to describe its own inputs. Closing this does
+not need a change to the C entry point, which can keep taking a statement and a
+proof. It needs a change to what the box's 32 bytes commit to, with a matching
+check at the node's call site. It is item 6 in section 6. `[S]`
 
 ### 3.4 Worked size
 
@@ -593,9 +594,18 @@ closed; items 6 and 7 are the ones to read.
    transaction id, no box id, no input index, no outputs, no height. So a
    `(statement, proof)` pair is replayable into any transaction by anyone who
    has seen it, which is front-running in the mempool and permanent reuse
-   against any other box on the same predicate. Closing it needs the spend
-   carried in the statement and therefore a zkFOL ABI change, not a node
-   change. See sections 1.2 and 3.3.
+   against any other box on the same predicate. Closing it does not need a
+   change to the C entry point: `zkfol_verify` can keep taking a statement and
+   a proof. It needs a change to what the box commitment covers, together with
+   a check the node makes at the call site, because the circuit sees only
+   integers and has no transaction context, so the comparison has to happen
+   outside the proof. Writing the spending transaction's id into a public
+   column is not available under the present rule: the digest covers the
+   public columns, which fixes them when the box is created, and the statement
+   travels inside the very transaction whose id it would have to contain. Read
+   against the zkFOL tree at `1f71015` (`lib/zkfol/uair/wire.ex:83`,
+   `native/zkfol_zinc_plus/src/statement.rs:309-315`). See sections 1.2 and
+   3.3. `[S]`
 7. **Nothing bounds the work one verification can ask for.**
    `predicateVerificationCost` reads proof length and nothing else, and the
    cost ceiling is checked after `verifier.verify` has returned
