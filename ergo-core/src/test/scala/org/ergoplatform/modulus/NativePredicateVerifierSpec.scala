@@ -2,7 +2,10 @@ package org.ergoplatform.modulus
 
 import org.ergoplatform.utils.ErgoCorePropertyTest
 
+import org.scalacheck.Gen
+
 import java.io.File
+import java.nio.ByteBuffer
 import java.nio.file.Files
 import scala.util.{Failure, Success}
 
@@ -71,6 +74,83 @@ class NativePredicateVerifierSpec extends ErgoCorePropertyTest {
     val absent = NativePredicateVerifier.loadFrom(new File("/nonexistent/libzkfol_zinc_plus.so"))
     absent.isFailure shouldBe true
     absent.failed.get shouldBe a[IllegalStateException]
+  }
+
+  ///////////////////////////////////////////////////////////
+  //     A statement held to what its own header declares  //
+  ///////////////////////////////////////////////////////////
+
+  // The library reserves a statement's public columns before it reads them, so a
+  // header that declares more than the statement carries is a request to
+  // allocate, and one the process does not survive being refused. These hold the
+  // check that stands in front of it. docs/verifier-boundary.md section 6.1.
+
+  /** A statement of empty sections: the header, six zero counts, and `cells`. */
+  private def shaped(numVars: Long, numPublic: Long, numCols: Long, cells: Int): Array[Byte] =
+    "ZKFS".getBytes("US-ASCII") ++ Array[Byte](1) ++
+      ByteBuffer.allocate(12).putInt(numVars.toInt).putInt(numCols.toInt).putInt(numPublic.toInt).array() ++
+      Array[Byte](0) ++ new Array[Byte](24) ++ new Array[Byte](8 * cells)
+
+  /** The four shapes that took the process down, each forty-two bytes. */
+  private val asksForMoreThanItCarries: Seq[Array[Byte]] = Seq(
+    shaped(numVars = 31, numPublic = 1, numCols = 1, cells = 0),
+    shaped(numVars = 32, numPublic = 1, numCols = 1, cells = 0),
+    shaped(numVars = 32, numPublic = 255, numCols = 255, cells = 0),
+    shaped(numVars = 1, numPublic = 0xffffffffL, numCols = 0xffffffffL, cells = 0))
+
+  property("a statement that declares more cells than it carries does not reach the library") {
+    asksForMoreThanItCarries.foreach { statement =>
+      statement.length shouldBe 42
+      NativePredicateVerifier.carriesItsCells(statement) shouldBe false
+    }
+    // A column of eight cells is sixty-four bytes. The check counts every byte
+    // after the header, the six section counts among them: fifty-six, then sixty-four.
+    NativePredicateVerifier.carriesItsCells(shaped(3, 1, 1, cells = 4)) shouldBe false
+    NativePredicateVerifier.carriesItsCells(shaped(3, 1, 1, cells = 5)) shouldBe true
+    // A cube the library would not read at all, and bytes too short to say.
+    NativePredicateVerifier.carriesItsCells(shaped(0, 0, 1, cells = 0)) shouldBe false
+    NativePredicateVerifier.carriesItsCells(shaped(33, 0, 1, cells = 0)) shouldBe false
+    NativePredicateVerifier.carriesItsCells(shaped(-1, 0, 1, cells = 0)) shouldBe false
+    NativePredicateVerifier.carriesItsCells(shaped(3, 1, 1, cells = 8).take(17)) shouldBe false
+    NativePredicateVerifier.carriesItsCells(Array.emptyByteArray) shouldBe false
+    NativePredicateVerifier.carriesItsCells(null) shouldBe false
+  }
+
+  property("the check is the arithmetic it claims, at every width") {
+    // Against the same sum done where nothing can overflow.
+    // Small enough that the bound is crossed in most cases, with the ends of both
+    // counts mixed in.
+    val shapes = for {
+      numVars <- Gen.oneOf(Gen.choose(1L, 6L), Gen.oneOf(-1L, 0L, 31L, 32L, 33L, 34L))
+      numPublic <- Gen.oneOf(Gen.choose(0L, 6L), Gen.oneOf(0x7fffffffL, 0x80000000L, 0xffffffffL))
+      cells <- Gen.choose(0, 80)
+    } yield (numVars, numPublic, cells)
+
+    forAll(shapes, minSuccessful(2000)) { case (numVars, numPublic, cells) =>
+      val statement = shaped(numVars, numPublic, numPublic, cells)
+      val declared = BigInt(numPublic) * (BigInt(1) << numVars.max(0).toInt) * 8
+      val expected = numVars >= 1 && numVars <= 32 && declared <= BigInt(statement.length - 18)
+      NativePredicateVerifier.carriesItsCells(statement) shouldBe expected
+    }
+  }
+
+  property("a statement that carries every cell it declares still reaches it") {
+    // A statement with no public column declares nothing, so nothing is asked of it.
+    NativePredicateVerifier.carriesItsCells(shaped(3, 0, 7, cells = 0)) shouldBe true
+    NativePredicateVerifier.carriesItsCells(shaped(3, 2, 7, cells = 16)) shouldBe true
+    NativePredicateVerifier.carriesItsCells(shaped(1, 255, 255, cells = 510)) shouldBe true
+    // And the compiler's own statements, which the proofs in ContractVectorsSpec are against.
+    ContractVectors.all.foreach { vector =>
+      NativePredicateVerifier.carriesItsCells(vector.statement) shouldBe true
+    }
+  }
+
+  property("the library is not asked, so the node is still here to answer") {
+    // Without the check each of these aborts the process, and with it this suite.
+    val v = verifier
+    asksForMoreThanItCarries.foreach { statement =>
+      v.verify(ModulusStatement.commitmentOf(statement), statement, Array.fill[Byte](64)(1)) shouldBe false
+    }
   }
 
   property("the library names the rules it applies") {

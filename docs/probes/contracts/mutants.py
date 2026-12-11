@@ -13,6 +13,11 @@ SURVIVED and is a hole in the tests.
   I  ModulusInterpreter.scala   phase 4: the contract path
   P  PredicateProposition.scala phase 4: versions 4 and 5
   M  MempoolProof.scala         phase 4: which versions name a proof by digest
+  V  NativePredicateVerifier.scala  the check in front of the library
+
+Run the V faults without ZKFOL_LIBRARY. With it, a fault that lets a crafted
+statement through does not fail a test: it aborts the JVM, which is the point of
+the check and is reported here as NO RESULT.
 
 The phase 4 faults are run against the stand-in verifier unless ZKFOL_LIBRARY
 names the zkFOL shared object, in which case the real-proof properties run too.
@@ -38,6 +43,7 @@ S = os.path.join(main, "ContractStatement.scala")
 I = os.path.join(main, "ModulusInterpreter.scala")
 P = os.path.join(main, "PredicateProposition.scala")
 M = os.path.join(main, "MempoolProof.scala")
+V = os.path.join(main, "NativePredicateVerifier.scala")
 
 def specs(*names):
     return " ".join("org.ergoplatform.modulus." + n for n in names)
@@ -46,7 +52,8 @@ PHASE2 = specs("ContextDescriptorSpec", "ContextFactsSpec")
 PHASE4 = specs("ContractStatementSpec", "ContractValidationSpec", "ContractVectorsSpec",
                "ModulusPredicateSpec", "ModulusValidationSpec", "MempoolProofSpec",
                "BlockProofsSpec")
-SPECS = {F: PHASE2, D: PHASE2, S: PHASE4, I: PHASE4, P: PHASE4, M: PHASE4}
+SPECS = {F: PHASE2, D: PHASE2, S: PHASE4, I: PHASE4, P: PHASE4, M: PHASE4,
+         V: specs("NativePredicateVerifierSpec")}
 
 muts = [
  ("F1 word bytes little-endian", F, "value = (value << 8) | (bytes(4 * w + i) & 0xffL)", "value = (value << 8) | (bytes(4 * w + 3 - i) & 0xffL)"),
@@ -122,6 +129,13 @@ muts = [
  ("P3 version 5 does not name its proof by digest", P, "version == VersionReferenced || version == VersionContractReferenced", "version == VersionReferenced"),
  ("P4 version 3 is a contract", P, "version == VersionContract || version == VersionContractReferenced", "version >= VersionInlineDeflated"),
  ("M1 the mempool asks after version 2 only", M, "if PredicateProposition.isReferenced(version) &&", "if version == PredicateProposition.VersionReferenced &&"),
+ ("V1 one cell more than fits is let through", V, "numPublic <= (((statement.length - HeaderLength) / CellBytes).toLong >> numVars)", "numPublic <= (((statement.length - HeaderLength) / CellBytes).toLong >> numVars) + 1"),
+ ("V2 a cube of 33 let through", V, "numVars >= 1 && numVars <= MaxNumVars &&", "numVars >= 1 && numVars <= MaxNumVars + 1 &&"),
+ ("V3 a cube of 0 let through", V, "numVars >= 1 && numVars <= MaxNumVars &&", "numVars >= 0 && numVars <= MaxNumVars &&"),
+ ("V4 the column count read as signed", V, "ByteBuffer.wrap(statement, NumPublicOffset, 4).getInt & 0xffffffffL", "ByteBuffer.wrap(statement, NumPublicOffset, 4).getInt.toLong"),
+ ("V5 the cube's height ignored", V, "numPublic <= (((statement.length - HeaderLength) / CellBytes).toLong >> numVars)", "numPublic <= ((statement.length - HeaderLength) / CellBytes).toLong"),
+ ("V6 the header taken as part of the cells", V, "numPublic <= (((statement.length - HeaderLength) / CellBytes).toLong >> numVars)", "numPublic <= ((statement.length / CellBytes).toLong >> numVars)"),
+ ("V7 the column count read where the row count is", V, "private val NumPublicOffset: Int = 13", "private val NumPublicOffset: Int = 9"),
 ]
 
 only = sys.argv[1:]
