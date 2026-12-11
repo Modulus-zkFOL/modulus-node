@@ -19,10 +19,16 @@ ergo {
     # A network holding value names the verifier's id instead, and so does a devnet
     # run with the real verifier: make-configs.sh takes VERIFIER_ID for that.
     predicateVerifierId = "__VERIFIER__"
-    # Contract boxes, proposition versions 4 and 5 (DIVERGENCE row 69). Written by
-    # make-configs.sh from CONTRACTS_FROM, for the nodes it is told to tell. A node
-    # left without the line never reads a contract box.
+    # Contract boxes, proposition versions 4 and 5 (DIVERGENCE row 69), and public
+    # key inputs under rule 312 (row 72). Written by make-configs.sh from
+    # CONTRACTS_FROM, for the nodes it is told to tell. A node left without the
+    # line never reads a contract box.
     __CONTRACTS__
+    # Rule 312 (row 61): from this height an input is a predicate, the protocol's
+    # own, or from the height above a public key. Written by make-configs.sh from
+    # PREDICATE_ONLY_FROM, for every node. Without the line it is off, which is
+    # Ergo's behaviour and what a devnet has had.
+    __PREDICATE_ONLY__
     # Trivial devnet difficulty: every nonce wins, so blocks come at blockInterval.
     initialDifficultyHex = "01"
     epochLength = 16

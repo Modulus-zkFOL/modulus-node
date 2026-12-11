@@ -3,13 +3,16 @@ import io.circe.syntax._
 import org.ergoplatform.http.api.ApiCodecs
 import org.ergoplatform.modifiers.mempool.ErgoTransaction
 import org.ergoplatform.modulus.{BlockProofs, BoxRef, ContextDescriptor, ContextFact, ContextFacts, ModulusInterpreter, ModulusNetworkEncoder, PredicateCommitment, PredicateProposition, ProofCompression, SpendView}
+import org.ergoplatform.modulus.PublicKeyProposition
 import org.ergoplatform.settings.Constants.TrueTree
-import org.ergoplatform.{ErgoBox, ErgoBoxCandidate, ErgoTreePredef, Input, Pay2SAddress}
+import org.ergoplatform.wallet.crypto.ErgoSignature
+import org.ergoplatform.{ErgoBox, ErgoBoxCandidate, ErgoTreePredef, Input, P2PKAddress, Pay2SAddress}
 import scorex.util.encode.Base16
 import sigma.VersionContext
 import sigma.ast.{ByteArrayConstant, ErgoTree, EvaluatedValue, LongArrayConstant, SType}
 import sigma.interpreter.{ContextExtension, ProverResult}
 import sigma.serialization.{ErgoTreeSerializer, ValueSerializer}
+import sigmastate.crypto.DLogProtocol.DLogProverInput
 
 /**
  * Devnet helper for the Modulus end to end flow. Not part of the node.
@@ -68,6 +71,15 @@ import sigma.serialization.{ErgoTreeSerializer, ValueSerializer}
  *       `to=` another address for the payment, `second=` a second vesting box as
  *       input 1 (its proof then `proof2=`), and `self=` which input's facts to
  *       print. `prefix=` is the network, 32 unless said.
+ *
+ *       `key=<secret>` signs the fee box's input with that secret, for a fee box
+ *       that is somebody's and not anyone's: a pay-to-public-key box, which is
+ *       what pays a fee on a chain with rule 312 on (DIVERGENCE row 72). The
+ *       signature is over the transaction with the rule and the descriptor in it.
+ *
+ *   keygen [addressPrefix]
+ *       print a fresh secret, as hex, and the pay-to-public-key address of its key.
+ *       For a devnet's fee payer. The secret is printed, so it is worth nothing.
  */
 object ModulusTx extends ApiCodecs {
 
@@ -207,7 +219,17 @@ object ModulusTx extends ApiCodecs {
             val fields = if (referenced) given.map(p => BlockProofs.proofDigest(p): Array[Byte]) else given
             val proofs = fields.map(ProverResult(_, carried)) :+
               ProverResult(Array.emptyByteArray, ContextExtension.empty)
-            val inputs = spent.zip(proofs).map { case (box, proof) => Input(box.id, proof) }.toIndexedSeq
+            val unsigned = spent.zip(proofs).map { case (box, proof) => Input(box.id, proof) }.toIndexedSeq
+            // The fee box's input is last. With a key it is signed over the whole
+            // transaction less its proofs, which is what sigma verifies against.
+            val inputs = option.get("key") match {
+              case Some(secret) =>
+                require(PublicKeyProposition.matches(feeBox.ergoTree.bytes), "key= is for a pay-to-public-key fee box")
+                val message = ErgoTransaction(unsigned, outputs).messageToSign
+                val signature = ErgoSignature.sign(message, BigInt(secret, 16))
+                unsigned.init :+ Input(feeBox.id, ProverResult(signature, ContextExtension.empty))
+              case None => unsigned
+            }
             val tx = ErgoTransaction(inputs, outputs)
             if (referenced) {
               println(io.circe.Json.obj("transaction" -> tx.asJson,
@@ -216,6 +238,11 @@ object ModulusTx extends ApiCodecs {
               println(tx.asJson.noSpaces)
             }
         }
+
+      case "keygen" :: rest =>
+        val enc = new ModulusNetworkEncoder(rest.headOption.map(_.toByte).getOrElse(ModulusNetworkEncoder.NetworkPrefix))
+        val secret = DLogProverInput.random()
+        println(s"${secret.w.toString(16)} ${P2PKAddress(secret.publicImage)(enc)}")
 
       case other =>
         sys.error(s"unrecognised arguments: ${other.mkString(" ")}")
