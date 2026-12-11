@@ -53,6 +53,18 @@ case class ChainSettings(protocolVersion: Byte,
     */
   def contractsAt(height: Int): Boolean = contractsFromHeight.exists(height >= _)
 
+  /**
+    * Whether rule `txNonPredicateProposition` admits a pay-to-public-key input
+    * at `height`, on a chain where that rule is on.
+    *
+    * The same height as [[contractsAt]], and deliberately not a setting of its
+    * own: until a network names `contractsFromHeight`, everything the contract
+    * work changes about a verdict waits behind that one height, so a network
+    * takes it in one step. Asked through its own name so that the two can be
+    * told apart later without touching who asks. `DIVERGENCE.md` row 72.
+    */
+  def publicKeyInputsAt(height: Int): Boolean = contractsAt(height)
+
   val genesisStateDigest: ADDigest = Base16.decode(genesisStateDigestHex)
     .fold(_ => throw new Error(s"Failed to parse genesisStateDigestHex = $genesisStateDigestHex"), ADDigest @@ _)
 

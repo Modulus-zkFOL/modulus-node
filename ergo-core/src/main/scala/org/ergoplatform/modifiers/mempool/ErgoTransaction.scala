@@ -16,7 +16,7 @@ import org.ergoplatform.nodeView.state.ErgoStateContext
 import org.ergoplatform.sdk.utils.ArithUtils.{addExact, multiplyExact}
 import org.ergoplatform.sdk.wallet.protocol.context.TransactionContext
 import org.ergoplatform.settings.ValidationRules._
-import org.ergoplatform.modulus.{PredicateProposition, ProtocolPropositions}
+import org.ergoplatform.modulus.{PredicateProposition, ProtocolPropositions, PublicKeyProposition}
 import org.ergoplatform.settings.{Algos, ErgoValidationSettings}
 import org.ergoplatform.utils.{BoxUtils, ScorexEncoding}
 import org.ergoplatform.wallet.boxes.ErgoBoxAssetExtractor
@@ -157,9 +157,12 @@ case class ErgoTransaction(override val inputs: IndexedSeq[Input],
       // Modulus. One language for anything a user writes: an input is either locked by a
       // predicate, or is one of the few propositions the protocol spends on its own behalf.
       // See ProtocolPropositions for why that list is not empty and how it is matched.
+      // From the height a chain reads contracts from, a bare public key as well: a box
+      // somebody owns. See PublicKeyProposition.
       .validate(txNonPredicateProposition,
         !predicateOnlyAt(stateContext) ||
           PredicateProposition.parseWhere(contractsAt(stateContext))(box.ergoTree.bytes).isDefined ||
+          (publicKeyInputsAt(stateContext) && PublicKeyProposition.matches(box.ergoTree.bytes)) ||
           ProtocolPropositions(stateContext.chainSettings).permits(box.ergoTree),
         InvalidModifier(s"$id: #$inputIndex is locked by ErgoScript", id, modifierTypeId))
       // Check whether input box script interpreter raised exception
@@ -189,6 +192,14 @@ case class ErgoTransaction(override val inputs: IndexedSeq[Input],
     */
   private def contractsAt(stateContext: ErgoStateContext): Boolean =
     stateContext.chainSettings.contractsAt(stateContext.currentHeight)
+
+  /**
+    * Whether rule `txNonPredicateProposition` admits a pay-to-public-key input at
+    * this height. Below it such an input is locked by ErgoScript like any other,
+    * which is what the rule said of it before `DIVERGENCE.md` row 72.
+    */
+  private def publicKeyInputsAt(stateContext: ErgoStateContext): Boolean =
+    stateContext.chainSettings.publicKeyInputsAt(stateContext.currentHeight)
 
   private def verifyOutput(validationBefore: ValidationState[Long],
                            out: ErgoBox,

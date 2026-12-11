@@ -16,6 +16,7 @@ SURVIVED and is a hole in the tests.
   V  NativePredicateVerifier.scala  the check in front of the library
   G  the height gate: ChainSettings.scala, ErgoTransaction.scala and the two above
   H  Header.scala               the header a script context holds (row 71)
+  K  PublicKeyProposition.scala, and where rule 312 asks it (row 72)
 
 Run the V faults without ZKFOL_LIBRARY. With it, a fault that lets a crafted
 statement through does not fail a test: it aborts the JVM, which is the point of
@@ -50,6 +51,7 @@ core = os.path.abspath(os.path.join(main, ".."))
 C = os.path.join(core, "settings", "ChainSettings.scala")
 T = os.path.join(core, "modifiers", "mempool", "ErgoTransaction.scala")
 H = os.path.join(core, "modifiers", "history", "header", "Header.scala")
+K = os.path.join(main, "PublicKeyProposition.scala")
 
 def specs(*names):
     return " ".join("org.ergoplatform.modulus." + n for n in names)
@@ -60,7 +62,10 @@ PHASE4 = specs("ContractStatementSpec", "ContractValidationSpec", "ContractVecto
                "BlockProofsSpec")
 SPECS = {F: PHASE2, D: PHASE2, S: PHASE4, I: PHASE4, P: PHASE4, M: PHASE4,
          V: specs("NativePredicateVerifierSpec"), C: PHASE4, T: PHASE4,
-         H: specs("ProofsHeaderContextSpec")}
+         H: specs("ProofsHeaderContextSpec"), K: specs("PublicKeyInputSpec")}
+# The K faults sit in three files, two of which other groups share: they all run
+# against the one spec that is about public keys.
+OWNED = specs("PublicKeyInputSpec")
 
 muts = [
  ("F1 word bytes little-endian", F, "value = (value << 8) | (bytes(4 * w + i) & 0xffL)", "value = (value << 8) | (bytes(4 * w + 3 - i) & 0xffL)"),
@@ -156,6 +161,20 @@ muts = [
  ("H1 the header's unparsed bytes dropped on the way to a script context, as upstream has it", H, "unparsedBytes = header.unparsedBytes.toColl", "unparsedBytes = sigma.Colls.emptyColl[Byte]"),
  ("H2 only the tag byte carried over", H, "unparsedBytes = header.unparsedBytes.toColl", "unparsedBytes = header.unparsedBytes.take(1).toColl"),
  ("H3 the commitment carried over without its tag", H, "unparsedBytes = header.unparsedBytes.toColl", "unparsedBytes = header.unparsedBytes.drop(1).toColl"),
+ ("K1 a public key of any length", K, "      propositionBytes.length == Length &&\n", "      propositionBytes.length >= 3 &&\n"),
+ ("K2 a public key one byte short", K, "val Length: Int = 36", "val Length: Int = 35"),
+ ("K3 the header byte not looked at", K, "      propositionBytes(0) == HeaderByte &&\n", ""),
+ ("K4 the constant's type not looked at", K, "      propositionBytes(1) == SigmaPropConstantCode &&\n", ""),
+ ("K5 the statement's opcode not looked at", K, "      propositionBytes(2) == ProveDlogCode\n", "      true\n"),
+ ("K6 a Diffie-Hellman tuple taken for a key", K, "val ProveDlogCode: Byte = 0xcd.toByte", "val ProveDlogCode: Byte = 0xce.toByte"),
+ ("K7 a header with a size field taken for the plain one", K, "val HeaderByte: Byte = 0x00", "val HeaderByte: Byte = 0x08"),
+ ("K8 public keys admitted at any height", T, "(publicKeyInputsAt(stateContext) && PublicKeyProposition.matches(box.ergoTree.bytes)) ||", "PublicKeyProposition.matches(box.ergoTree.bytes) ||"),
+ ("K9 public keys never admitted", T, "(publicKeyInputsAt(stateContext) && PublicKeyProposition.matches(box.ergoTree.bytes)) ||", ""),
+ ("K10 every input admitted from the height", T, "(publicKeyInputsAt(stateContext) && PublicKeyProposition.matches(box.ergoTree.bytes)) ||", "publicKeyInputsAt(stateContext) ||"),
+ ("K11 public keys gated on the rule's own height", T, "stateContext.chainSettings.publicKeyInputsAt(stateContext.currentHeight)", "predicateOnlyAt(stateContext)"),
+ ("K12 public keys on unless a chain says otherwise", C, "def publicKeyInputsAt(height: Int): Boolean = contractsAt(height)", "def publicKeyInputsAt(height: Int): Boolean = true"),
+ ("K13 public keys one block late", C, "def publicKeyInputsAt(height: Int): Boolean = contractsAt(height)", "def publicKeyInputsAt(height: Int): Boolean = contractsAt(height - 1)"),
+ ("K14 public keys one block early", C, "def publicKeyInputsAt(height: Int): Boolean = contractsAt(height)", "def publicKeyInputsAt(height: Int): Boolean = contractsAt(height + 1)"),
 ]
 
 only = sys.argv[1:]
@@ -173,7 +192,8 @@ for name, path, old, new in muts:
         f.write(src.replace(old, new))
     try:
         run = subprocess.run(
-            ["sbt", "-batch", "-Denv=test", "++2.12.20", "ergoCore/testOnly " + SPECS[path]],
+            ["sbt", "-batch", "-Denv=test", "++2.12.20",
+             "ergoCore/testOnly " + (OWNED if name.startswith("K") else SPECS[path])],
             cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
         out = run.stdout
     finally:
