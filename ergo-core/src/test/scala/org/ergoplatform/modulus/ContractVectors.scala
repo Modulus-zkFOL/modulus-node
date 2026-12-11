@@ -1,0 +1,86 @@
+package org.ergoplatform.modulus
+
+import scorex.util.encode.Base16
+
+import java.io.File
+import scala.io.Source
+import scala.util.{Failure, Success, Try}
+
+/**
+  * Contract spends zkFOL built, for the specs that hold the node to them.
+  *
+  * Written by `analysis/contract_vectors.exs` in the zkFOL repository, one record
+  * per line: name, rule, descriptor, commitment, the facts in decimal, the SHA-256
+  * of the statement, and the proof under raw DEFLATE.
+  *
+  *  - `vest-continue`, `vest-continue-later`, `vest-close`: three spends of one
+  *    vesting box, `docs/contracts-design.md` section 8. Their facts are numbers
+  *    standing in for hashes, so no transaction built here has them.
+  *  - `no-facts`: the same relation bound to nothing, the presence alone.
+  *  - `whole-value`: a box whose whole value moves to output 0. Its facts are two
+  *    values, so a test can build the transaction they are true of.
+  */
+object ContractVectors {
+
+  /** More than twice the largest proof here, inflated. */
+  private val Roomy: Int = 1024 * 1024
+
+  final case class Vector(name: String,
+                          rule: Array[Byte],
+                          descriptor: Array[Byte],
+                          commitment: PredicateCommitment,
+                          facts: Seq[Long],
+                          statementDigest: Array[Byte],
+                          deflatedProof: Array[Byte]) {
+
+    /** The proof as the verifier takes it. */
+    lazy val proof: Array[Byte] = ProofCompression.inflate(deflatedProof, Roomy).get
+
+    /** The statement a node assembles for this spend, by the node's own code. */
+    lazy val statement: Array[Byte] =
+      ContractStatement.assemble(rule, ContractStatement.shapeOf(rule).get, facts.toArray)
+  }
+
+  private def hex(s: String): Array[Byte] = Base16.decode(s).get
+
+  lazy val all: Seq[Vector] = {
+    // Not Source.fromResource, which arrived in 2.12 and this module builds to 2.11
+    val source = Source.fromInputStream(
+      getClass.getResourceAsStream("/modulus/contract-vectors.txt"), "UTF-8")
+    try {
+      source.getLines().filter(_.trim.nonEmpty).map { line =>
+        val Array(name, rule, descriptor, commitment, facts, statement, proof) = line.trim.split(" ")
+        Vector(name, hex(rule), hex(descriptor), PredicateCommitment.fromBytes(hex(commitment)).get,
+          facts.split(",").map(_.toLong).toList, hex(statement), hex(proof))
+      }.toList
+    } finally source.close()
+  }
+
+  def named(name: String): Vector = all.find(_.name == name).get
+
+  /** The three spends of the vesting box. */
+  lazy val vesting: Seq[Vector] = all.filter(_.name.startsWith("vest-"))
+
+  /** The zkFOL shared object, where a run names one:
+    *
+    * {{{
+    *   ZKFOL_LIBRARY=<zkfol>/native/zkfol_zinc_plus/target/release/libzkfol_zinc_plus.so
+    * }}}
+    *
+    * `None` where it is unset or not a file, and a spec then cancels the cases
+    * that need a real verifier and does not pass them.
+    */
+  lazy val library: Option[Try[NativePredicateVerifier]] =
+    sys.env.get("ZKFOL_LIBRARY").map(new File(_)).filter(_.isFile)
+      .map(NativePredicateVerifier.loadFrom)
+
+  /** What to say when a case needs the library and has none. */
+  val NoLibrary: String = "ZKFOL_LIBRARY is unset or not a file"
+
+  /** The loaded verifier, the reason there is none, or the reason it would not load. */
+  def nativeVerifier: Either[String, NativePredicateVerifier] = library match {
+    case None => Left(NoLibrary)
+    case Some(Success(loaded)) => Right(loaded)
+    case Some(Failure(e)) => throw new IllegalStateException("cannot load ZKFOL_LIBRARY", e)
+  }
+}

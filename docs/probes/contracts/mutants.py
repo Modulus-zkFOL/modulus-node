@@ -1,19 +1,28 @@
 #!/usr/bin/env python3
 """Put one fault at a time into the contract code and see whether the tests notice.
 
-Each entry below is a single-line change to ContextFacts.scala (F) or
-ContextDescriptor.scala (D) that makes the code wrong in a way that matters:
-a byte order, a bound, a type check, a refusal. For each one this writes the
-change, runs ContextDescriptorSpec and ContextFactsSpec, records which
-properties failed, and puts the file back. A fault that no property catches is
-reported as SURVIVED and is a hole in the tests.
+Each entry below is a single-line change that makes the code wrong in a way
+that matters: a byte order, a bound, a type check, a refusal. For each one this
+writes the change, runs the specs that should notice, records which properties
+failed, and puts the file back. A fault that no property catches is reported as
+SURVIVED and is a hole in the tests.
+
+  F  ContextFacts.scala         phase 2: what a descriptor evaluates to
+  D  ContextDescriptor.scala    phase 2: the descriptor's bytes
+  S  ContractStatement.scala    phase 4: the commitment, the header, the assembly
+  I  ModulusInterpreter.scala   phase 4: the contract path
+  P  PredicateProposition.scala phase 4: versions 4 and 5
+  M  MempoolProof.scala         phase 4: which versions name a proof by digest
+
+The phase 4 faults are run against the stand-in verifier unless ZKFOL_LIBRARY
+names the zkFOL shared object, in which case the real-proof properties run too.
 
 Run from anywhere, with sbt and a JDK on the PATH (`. ./env8.sh` at the root):
 
     python3 docs/probes/contracts/mutants.py          # all of them, about a minute each
     python3 docs/probes/contracts/mutants.py F19 D1   # only those whose name starts so
 
-It edits two source files in place and restores each after its run. Do not
+It edits source files in place and restores each after its run. Do not
 interrupt it between the two, and check `git status` if you do.
 """
 import os
@@ -25,7 +34,19 @@ root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")
 main = os.path.join(root, "ergo-core", "src", "main", "scala", "org", "ergoplatform", "modulus")
 F = os.path.join(main, "ContextFacts.scala")
 D = os.path.join(main, "ContextDescriptor.scala")
-SPECS = "org.ergoplatform.modulus.ContextDescriptorSpec org.ergoplatform.modulus.ContextFactsSpec"
+S = os.path.join(main, "ContractStatement.scala")
+I = os.path.join(main, "ModulusInterpreter.scala")
+P = os.path.join(main, "PredicateProposition.scala")
+M = os.path.join(main, "MempoolProof.scala")
+
+def specs(*names):
+    return " ".join("org.ergoplatform.modulus." + n for n in names)
+
+PHASE2 = specs("ContextDescriptorSpec", "ContextFactsSpec")
+PHASE4 = specs("ContractStatementSpec", "ContractValidationSpec", "ContractVectorsSpec",
+               "ModulusPredicateSpec", "ModulusValidationSpec", "MempoolProofSpec",
+               "BlockProofsSpec")
+SPECS = {F: PHASE2, D: PHASE2, S: PHASE4, I: PHASE4, P: PHASE4, M: PHASE4}
 
 muts = [
  ("F1 word bytes little-endian", F, "value = (value << 8) | (bytes(4 * w + i) & 0xffL)", "value = (value << 8) | (bytes(4 * w + 3 - i) & 0xffL)"),
@@ -64,6 +85,43 @@ muts = [
  ("D14 count byte read signed", D, "val count = bytes(Magic.length + 1) & MaxU8", "val count = bytes(Magic.length + 1).toInt"),
  ("D15 data input written as output", D, "case BoxRef.DataInput(index) =>\n        out.write(Ref.DataInput)", "case BoxRef.DataInput(index) =>\n        out.write(Ref.Output)"),
  ("D16 a 256th fact accepted", D, "facts.length > MaxFacts ||", "facts.length > MaxFacts + 1 ||"),
+ ("S1 commitment tag is the statement's", S, 'private val Tag: Array[Byte] = "ZKFC".getBytes(StandardCharsets.US_ASCII)', 'private val Tag: Array[Byte] = "ZKFS".getBytes(StandardCharsets.US_ASCII)'),
+ ("S2 commitment tag version moved", S, "private val TagVersion: Byte = 1", "private val TagVersion: Byte = 2"),
+ ("S3 rule length not hashed", S, "Sha256(Tag ++ Array(TagVersion) ++ length ++ rule ++ descriptor)", "Sha256(Tag ++ Array(TagVersion) ++ rule ++ descriptor)"),
+ ("S4 descriptor hashed before the rule", S, "Sha256(Tag ++ Array(TagVersion) ++ length ++ rule ++ descriptor)", "Sha256(Tag ++ Array(TagVersion) ++ length ++ descriptor ++ rule)"),
+ ("S5 rule length little-endian", S, "val length = ByteBuffer.allocate(4).putInt(rule.length).array()", "val length = ByteBuffer.allocate(4).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(rule.length).array()"),
+ ("S6 commitment not compared", S, "commitment == commitmentOf(rule, descriptor)", "commitmentOf(rule, descriptor) != null"),
+ ("S7 num_vars read where num_cols is", S, "private val NumVarsOffset: Int = 5", "private val NumVarsOffset: Int = 9"),
+ ("S8 num_public read where num_cols is", S, "private val NumPublicOffset: Int = 13", "private val NumPublicOffset: Int = 9"),
+ ("S9 cell width not checked", S, "rule(StatementMagic.length) != StatementVersion || rule(WidthOffset) != WidthI64) {", "rule(StatementMagic.length) != StatementVersion) {"),
+ ("S10 statement version not checked", S, "rule(StatementMagic.length) != StatementVersion || rule(WidthOffset) != WidthI64) {", "rule(WidthOffset) != WidthI64) {"),
+ ("S11 statement magic not checked", S, "if (rule == null || rule.length < HeaderLength || !startsWithMagic(rule) ||", "if (rule == null || rule.length < HeaderLength ||"),
+ ("S12 a cube of 33 accepted", S, "if (numVars < 1 || numVars > MaxNumVars ||", "if (numVars < 1 || numVars > MaxNumVars + 1 ||"),
+ ("S13 a cube of 0 accepted", S, "if (numVars < 1 || numVars > MaxNumVars ||", "if (numVars < 0 || numVars > MaxNumVars ||"),
+ ("S14 no public column accepted", S, "numPublic < 1 || numPublic > ContextDescriptor.MaxFacts) {", "numPublic < 0 || numPublic > ContextDescriptor.MaxFacts) {"),
+ ("S15 a 256th public column accepted", S, "numPublic < 1 || numPublic > ContextDescriptor.MaxFacts) {", "numPublic < 1 || numPublic > ContextDescriptor.MaxFacts + 1) {"),
+ ("S16 a column one cell short", S, "def cellsPerColumn: Long = 1L << numVars", "def cellsPerColumn: Long = (1L << numVars) - 1"),
+ ("S17 cells little-endian", S, "val out = ByteBuffer.allocate(Math.toIntExact(lengthOf(rule, shape)))", "val out = ByteBuffer.allocate(Math.toIntExact(lengthOf(rule, shape))).order(java.nio.ByteOrder.LITTLE_ENDIAN)"),
+ ("S18 columns written last fact first", S, "out.putLong(facts(column))", "out.putLong(facts(facts.length - 1 - column))"),
+ ("S19 header one byte short accepted", S, "private val HeaderLength: Int = 18", "private val HeaderLength: Int = 17"),
+ ("I1 a contract box answered as a statement box", I, "case Some(bytes) if PredicateProposition.isContract(version) =>", "case Some(bytes) if false =>"),
+ ("I2 commitment not checked", I, "if (!ContractStatement.pins(commitment, rule, descriptorBytes)) {", "if (false) {"),
+ ("I3 fact count not held to the rule's columns", I, "if shape.numPublic == descriptor.facts.length", "if shape.numPublic >= 0"),
+ ("I4 statement not held to what a block can pay for", I, "if ContractStatement.lengthOf(rule, shape) <= affordableProofBytes", "if ContractStatement.lengthOf(rule, shape) >= 0"),
+ ("I5 limit off by one", I, "if ContractStatement.lengthOf(rule, shape) <= affordableProofBytes", "if ContractStatement.lengthOf(rule, shape) < affordableProofBytes"),
+ ("I6 statement bytes not charged", I, "(ok, ModulusInterpreter.contractVerificationCost(proof.length, bytes.length))", "(ok, ModulusInterpreter.predicateVerificationCost(proof.length))"),
+ ("I7 verifier handed the box's commitment", I, "predicateVerifier.verify(ModulusStatement.commitmentOf(bytes), bytes, proof)", "predicateVerifier.verify(commitment, bytes, proof)"),
+ ("I8 descriptor read from variable 0", I, "bytesOf(values, ContextDescriptorVarId)", "bytesOf(values, PublicInputsVarId)"),
+ ("I9 descriptor variable moved", I, "val ContextDescriptorVarId: Byte = 1", "val ContextDescriptorVarId: Byte = 2"),
+ ("I10 a contract takes a raw proof", I, "case PredicateProposition.VersionInlineDeflated | PredicateProposition.VersionContract =>", "case PredicateProposition.VersionContract => Some(proof)\n      case PredicateProposition.VersionInlineDeflated =>"),
+ ("I11 self is always input 0", I, "ContextFacts.of(descriptor, SpendView.of(context)))", "ContextFacts.of(descriptor, SpendView.of(context).copy(selfIndex = 0)))"),
+ ("I12 statement cost rounded down", I, "math.ceil(statementBytes.toDouble / BytesPerCostUnit).toLong", "statementBytes.toLong / BytesPerCostUnit"),
+ ("I13 a referenced proof not checked against its digest", I, "java.util.Arrays.equals(BlockProofs.proofDigest(bytes), proof)", "bytes != null"),
+ ("P1 version 4 renumbered", P, "val VersionContract: Byte = 0x04.toByte", "val VersionContract: Byte = 0x06.toByte"),
+ ("P2 version 5 is not a contract", P, "version == VersionContract || version == VersionContractReferenced", "version == VersionContract"),
+ ("P3 version 5 does not name its proof by digest", P, "version == VersionReferenced || version == VersionContractReferenced", "version == VersionReferenced"),
+ ("P4 version 3 is a contract", P, "version == VersionContract || version == VersionContractReferenced", "version >= VersionInlineDeflated"),
+ ("M1 the mempool asks after version 2 only", M, "if PredicateProposition.isReferenced(version) &&", "if version == PredicateProposition.VersionReferenced &&"),
 ]
 
 only = sys.argv[1:]
@@ -81,7 +139,7 @@ for name, path, old, new in muts:
         f.write(src.replace(old, new))
     try:
         run = subprocess.run(
-            ["sbt", "-batch", "-Denv=test", "++2.12.20", "ergoCore/testOnly " + SPECS],
+            ["sbt", "-batch", "-Denv=test", "++2.12.20", "ergoCore/testOnly " + SPECS[path]],
             cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
         out = run.stdout
     finally:

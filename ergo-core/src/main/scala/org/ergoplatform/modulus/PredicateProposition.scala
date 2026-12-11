@@ -55,7 +55,8 @@ object PredicateProposition {
   val Marker: Byte = 0xBC.toByte
 
   /** Proposition format version, distinct from the ErgoTree language version in
-    * the header. It governs where the spender's proof lives.
+    * the header. It governs where the spender's proof lives, and what the 32
+    * bytes commit to.
     *
     *  - [[VersionInline]]: the input's spending proof field holds the proof.
     *    Simple, but capped at 65535 bytes by `ProverResult`'s length prefix, and
@@ -77,14 +78,41 @@ object PredicateProposition {
     *
     * Deflated is the one to reach for while proofs fit it. Referenced is the one
     * that scales past the field entirely, and needs the block's proofs section
-    * to be carried, which is not yet wired end to end. */
+    * to be carried, which is not yet wired end to end.
+    *
+    * Those three lock a box to a statement the spender brings whole. The last
+    * two lock it to a contract: the 32 bytes commit to a rule and to a context
+    * descriptor, and the node writes the statement's public columns itself from
+    * the spending transaction. See [[ContractStatement]].
+    *
+    *  - [[VersionContract]]: a contract, its proof carried as
+    *    [[VersionInlineDeflated]] carries one.
+    *  - [[VersionContractReferenced]]: a contract, its proof carried as
+    *    [[VersionReferenced]] carries one.
+    *
+    * There is no contract version with a raw inline proof. Deflating takes
+    * nothing from a proof that it needs, and a third carriage would be one more
+    * decoder on the spend path. */
   val VersionInline: Byte = 0x01.toByte
   val VersionReferenced: Byte = 0x02.toByte
   val VersionInlineDeflated: Byte = 0x03.toByte
+  val VersionContract: Byte = 0x04.toByte
+  val VersionContractReferenced: Byte = 0x05.toByte
 
   /** Versions this node will parse. */
   val KnownVersions: Set[Byte] =
-    Set(VersionInline, VersionReferenced, VersionInlineDeflated)
+    Set(VersionInline, VersionReferenced, VersionInlineDeflated,
+      VersionContract, VersionContractReferenced)
+
+  /** Whether a box of this version is a contract: locked to a rule and a context
+    * descriptor, with a statement the node assembles. */
+  def isContract(version: Byte): Boolean =
+    version == VersionContract || version == VersionContractReferenced
+
+  /** Whether a spend of this version names its proof by digest and leaves the
+    * bytes to the block's [[BlockProofs]] section. */
+  def isReferenced(version: Byte): Boolean =
+    version == VersionReferenced || version == VersionContractReferenced
 
   /** Default for newly created propositions. */
   val Version: Byte = VersionInline
