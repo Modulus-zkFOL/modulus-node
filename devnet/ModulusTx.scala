@@ -2,13 +2,14 @@ import io.circe.parser.parse
 import io.circe.syntax._
 import org.ergoplatform.http.api.ApiCodecs
 import org.ergoplatform.modifiers.mempool.ErgoTransaction
-import org.ergoplatform.modulus.{BlockProofs, ModulusInterpreter, ModulusNetworkEncoder, PredicateCommitment, PredicateProposition, ProofCompression}
+import org.ergoplatform.modulus.{BlockProofs, BoxRef, ContextDescriptor, ContextFact, ContextFacts, ModulusInterpreter, ModulusNetworkEncoder, PredicateCommitment, PredicateProposition, ProofCompression, SpendView}
+import org.ergoplatform.settings.Constants.TrueTree
 import org.ergoplatform.{ErgoBox, ErgoBoxCandidate, ErgoTreePredef, Input, Pay2SAddress}
 import scorex.util.encode.Base16
 import sigma.VersionContext
-import sigma.ast.ByteArrayConstant
+import sigma.ast.{ByteArrayConstant, ErgoTree, EvaluatedValue, LongArrayConstant, SType}
 import sigma.interpreter.{ContextExtension, ProverResult}
-import sigma.serialization.ErgoTreeSerializer
+import sigma.serialization.{ErgoTreeSerializer, ValueSerializer}
 
 /**
  * Devnet helper for the Modulus end to end flow. Not part of the node.
@@ -34,6 +35,39 @@ import sigma.serialization.ErgoTreeSerializer
  *       transaction, for `POST /transactions`. Reading the version off the box
  *       is the only way to get this right: the same proof hex means a different
  *       input field for each.
+ *
+ * Contract boxes, proposition versions 4 and 5 (docs/contracts-design.md):
+ *
+ *   scripthash <address> [addressPrefix]
+ *       print the script fact of a box locked by that address, as 64 hex digits:
+ *       what a rule that names a beneficiary carries as eight constants.
+ *
+ *   longs <n> [n ...]
+ *       print the register value `Coll[Long](n, ...)` as the wallet's payment API
+ *       takes one, for a vesting box's `R4`.
+ *
+ *   true-address [addressPrefix]
+ *       print the address of the script anyone may spend. A box there pays the fee
+ *       of a contract spend, which the vesting rule does not let its own box pay.
+ *
+ *   vest facts <continue|close> <vestBoxJson> <feeBoxJson> <payeeAddress> <cap>
+ *        <period> <height> <descriptorHex> [key=value ...]
+ *       print the facts the node will derive for the vesting box in the
+ *       transaction of docs/contracts-design.md section 8.3: presence first, comma
+ *       separated, which is what `devnet/vesting.exs` proves at.
+ *
+ *   vest tx <the same arguments> rule=<hex> proof=<proof hex>
+ *       print that transaction. For a version 4 box the proof is the deflated one
+ *       and what is printed goes to `POST /transactions`. For a version 5 box it
+ *       is the raw one, the input names it by digest, and what is printed is the
+ *       `POST /transactions/withProofs` body.
+ *
+ *       Either takes overrides, which exist to build the transactions the rule
+ *       must refuse: `pay=` what the payment output holds where the rule says the
+ *       cap, `keep=` what goes back under the rule where the rule says the rest,
+ *       `to=` another address for the payment, `second=` a second vesting box as
+ *       input 1 (its proof then `proof2=`), and `self=` which input's facts to
+ *       print. `prefix=` is the network, 32 unless said.
  */
 object ModulusTx extends ApiCodecs {
 
@@ -104,8 +138,101 @@ object ModulusTx extends ApiCodecs {
           println(tx.asJson.noSpaces)
         }
 
+      case "scripthash" :: address :: rest =>
+        val enc = new ModulusNetworkEncoder(rest.headOption.map(_.toByte).getOrElse(ModulusNetworkEncoder.NetworkPrefix))
+        println(Base16.encode(scriptHash(enc.fromString(address).get.script)))
+
+      case "longs" :: numbers if numbers.nonEmpty =>
+        println(Base16.encode(ValueSerializer.serialize(LongArrayConstant(numbers.map(_.toLong).toArray))))
+
+      case "true-address" :: rest =>
+        val enc = new ModulusNetworkEncoder(rest.headOption.map(_.toByte).getOrElse(ModulusNetworkEncoder.NetworkPrefix))
+        println(Pay2SAddress(TrueTree)(enc).toString)
+
+      case "vest" :: mode :: branch :: vestJson :: feeJson :: payee :: cap :: period :: height ::
+        descriptor :: options if Set("facts", "tx")(mode) && Set("continue", "close")(branch) =>
+        val option = options.map(_.split("=", 2)).collect { case Array(k, v) => k -> v }.toMap
+        val enc = new ModulusNetworkEncoder(option.get("prefix").map(_.toByte).getOrElse(ModulusNetworkEncoder.NetworkPrefix))
+        val vest = boxOf(vestJson)
+        val feeBox = boxOf(feeJson)
+        val second = option.get("second").map(boxOf)
+        val at = height.toInt
+        val fee = 1000000L // 0.001 Erg, the node's minimalFeeAmount
+
+        // Section 8.3. The payment is tagged with the id of the box it answers to,
+        // and the remainder carries the next height where this box carried this one.
+        val tag: Map[ErgoBox.NonMandatoryRegisterId, EvaluatedValue[_ <: SType]] =
+          Map(ErgoBox.R4 -> ByteArrayConstant(vest.id))
+        val paidTo = enc.fromString(option.getOrElse("to", payee)).get.script
+        val shaped: Seq[ErgoBoxCandidate] = branch match {
+          case "continue" =>
+            val pay = option.get("pay").map(_.toLong).getOrElse(cap.toLong)
+            val keep = option.get("keep").map(_.toLong).getOrElse(vest.value - pay)
+            val next = vest.additionalRegisters(ErgoBox.R4) match {
+              case LongArrayConstant(heights) => heights(0)
+              case other => sys.error(s"the vesting box's R4 is not Coll[Long]: $other")
+            }
+            Seq(
+              new ErgoBoxCandidate(keep, vest.ergoTree, at, additionalRegisters =
+                Map(ErgoBox.R4 -> LongArrayConstant(Array(next + period.toLong)))),
+              new ErgoBoxCandidate(pay, paidTo, at, additionalRegisters = tag))
+          case _ =>
+            val pay = option.get("pay").map(_.toLong).getOrElse(vest.value)
+            Seq(new ErgoBoxCandidate(pay, paidTo, at, additionalRegisters = tag))
+        }
+        // Whatever the shaped outputs do not hold goes back to the fee box's script,
+        // so every transaction built here keeps Ergo's own rules and is refused, if
+        // it is refused, by the vesting rule alone.
+        val spent = Seq(vest) ++ second ++ Seq(feeBox)
+        val change = spent.map(_.value).sum - shaped.map(_.value).sum - fee
+        val outputs = (shaped ++ Seq(
+          new ErgoBoxCandidate(fee, ErgoTreePredef.feeProposition(720), at),
+          new ErgoBoxCandidate(change, feeBox.ergoTree, at))).toIndexedSeq
+
+        val described = ContextDescriptor.parse(hex(descriptor))
+          .getOrElse(sys.error("that is not a context descriptor"))
+        mode match {
+          case "facts" =>
+            val self = option.get("self").map(_.toInt).getOrElse(0)
+            println(ContextFacts.of(described, SpendView(self, spent.toIndexedSeq, IndexedSeq.empty, outputs)).mkString(","))
+          case _ =>
+            val carried = ContextExtension(Map[Byte, EvaluatedValue[_ <: SType]](
+              ModulusInterpreter.PublicInputsVarId -> ByteArrayConstant(hex(option("rule"))),
+              ModulusInterpreter.ContextDescriptorVarId -> ByteArrayConstant(hex(descriptor))))
+            // A version 5 box names its proof by digest and the proof travels beside
+            // the transaction, as for version 2 in `spend`. The box decides.
+            val referenced = PredicateProposition.parseVersioned(vest.ergoTree.bytes)
+              .exists { case (_, v) => PredicateProposition.isReferenced(v) }
+            val given = Seq(Some(option("proof")), second.map(_ => option("proof2"))).flatten.map(hex)
+            val fields = if (referenced) given.map(p => BlockProofs.proofDigest(p): Array[Byte]) else given
+            val proofs = fields.map(ProverResult(_, carried)) :+
+              ProverResult(Array.emptyByteArray, ContextExtension.empty)
+            val inputs = spent.zip(proofs).map { case (box, proof) => Input(box.id, proof) }.toIndexedSeq
+            val tx = ErgoTransaction(inputs, outputs)
+            if (referenced) {
+              println(io.circe.Json.obj("transaction" -> tx.asJson,
+                "proofs" -> given.map(Base16.encode).distinct.asJson).noSpaces)
+            } else {
+              println(tx.asJson.noSpaces)
+            }
+        }
+
       case other =>
         sys.error(s"unrecognised arguments: ${other.mkString(" ")}")
     }
+  }
+
+  /** A box as the node's API prints one, or that JSON in a file named `@path`. */
+  private def boxOf(json: String): ErgoBox =
+    parse(if (json.startsWith("@")) read(json.drop(1)) else json).flatMap(_.as[ErgoBox])
+      .fold(e => sys.error(s"cannot read a box: $e"), identity)
+
+  /** The script fact of a box under `tree`, by the node's own definition and not a
+    * copy of it: the eight words `ContextFacts` yields for such an output, joined. */
+  private def scriptHash(tree: ErgoTree): Array[Byte] = {
+    val words = ContextDescriptor.of((0 until 8).map(ContextFact.Script(BoxRef.Output(0), _))).get
+    val output = new ErgoBoxCandidate(1L, tree, 0)
+    ContextFacts.of(words, SpendView(0, IndexedSeq.empty, IndexedSeq.empty, IndexedSeq(output)))
+      .flatMap(word => java.nio.ByteBuffer.allocate(4).putInt(word.toInt).array())
   }
 }
