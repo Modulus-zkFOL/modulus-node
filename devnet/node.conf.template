@@ -14,10 +14,15 @@ ergo {
     protocolVersion = 4
     # Modulus's own network. See DIVERGENCE row 25 and ModulusNetworkEncoder.
     addressPrefix = 32
-    # Devnet only. Every node here loads the same generated vectors file, but
-    # nothing checks that, so the chain accepts whatever each node registered.
-    # A network holding value names the verifier's id instead.
-    predicateVerifierId = "unchecked"
+    # "unchecked" is devnet only: every node loads the same generated vectors file,
+    # but nothing checks that, so the chain accepts whatever each node registered.
+    # A network holding value names the verifier's id instead, and so does a devnet
+    # run with the real verifier: make-configs.sh takes VERIFIER_ID for that.
+    predicateVerifierId = "__VERIFIER__"
+    # Contract boxes, proposition versions 4 and 5 (DIVERGENCE row 69). Written by
+    # make-configs.sh from CONTRACTS_FROM, for the nodes it is told to tell. A node
+    # left without the line never reads a contract box.
+    __CONTRACTS__
     # Trivial devnet difficulty: every nonce wins, so blocks come at blockInterval.
     initialDifficultyHex = "01"
     epochLength = 16
