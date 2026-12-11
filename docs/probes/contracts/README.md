@@ -104,3 +104,26 @@ java -cp "/some/dir:$JAR" HeaderId header.json
 The devnet run itself is `devnet/vesting-e2e.sh`, described in
 `docs/contracts-devnet-run.md`.
 
+## After phase 5: the fix for the header, on its own branch
+
+`mutants.py` carries group H, three faults in `Header.toSigma`, the first of
+them the line as upstream has it. They run against `ProofsHeaderContextSpec`
+alone and need no library:
+
+```sh
+python3 docs/probes/contracts/mutants.py H
+```
+
+`restart-after-proofs-block.sh` takes a devnet that `devnet/vesting-e2e.sh` ran
+in to its end, which on a tree without the fix is a devnet stopped at its first
+proofs block, and restarts it on a jar that has the fix: node 1 first, with
+node 2 still on the old jar to see what a node without the fix does with the
+next block, then node 2 from nothing. It spends the version 5 box the stopped
+run left, for a second proofs block, and prints both proofs headers through
+`HeaderId` on each jar.
+
+```sh
+export ZKFOL=/home/user/zkfol ZKFOL_LIBRARY=$LIB PROBE=/some/dir   # where HeaderId was compiled
+bash docs/probes/contracts/restart-after-proofs-block.sh $BASE $FIXED_JAR $UNFIXED_JAR
+```
+

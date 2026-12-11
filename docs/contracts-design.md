@@ -12,9 +12,10 @@ height a chain names in `contractsFromHeight` and not before (row 69, decision
 10). Phase 5 is the vesting rule end to end on a devnet, with its refusals
 (`docs/contracts-devnet-run.md`, section 9.6). It also found that a block which
 carries a proofs section stops the chain, which is not in the contract code and
-is decision 12. Sections 9.1 to 9.6 are measured on the code as built, the rest
-of section 9 on prototypes that ran outside both trees. The scripts behind both
-are in `docs/probes/contracts/`.
+is decision 12. This branch, `claude/header-proofs-id`, carries the fix for that
+and nothing else beyond phase 5. Sections 9.1 to 9.6 are measured on the code
+as built, the rest of section 9 on prototypes that ran outside both trees. The
+scripts behind both are in `docs/probes/contracts/`.
 
 Evidence labels, as everywhere in this repository: `[E]` executed in this
 session, `[S]` read from source at the pinned commits, `[A]` argued or inferred.
@@ -994,7 +995,7 @@ Found in phase 5, and not part of this design (decision 12):
 | # | Area | Divergence | Consensus-affecting |
 |---|---|---|---|
 | 70 | latent defect | A block that carries a proofs section stops the chain: its header reaches a script context without its `unparsedBytes`, so with another id. Recorded, not fixed | yes, liveness |
-| 71 | consensus fix | `Header.toSigma` passes the header's `unparsedBytes`. Proposed on a branch of its own, `claude/header-proofs-id` | yes |
+| 71 | consensus fix | `Header.toSigma` passes the header's `unparsedBytes`. Written on a branch of its own, `claude/header-proofs-id`, and closes row 70 there | yes |
 
 Approved and not yet written. Each is written in the phase that builds it, and
 the numbers moved up by four when rows 68 to 71 were taken:
@@ -1190,4 +1191,8 @@ Put to the project owner with the first draft and answered on 2026-12-11 with
     usable for exactly one block, and so is version 2. The fix is one line,
     built on a branch of its own after phase 5, `claude/header-proofs-id`, as
     row 71. It changes what a script context holds for such a header, so
-    whether to take it is the owner's.
+    whether to take it is the owner's. On that branch: the stopped devnet,
+    restarted on a jar with the fix, went on from the block it had stopped at
+    and through a second proofs block, and a node left on the old jar refused
+    the first block after the first (`docs/contracts-devnet-run.md` section
+    12).

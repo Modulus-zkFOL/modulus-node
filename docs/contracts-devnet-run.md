@@ -330,9 +330,9 @@ two ids for any header a node serves).
 
 **Not fixed in phase 5.** It is recorded as row 70 of `DIVERGENCE.md`. The fix
 is to pass the header's own bytes, one line. It changes what a script context
-holds, so it is not folded into this phase: it is on a branch of its own,
-`claude/header-proofs-id`, for the owner to take or leave, and what was run
-there is recorded there.
+holds, so it is not folded into phase 5: it is on a branch of its own,
+`claude/header-proofs-id`, for the owner to take or leave. This copy of the
+document is on that branch, and section 12 is what was run there.
 
 ## 10. Measured
 
@@ -356,9 +356,9 @@ node's.
 
 ## 11. What this run does not show
 
-- **A second block with a proofs section.** One was mined and the chain
-  stopped. Everything about version 5 after its first block is unseen on this
-  tree.
+- **A second block with a proofs section, on the tree of phase 5.** One was
+  mined and the chain stopped. With the fix a second was mined and the chain
+  went on (section 12). Beyond those two blocks version 5 is unseen.
 - **A node built from `main` beside these.** Node 3 is this jar without the
   setting. Row 69's claim about a node without the code rests on the unit tests
   and on node 3 behaving as that claim predicts. No such node was run.
@@ -384,3 +384,51 @@ refusal below the height was for an input it had not yet received, since it
 runs behind node 1. The script now waits until node 2 holds the box before
 asking, and the third run, with that script unchanged from start to end, is the
 one recorded.
+
+## 12. The stopped chain, restarted with the fix
+
+On branch `claude/header-proofs-id` only. `[E]` throughout: the output of
+`docs/probes/contracts/restart-after-proofs-block.sh` and a step done by hand
+after it, both in `docs/devnet-evidence/contracts-header-fix-restart.txt`.
+
+The devnet of this document was left as it stopped, at block 1057, with its
+nodes down. Two jars: the one the run used, built at `ef95307`, and one built
+by `sbt "++2.12.20" assembly` at `8b817af`, the commit that changes
+`Header.toSigma` (`DIVERGENCE.md` row 71). The same machine, JVM, compiler and
+verifier library as section 2.
+
+| Step | Seen |
+|---|---|
+| Node 1 restarted on the fixed jar | builds block 1058 and goes on |
+| Node 2 restarted on the unfixed jar, beside it | stays at 1057 and refuses block 1058 |
+| Node 2 emptied and restarted on the fixed jar | syncs from nothing through 1057 and past it, and has node 1's blocks at 1057 and 1058 |
+| The remainder of C closed, proof beside the transaction, sent to node 2 | mined in block 1134 with a second proofs section; node 2 took it; the payment holds the box's 0.2 ERG and its tag |
+| After that block | the chain goes on: node 1 at 1160 and node 2 at 1144 when read |
+| The headers of 1057 and 1134 through `Header.toSigma` | their own ids on the fixed jar, other ids on the unfixed one |
+| An ordinary payment from node 1's wallet | a transaction id, where the stopped chain gave a refusal |
+| By hand: node 3 emptied, told the height, started on the unfixed jar | syncs from nothing to 1057 and stops there while nodes 1 and 2 pass 1250 |
+
+16 checks, 16 as expected.
+
+The two rows on the unfixed jar are what section 9 could only read from source:
+a node that validates and does not mine is stopped by the same line. Node 3's
+log for block 1058:
+
+```
+Error while applying full block with header d988034e..., reason:
+org.ergoplatform.validation.MalformedModifierError: Missed data boxes: requirement failed:
+preHeader.parentId should be id of the best header
+```
+
+The words "Missed data boxes" are the label of the step the exception surfaced
+in. The requirement is the one that stopped the miner.
+
+So the fix is also a fork, in one place: the block after one with a proofs
+section. A node without it cannot follow a chain past that block. On a network
+that has never mined a referenced proof, nodes with and without it agree about
+every block.
+
+What this does not show: a chain that carries proofs sections for long, more
+than two of them, or two in neighbouring blocks; a reorganisation across one;
+and the fix on any network but this devnet. The spec on the branch,
+`ProofsHeaderContextSpec`, covers the block after and the block after that.
