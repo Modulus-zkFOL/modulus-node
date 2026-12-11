@@ -683,6 +683,15 @@ no verdict. Or in the node, in front of the library: refuse a statement shorter
 than the cells its own header declares, which the library would refuse anyway
 once it had survived asking.
 
+The second is built, on the branch `claude/verifier-statement-guard`, as
+`DIVERGENCE.md` row 68: `NativePredicateVerifier.carriesItsCells`. With it the
+four shapes above are answered `false` through the node's binding and the JVM
+is still there; with the check switched off and nothing else changed, the same
+test ends the JVM with `memory allocation of 17179869184 bytes failed` `[E]`
+(`NativePredicateVerifierSpec`, with the release library). The first fix is
+still wanted. The library has other callers than this node, and the node's
+check is one more thing that must agree with the parser it stands in front of.
+
 ## 7. The Phase 4 blocker is not the language boundary
 
 Measured 2026-09-13 against zkFOL 0.5.0 (`a99ce40`), zinc-plus pin `66776a3`.

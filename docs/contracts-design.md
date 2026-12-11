@@ -946,13 +946,21 @@ Written with phase 4, which is where a node's verdicts change:
 | 66 | spend rule | For versions 4 and 5 the node assembles the statement: it checks the commitment, reads four header fields of the rule at fixed offsets, evaluates the descriptor against the spending transaction, writes each fact into every cell of its public column, and verifies the proof against the result. The spender supplies no public column | yes |
 | 67 | spend rule | The assembled statement's bytes are charged at the proof rate, and its length is computed from the header and bounded before anything is allocated | yes |
 
-Approved and not yet written. Each is written in the phase that builds it:
+Written on a branch of its own after phase 4, and not part of this design
+(decision 11):
+
+| # | Area | Divergence | Consensus-affecting |
+|---|---|---|---|
+| 68 | hardening | `NativePredicateVerifier` refuses a statement whose header declares more public cells than its bytes could hold, before the library reserves them. No verdict changes | no |
+
+Approved and not yet written. Each is written in the phase that builds it, and
+the numbers moved up by one when row 68 was taken:
 
 | # | Area | Proposed divergence | Consensus-affecting |
 |---|---|---|---|
-| 68 | consensus | Rule 312 admits the 36-byte pay-to-public-key proposition by shape. Narrows row 61 | yes |
-| 69 | spend rule | Descriptor kind `SIGNED`, and a signature block in the proof field of the contract versions, verified by the stock sigma verifier over `messageToSign` | yes |
-| 70 | chain setting | `predicateVerifierId` moves when the compiler line does. A regenesis or a height-gated switch on the testnet | yes |
+| 69 | consensus | Rule 312 admits the 36-byte pay-to-public-key proposition by shape. Narrows row 61 | yes |
+| 70 | spend rule | Descriptor kind `SIGNED`, and a signature block in the proof field of the contract versions, verified by the stock sigma verifier over `messageToSign` | yes |
+| 71 | chain setting | `predicateVerifierId` moves when the compiler line does. A regenesis or a height-gated switch on the testnet | yes |
 | later | spend rule | A declared expiry for rules that need an upper bound on height, checked by the node and evicted by the mempool. Not needed by vesting | yes |
 
 Not changed: the C entry point, the `PredicateVerifier` trait's signature, the proposition
@@ -1122,4 +1130,7 @@ Put to the project owner with the first draft and answered on 2026-12-11 with
     contract path cannot reach it, because the node writes every cell a
     contract's header declares and refuses a cube it cannot pay for first.
     Versions 1 to 3 reach it on `main` today. Two fixes are described there.
-    Neither is made in phase 4.
+    Neither is made in phase 4. The node-side one is built on a branch of its
+    own after phase 4, `claude/verifier-statement-guard`, as `DIVERGENCE.md`
+    row 68: one check in `NativePredicateVerifier`, no verdict changed. Whether
+    to take it, and whether to fix the library as well, is the owner's.
