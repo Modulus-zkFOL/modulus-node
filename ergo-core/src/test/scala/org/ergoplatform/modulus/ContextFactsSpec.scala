@@ -522,7 +522,7 @@ class ContextFactsSpec extends ErgoCorePropertyTest {
   private def vestingFacts(h: Long, v: Long, nx: Long, s: Seq[Long], i: Seq[Long],
                            av: Long, anx: Long, a: Seq[Long], t: Seq[Long],
                            bv: Long, b: Seq[Long], u: Seq[Long]): Seq[Long] =
-    Seq(h, 1L, v, nx) ++ s ++ i ++ Seq(av, anx) ++ a ++ t ++ Seq(bv) ++ b ++ u
+    Seq(1L, h, v, nx) ++ s ++ i ++ Seq(av, anx) ++ a ++ t ++ Seq(bv) ++ b ++ u
 
   private val none = Seq.fill(8)(0L)
 

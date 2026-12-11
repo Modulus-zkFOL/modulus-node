@@ -40,3 +40,25 @@ python3 docs/probes/contracts/mutants.py F19      # the script-spelling fault al
 A line reading `SURVIVED` is a fault no property caught. When the code it
 edits changes, a line reading `SKIPPED` means the fault no longer applies as
 written and wants rewriting, not deleting.
+
+## Phase 3: the node's part, from the compiler's vectors
+
+`contract_vectors.py` reads the file `analysis/contract_vectors.exs` writes in
+the zkFOL repository (branch `claude/contract-spend`), and for each spend does
+what a node will: recompute the commitment from the rule and the descriptor,
+assemble the statement from the rule and the facts, inflate the proof and call
+`zkfol_verify` through the C ABI. Then it moves every fact by one, one at a
+time, and replays each proof against the other spends' facts.
+
+```sh
+# in the zkFOL checkout
+MIX_ENV=test VECTORS=/some/dir/contract-vectors.txt mix run analysis/contract_vectors.exs
+# anywhere
+python3 contract_vectors.py $LIB /some/dir/contract-vectors.txt
+```
+
+The same file is checked in as
+`ergo-core/src/test/resources/modulus/contract-vectors.txt`, and
+`ContractVectorsSpec` does these checks through the node's own code. Regenerate
+it with the command above when the compiler's emission changes; it came out
+byte for byte the same on two runs.

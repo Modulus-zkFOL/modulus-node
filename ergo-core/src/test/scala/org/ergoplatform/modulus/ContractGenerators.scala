@@ -77,14 +77,16 @@ object ContractGenerators {
 
   /**
     * The descriptor of the vesting rule in `docs/contracts-design.md` section 8.2,
-    * entry for entry in the order the compiler laid the rule's public columns out.
+    * entry for entry in the order the compiler lays the rule's public columns out:
+    * the presence first, then the rule's parameters as its head lists them.
+    * `ContractVectorsSpec` holds the compiler's own bytes to this.
     */
   val vesting: ContextDescriptor = {
     import BoxRef.{Output, Self}
     import ContextFact._
     val r4 = 4
     ContextDescriptor.of(
-      Seq(Creation(Output(0)), One, Value(Self), RegLong(Self, r4, 0)) ++
+      Seq(One, Creation(Output(0)), Value(Self), RegLong(Self, r4, 0)) ++
         words(Script(Self, _)) ++
         words(BoxId(Self, _)) ++
         Seq(Value(Output(0)), RegLong(Output(0), r4, 0)) ++
