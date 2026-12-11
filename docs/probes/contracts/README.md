@@ -23,3 +23,20 @@ MIX_ENV=test mix run vest3.exs     # the rule of section 8: both branches, sizes
 `forge.exs` and `forge2.exs` load `vest_rule.exs` from `$OUT`; copy it there first.
 `verify.py` and `node_sim.py` call `zkfol_verify` through the C ABI with ctypes
 and need nothing from the BEAM.
+
+## Phase 2: do the tests have teeth
+
+`mutants.py` puts one fault at a time into `ContextFacts.scala` and
+`ContextDescriptor.scala` (a byte order, a bound, a type check, a refusal),
+runs the two contract specs against each, and reports which properties
+noticed. It needs only the node tree, sbt and a JDK:
+
+```sh
+. ./env8.sh
+python3 docs/probes/contracts/mutants.py          # all 36, about a minute each
+python3 docs/probes/contracts/mutants.py F19      # the script-spelling fault alone
+```
+
+A line reading `SURVIVED` is a fault no property caught. When the code it
+edits changes, a line reading `SKIPPED` means the fault no longer applies as
+written and wants rewriting, not deleting.

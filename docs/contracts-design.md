@@ -1,8 +1,11 @@
 # Box contracts on Modulus: design
 
-Status: proposal, not approved. Nothing here is implemented in the node or the
-compiler. The measurements are from prototypes that ran outside both trees, and
-the scripts behind them are in `docs/probes/contracts/`.
+Status: approved on 2026-12-11 with the choices recorded in section 15. Phase 2
+of section 14 is built: the descriptor codec and fact evaluation of section 3.4,
+as pure functions that nothing on the validation path calls yet. Nothing else
+here is implemented in the node or the compiler. The measurements in section 9
+are from prototypes that ran outside both trees, and the scripts behind them are
+in `docs/probes/contracts/`.
 
 Evidence labels, as everywhere in this repository: `[E]` executed in this
 session, `[S]` read from source at the pinned commits, `[A]` argued or inferred.
@@ -111,10 +114,25 @@ without knowing anything else about the trace.
 - A 32-byte quantity (box id, token id, script hash) is eight facts, big-endian
   32-bit words. Cells are non-negative, so four 64-bit limbs are not available,
   and 32-bit words match the width of the compiler's range lookup.
-- A box's script is represented by `Blake2b256(propositionBytes)`. For a
-  Modulus box the proposition is 36 bytes holding the version and the
-  commitment, so equal script hash means same rule, same parameters, same proof
-  carriage.
+- A box's script is represented by `Blake2b256` of its proposition as the node
+  writes it into the box. For a Modulus box the proposition is 36 bytes holding
+  the version and the commitment, so equal script hash means same rule, same
+  parameters, same proof carriage.
+
+The last point was first drafted as `Blake2b256(propositionBytes)` and that
+would have been a consensus fault, found while building phase 2 `[E]`. sigma
+keeps the bytes a proposition was read from and `propositionBytes` returns
+them, and sigma reads more than one spelling of a proposition it can parse: a
+length written in two bytes where one will do is accepted, for the script, the
+value, the height and a register alike. A node writes a transaction into a
+block in its own spelling. So a miner that received a transaction holds one
+spelling of an output's script while every node reading its block holds
+another, and a fact over the bytes as held would have the miner accept a proof
+that nobody else can, and mine a block that nobody else takes. Every fact is
+therefore read from what a node writes, which is also what box and transaction
+ids are hashes of, and never from what it was sent. A predicate proposition is
+not affected either way: sigma does not parse it and writes back the bytes it
+read.
 
 Public columns are cheap. They are not committed, so publishing a column makes
 the proof smaller, and the 49 extra facts between the narrow and the full
@@ -139,53 +157,98 @@ section 10.
 ### 3.4 The descriptor
 
 The descriptor is a canonical byte string, committed to by the box and carried
-by the spend. Entry `j` says what fills public column `j`.
+by the spend. Entry `j` says what fills public column `j`. As built in
+`ContextDescriptor.scala`, with integers big-endian as in the statement:
 
 ```
 magic     4   "ZKFC"
 version   1   0x01
-count     1   k, 1..255, must equal num_public in the rule header
+count     1   k, 1 to 255, must equal num_public in the rule header
 entries   k x entry
 
 entry     kind u8, then the fields that kind takes
-box       ref u8 (0 SELF, 1 INPUT, 2 OUTPUT, 3 DATA_INPUT), index u16 (0 for SELF)
+box       ref u8 (0 self, 1 input, 2 output, 3 data input), index u16
+          index is 0 for self
 ```
 
-| Kind | Fields | Value |
-|---|---|---|
-| `ONE` | none | 1. The compiler's presence column |
-| `CONST` | i64, non-negative | the constant. A public parameter of the rule |
-| `VALUE` | box | nanoERG in the box |
-| `CREATION` | box | the box's creation height |
-| `SCRIPT` | box, word 0..7 | one word of `Blake2b256(propositionBytes)` |
-| `BOXID` | box (not OUTPUT), word | one word of the box id |
-| `REGLONG` | box, register 4..9, index u16 | that element, if the register is `Coll[Long]`, the element exists and is non-negative |
-| `REGLEN` | box, register | element count if the register is `Coll[Long]`, else 0 |
-| `REGWORD` | box, register, word | one word, if the register is `Coll[Byte]` of exactly 32 bytes |
-| `TOKENS` | box | number of token entries |
-| `TOKENID` | box, slot u8, word | one word of the token id in that slot |
-| `TOKENAMT` | box, slot u8 | amount in that slot |
-| `COUNT` | 0 inputs, 1 outputs, 2 data inputs | how many |
-| `SELFINDEX` | none | index of the spent box among the inputs |
-| `SIGNED` | key source | 1 if a valid signature is present, else 0 (section 6) |
+| Code | Kind | Fields after the kind byte | Bytes | Value |
+|---|---|---|---|---|
+| `0x00` | `ONE` | none | 1 | 1. The compiler's presence column |
+| `0x01` | `CONST` | i64, not negative | 9 | the constant. A public parameter of the rule |
+| `0x02` | `COUNT` | u8: 0 inputs, 1 outputs, 2 data inputs | 2 | how many |
+| `0x03` | `SELFINDEX` | none | 1 | index of the spent box among the inputs |
+| `0x10` | `VALUE` | box | 4 | nanoERG in the box |
+| `0x11` | `CREATION` | box | 4 | the box's creation height |
+| `0x12` | `SCRIPT` | box, word u8 (0 to 7) | 5 | one word of `Blake2b256` of the proposition as the node writes it (section 3.2) |
+| `0x13` | `BOXID` | box (not an output), word u8 | 5 | one word of the box id |
+| `0x14` | `REGLEN` | box, register u8 (4 to 9) | 5 | element count, if the register is a constant `Coll[Long]` |
+| `0x15` | `REGLONG` | box, register u8, index u16 | 7 | that element, if the register is a constant `Coll[Long]` and the element exists and is not negative |
+| `0x16` | `REGWORD` | box, register u8, word u8 | 6 | one word, if the register is a constant `Coll[Byte]` of exactly 32 bytes |
+| `0x17` | `TOKENS` | box | 4 | number of token entries |
+| `0x18` | `TOKENID` | box, slot u8, word u8 | 6 | one word of the token id in that slot |
+| `0x19` | `TOKENAMT` | box, slot u8 | 5 | amount in that slot |
+| `0x20` | `SIGNED` | reserved | | refused until section 6 (b) is built |
 
-Rules that make this safe to put on a consensus path:
+One entry of every kind, as a format vector the node's tests pin and the
+compiler's will have to reproduce: the facts `ONE`, `CONST(10^12)`,
+`COUNT(outputs)`, `SELFINDEX`, `VALUE(SELF)`, `CREATION(OUT 0)`,
+`SCRIPT(OUT 1, 7)`, `BOXID(SELF, 0)`, `REGLEN(IN 2, R4)`, `REGLONG(SELF, R4, 0)`,
+`REGWORD(OUT 1, R5, 3)`, `TOKENS(DATA 0)`, `TOKENID(SELF, 0, 0)`,
+`TOKENAMT(OUT 300, 254)` are
+
+```
+5a4b4643 01 0e
+00
+01 000000e8d4a51000
+02 01
+03
+10 00 0000
+11 02 0000
+12 02 0001 07
+13 00 0000 00
+14 01 0002 04
+15 00 0000 04 0000
+16 02 0001 05 03
+17 03 0000
+18 00 0000 00 00
+19 02 012c fe
+```
+
+Rules that make this safe to put on a consensus path. The first four are tested
+in `ContextDescriptorSpec` and `ContextFactsSpec` `[E]`; the last is a property
+of the vocabulary:
 
 - **Total.** Every entry yields a value for every transaction. A box that does
-  not exist, a register that is absent or of another type, an element out of
-  range or negative: all yield 0. There is no "undefined" and no partial read.
-  A rule that must tell 0 from absent reads `COUNT`, `TOKENS` or `REGLEN` too.
+  not exist, a register that is absent or of another type, an element or a
+  token slot out of range: all yield 0. So does a quantity the JVM holds as
+  negative, since sigma reads a box's value and token amounts as unsigned and a
+  cell has no negative. There is no "undefined" and no partial read. A rule
+  that must tell 0 from absent reads `COUNT`, `TOKENS` or `REGLEN` too.
 - **Canonical.** An unknown kind, a field out of range, a count that disagrees,
-  or a trailing byte refuses the spend at base cost. One descriptor, one byte
-  string.
+  or a trailing byte is not a descriptor: the parser answers nothing, and phase
+  4 will refuse the spend that carried it. Self has one spelling: any index but
+  0 beside it is refused. The parser accepts exactly the byte strings the
+  writer produces.
+- **Strict about types.** A register is read only as a constant of the one type
+  the fact names. A bare `Long` is not read as a collection of one, and longs
+  written as a collection node in place of a constant are not read at all,
+  because each such courtesy is a second box that yields the same facts.
+- **Blind to spelling.** Two encodings of one box yield the same facts, because
+  every fact is read from what the node writes and none from what it was sent
+  (section 3.2). Tested on a box with every length and number sigma lets be
+  written the long way written so. It leans on what box and transaction ids
+  already lean on, that a node writes back what it read from its own writing,
+  and is not proved for every spelling sigma accepts.
 - **No interpretation.** The descriptor is a list of lookups. It has no
   arithmetic, no branching and no reference from one entry to another. All
   logic lives in the relation.
 
-The vocabulary above is the proposal for version 1. Vesting uses seven kinds.
-Tokens and data inputs are specified now so the format does not need a second
-version for the escrow, and can be left unimplemented until a contract needs
-them.
+Two limits are part of version 1 and would need a version 2 to move: at most
+255 facts, because the count is one byte, and a 32-byte quantity costs eight of
+them. The vesting rule uses 55.
+
+Vesting uses seven kinds. Tokens and data inputs are built now so the format
+does not need a second version for the escrow.
 
 ## 4. What the box commits to, and what the node does
 
@@ -425,13 +488,13 @@ output, with the second box's value going to whoever built the transaction.
 Indexing outputs relative to the input does not fully prevent it across
 different rules. Two ways to close it:
 
-- *Tags (recommended for now).* An output a rule pays must carry the spent
-  box's id in a register (`REGWORD(OUT j, R5)` equals `BOXID(SELF)`). Box ids
+- *Tags (chosen, decision 4).* An output a rule pays must carry the spent
+  box's id in a register (`REGWORD(OUT j, R4)` equals `BOXID(SELF)`). Box ids
   are unique, so a tagged output answers to one input only. No new consensus
   rule; 16 facts; the rule is safe on its own whatever other rules do. One
   tagged output per branch is enough when outputs are addressed absolutely,
   because two boxes of the rule then cannot both be satisfied.
-- *Exclusive claims.* A descriptor marks output references as claimed, and a
+- *Exclusive claims (not chosen).* A descriptor marks output references as claimed, and a
   new transaction-level rule refuses a transaction in which two inputs claim
   the same output. No facts spent and nothing for an author to forget, but it
   is a new consensus rule that looks across inputs, which nothing in
@@ -512,12 +575,21 @@ end
 | `av` | `VALUE(OUT 0)` | 1 |
 | `anx` | `REGLONG(OUT 0, R4, 0)` | 1 |
 | `a1..a8` | `SCRIPT(OUT 0, 0..7)` | 8 |
-| `t1..t8` | `REGWORD(OUT 0, R5, 0..7)` | 8 |
+| `t1..t8` | `REGWORD(OUT 0, R4, 0..7)` | 8 |
 | `bv` | `VALUE(OUT 1)` | 1 |
 | `b1..b8` | `SCRIPT(OUT 1, 0..7)` | 8 |
-| `u1..u8` | `REGWORD(OUT 1, R5, 0..7)` | 8 |
+| `u1..u8` | `REGWORD(OUT 1, R4, 0..7)` | 8 |
 
-55 public columns, which is the `num_public` the compiler emitted.
+55 public columns, which is the `num_public` the compiler emitted. The
+descriptor is 293 bytes.
+
+Output 0's `R4` is read twice, as state (`anx`) and as a tag (`t`). The two
+never both read something: a register is one type, so on the continue path the
+tag words are 0 and on the close path the state is 0, and each branch mentions
+only the one it means. The tag is in `R4` and not `R5`, as an earlier draft had
+it, because a box's registers are densely packed from `R4` `[S]`
+(`ErgoBoxCandidate.serializer`): a payment tagged in `R5` would have to carry a
+filler `R4`.
 
 The binding of a parameter to a descriptor entry is new compiler surface and is
 not designed in detail here; in the prototype the binding was the order of the
@@ -535,11 +607,11 @@ the vesting commitment, `R4 = Coll[Long](start)`.
 | input 0 | the vesting box | |
 | input 1.. | whatever pays the fee | |
 | output 0 | the vesting box again | same proposition, value `V - p`, `R4 = [next + PERIOD]`, creation height `h >= next` |
-| output 1 | the beneficiary's box | beneficiary script, value `p` with `1 <= p <= CAP`, `R5` = id of input 0 |
+| output 1 | the beneficiary's box | beneficiary script, value `p` with `1 <= p <= CAP`, `R4` = id of input 0 as `Coll[Byte]` |
 | output 2.. | fee, change | unconstrained |
 
 **Close.** Input 0 the vesting box with `V <= CAP`; output 0 the beneficiary's
-box with value `V` and `R5` = id of input 0; fee and change after it.
+box with value `V` and `R4` = id of input 0; fee and change after it.
 
 The rule pays its whole value to the two named outputs, so the fee comes from
 another input. Under rule 312 that input is a predicate box or, with section
@@ -604,21 +676,30 @@ README.
 
 ## 10. Serialization and consensus changes this implies
 
-No Ergo serialization format changes. Proposed `DIVERGENCE.md` rows, for
-approval before any is written:
+No Ergo serialization format changes.
+
+Written to `DIVERGENCE.md` with phase 2. Neither changes what a node accepts,
+because nothing calls the code yet:
+
+| # | Area | Divergence | Consensus-affecting |
+|---|---|---|---|
+| 62 | new code | `ContextDescriptor` and `ContextFacts` in `org.ergoplatform.modulus`, additive | no |
+| 63 | statement format | The context descriptor, `ZKFC` version 1, as section 3.4: entry kinds and their bytes, the canonical encoding, the totality rule (absent yields 0), 32-bit big-endian words for 32-byte values, `Blake2b256(propositionBytes)` as the script fact, registers read strictly by type | from the moment a proposition version reads one |
+
+Approved and not yet written. Each is written in the phase that builds it. The
+numbers are the ones they will take if they land in this order, and moved by
+one from the first draft of this section when row 62 was added:
 
 | # | Area | Proposed divergence | Consensus-affecting |
 |---|---|---|---|
-| 62 | box format | Proposition versions `0x04` and `0x05`: the 32 bytes commit to rule bytes and a context descriptor under the domain tag `ZKFC`, with proof carriage as versions 3 and 2 respectively. Versions 1 to 3 unchanged | yes, new spend encodings |
-| 63 | reserved var | Context extension variable `1` carries the context descriptor on a version 4 or 5 spend. Variable 0 carries the rule bytes there, a statement elsewhere | yes |
-| 64 | statement format | The context descriptor, `ZKFC` version 1: entry kinds, totality rule (absent yields 0), canonical encoding, 32-bit big-endian words for 32-byte values, `Blake2b256(propositionBytes)` as the script fact | yes |
-| 65 | spend rule | For versions 4 and 5 the node assembles the statement: it checks the commitment, reads four header fields of the rule at fixed offsets, evaluates the descriptor against the spending transaction, writes each fact into every cell of its public column, and verifies the proof against the result. The spender supplies no public column | yes |
-| 66 | spend rule | The assembled statement's bytes are charged at the proof rate, and computed from the header before anything is allocated | yes |
-| 67 | consensus | Rule 312 admits the 36-byte pay-to-public-key proposition by shape. Narrows row 61 | yes, if decision 2 says so |
-| 68 | spend rule | Descriptor kind `SIGNED`, and a signature block in the proof field of the contract versions, verified by the stock sigma verifier over `messageToSign` | yes, if decision 2 says so |
-| 69 | chain setting | `predicateVerifierId` moves if the compiler line does. A regenesis or a height-gated switch on the testnet | yes, if decision 1 says so |
+| 64 | box format | Proposition versions `0x04` and `0x05`: the 32 bytes commit to rule bytes and a context descriptor under the domain tag `ZKFC`, with proof carriage as versions 3 and 2 respectively. Versions 1 to 3 unchanged | yes, new spend encodings |
+| 65 | reserved var | Context extension variable `1` carries the context descriptor on a version 4 or 5 spend. Variable 0 carries the rule bytes there, a statement elsewhere | yes |
+| 66 | spend rule | For versions 4 and 5 the node assembles the statement: it checks the commitment, reads four header fields of the rule at fixed offsets, evaluates the descriptor against the spending transaction, writes each fact into every cell of its public column, and verifies the proof against the result. The spender supplies no public column | yes |
+| 67 | spend rule | The assembled statement's bytes are charged at the proof rate, and computed from the header before anything is allocated | yes |
+| 68 | consensus | Rule 312 admits the 36-byte pay-to-public-key proposition by shape. Narrows row 61 | yes |
+| 69 | spend rule | Descriptor kind `SIGNED`, and a signature block in the proof field of the contract versions, verified by the stock sigma verifier over `messageToSign` | yes |
+| 70 | chain setting | `predicateVerifierId` moves when the compiler line does. A regenesis or a height-gated switch on the testnet | yes |
 | later | spend rule | A declared expiry for rules that need an upper bound on height, checked by the node and evicted by the mempool. Not needed by vesting | yes |
-| later | consensus | Exclusive output claims, if chosen over tags in decision 4 | yes |
 
 Not changed: the C entry point, the `PredicateVerifier` trait's signature, the proposition
 length, block and transaction serialization, the header.
@@ -677,7 +758,8 @@ block:
   shape refused, trailing bytes refused, count mismatch refused.
 - **Fact evaluation** (node, property tests over generated transactions): each
   kind against an independent reading of the transaction; totality (no input
-  throws); absent yields 0; 32-byte values reassemble from their eight words.
+  throws); absent yields 0; 32-byte values reassemble from their eight words;
+  two spellings of one box yield one set of facts.
 - **Cross-language vectors**: the compiler writes rule, descriptor, commitment
   and, for a described transaction, the expected facts and assembled statement.
   The node reproduces the commitment and the statement byte for byte. Same
@@ -704,9 +786,9 @@ Each phase ends in a report and waits for approval. Sizes are my estimates.
 
 | Phase | Where | Content | Consensus | Size |
 |---|---|---|---|---|
-| 2 | node | Descriptor codec and fact evaluation as pure functions in `org.ergoplatform.modulus`, with tests. Not wired into validation | none | about 300 lines and tests |
+| 2 | node | Descriptor codec and fact evaluation as pure functions in `org.ergoplatform.modulus`, with tests. Not wired into validation. **Built** | none | estimated at about 300 lines; came to 707 in two files, a third of them comment, and 1091 of tests |
 | 3 | compiler, testnet line | Context bindings on a relation; descriptor and rule bytes out of a new `Spend` variant; commitment under the `ZKFC` tag; unread-fact refusal; vectors for the node; a limb comparison in the library | none | about 300 lines and examples |
-| 4 | node | Proposition versions 4 and 5, the procedure of section 4.3 in `ModulusInterpreter`, cost, `DIVERGENCE.md` rows 62 to 66, validation tests, real-proof tests | yes | about 200 lines and tests |
+| 4 | node | Proposition versions 4 and 5, the procedure of section 4.3 in `ModulusInterpreter`, cost, `DIVERGENCE.md` rows 64 to 67, validation tests, real-proof tests | yes | about 200 lines and tests |
 | 5 | both, devnet | Vesting end to end with the refusals of section 13. `ModulusTx` learns to build the shapes of section 8.3 | none new | tooling and a run document |
 | 6 | node | Signatures as decided: (a) the rule 312 shape, then (b) `SIGNED` | yes | (a) about 50 lines, (b) about 150 |
 | 7 | both | Escrow: two parties, an arbiter or a timeout; uses `SIGNED`, tokens if wanted | maybe expiry | to be designed after 5 |
@@ -718,22 +800,28 @@ work. Commits will reference surgery map sections 1.1 (the evaluation point),
 2.5 (the context extension) and 2.6 (what the signed message covers), which are
 the three this design leans on.
 
-## 15. Decisions needed
+## 15. Decisions
 
-1. **Compiler line.** A, B or C of section 11. Recommended: start on A, port
-   to B as a separate phase before anything holds value.
-2. **Signatures.** Native (a), native (b), both, or wait for in-relation.
-   Recommended: both native forms, (a) first. (a) narrows row 61.
-3. **The format changes of section 10**, rows 62 to 66: new proposition
-   versions, variable 1, the descriptor, node-assembled statements, statement
-   bytes in the price.
-4. **Two boxes, one output.** Tags in the rule (recommended, no new consensus
-   rule) or an exclusive-claims rule.
-5. **Vesting semantics without a signature.** "At most `CAP`" as written, which
-   can be slowed by dust payments, or "exactly `CAP`" until `SIGNED` exists.
+Put to the project owner with the first draft and answered on 2026-12-11 with
+"approved, take your recommendations". What that settles, and what it does not:
+
+1. **Compiler line.** Start on the testnet line (A), and port the node-facing
+   verifier to the public line (B) as a separate phase that must finish before
+   anything holds value.
+2. **Signatures.** Both native forms, (a) first. (a) narrows row 61.
+3. **The format changes of section 10.** Approved: the descriptor (row 63,
+   written), new proposition versions, variable 1, node-assembled statements
+   and statement bytes in the price (rows 64 to 67, each written when built).
+4. **Two boxes, one output.** Tags in the rule. No exclusive-claims rule.
+5. **Vesting semantics without a signature. Still open.** The first draft
+   offered "at most `CAP`", which anyone can slow with dust payments, or
+   "exactly `CAP`" until `SIGNED` exists, and recommended neither, so the
+   approval does not choose. Proposed: "exactly `CAP`" on the unsigned path.
+   Needed before phase 3 writes the rule, not before.
 6. **`AGENTS.md` in this repository** says to modify only `src/test/` and never
-   `src/main/`. It is inherited from Ergo and every Modulus phase so far has
-   edited `src/main/`. Phases 2, 4 and 6 need to as well. Confirm that the file
-   is stale for Modulus work, or say how you want that handled.
-7. **The presence-column finding.** Whether and to whom it is reported is
-   yours; I have contacted nobody.
+   `src/main/`. It is inherited from Ergo and every Modulus phase has edited
+   `src/main/`. Phase 2 as approved adds two files there, so the approval is
+   read as confirming the file is stale for Modulus work. The file itself is
+   unchanged and still says the opposite.
+7. **The presence-column finding.** Whether and to whom it is reported is the
+   owner's. Nobody has been contacted.

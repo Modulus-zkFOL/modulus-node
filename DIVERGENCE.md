@@ -78,6 +78,8 @@ as the binary artifact `org.scorexfoundation:sigma-state_2.12:6.0.6`.
 | 59 | 5 | build | The integration suites run serially: `IntegrationTest / parallelExecution` is false where it was true. Each suite forks a JVM and starts three or four node containers, and two of those at once does not fit a four core machine. `UtxoStateNodesSyncSpec` is the one that loses, its four nodes ending on different headers, which is starvation rather than a sync bug, and it lost twice on two different machines: a devbox on 2026-09-13 and a GitHub runner on 2026-09-14. Serially it is 13 of 13 green, the first clean integration run this fork has had. The node unit suites keep their two way parallelism; they start no containers. | no | [E] |
 | 60 | 5 | build | The container integration suites no longer gate a push: `test_it` in `ci.yml` carries `if: github.event_name == 'workflow_dispatch'`. They are bounded by machine speed, not correctness: 28 minutes, and 12 of 13 on hosted runners twice with a different suite timing out each time, against 13 of 13 on a developer box for the same commits. A mark that usually reports how fast the runner was is a mark nobody reads, and this tree has already lost 98 tests for six commits to nobody watching. Coverage is unchanged and the five deterministic jobs still gate every push. Intended as nightly and it cannot be, because GitHub runs `schedule` only from the default branch and this repository's is `upstream-master`: a separate workflow file on `main` is invisible to GitHub, dispatching it answers 404 `[E]`. My judgement rather than a measured necessity, recorded in `docs/review-guide.md` under "Judgement calls worth second-guessing" with what it costs and how to reverse it. | no | [E] |
 | 61 | 6 | consensus | **ErgoScript is no longer a spending condition a user can write, on a chain that opts in.** New rule `txNonPredicateProposition` (312), checked per input in `ErgoTransaction.verifyInput` before `txScriptValidation`: an input is locked by a `PredicateCommitment`, or by one of the propositions the protocol spends on its own behalf, and by nothing else. The list is emission, reemission, the fee box, the genesis founders box and the miner's reward. It is not empty because each reduces to "this key signed" and zkFOL has no signature relation yet; the emission box is spent in every block, so refusing it would stop production at height one. The founders box was missing from the first draft of the list and `DigestStateSpecification` caught it. **Gated on a new chain setting `predicateOnlyFromHeight: Option[Int] = None`**, following the activation pattern EIP-27 already uses in this file and the optional-with-default pattern `predicateVerifierId` already uses in `ChainSettings`. Unset is Ergo's behaviour, so no existing config, config reader or upstream test changes; `testnet.conf` sets it to 1. Both test `application.conf`s pin it to `null`, because they set `networkType = "testnet"` and so layer over `testnet.conf`, the same trap `foundersInitialReward` is pinned for a few lines below. Emission, reemission, fee and founders are compared as whole bytes. The reward script carries each miner's own key, so it is matched by shape: `ProtocolPropositions` builds `rewardOutputScript` twice with two different keys, diffs the bytes, and takes the differing run as the key's window, requiring at construction that the two builds are the same length, that they differ, and that the difference is contiguous. A node whose reward script does not have that shape refuses to start rather than guess. No `ErgoTree.template` and no parsing of attacker-supplied bytes on the consensus path; the list is built once and cached. Applies at mempool admission as well as block validation, both reaching `verifyInput`. **Where it activates it is a hard fork: transactions valid below that height are invalid at and above it.** `mayBeDisabled = true`, following rows 46 and 47, so the validation settings encoding stays byte identical. Reverses when a signature relation lands: the five propositions become predicates and `ProtocolPropositions` is deleted. **Inputs only.** `verifyOutput` has no language check, so an ErgoScript-locked output can still be created on a chain where the rule is on, and is then unspendable forever, storage rent included, because rent collection is an input spend reaching the same `verifyInput`. Ergo's guarantee that every box is eventually collectable does not hold for that class, and the value in one is burned rather than recycled. Gating outputs as well would be a far larger change and would not help boxes created before activation, so it is left as is, deliberately. | **yes, where enabled** | [E] |
+| 62 | C2 | new code | Adds `ContextDescriptor` (with `BoxRef`, `Counted` and `ContextFact`) and `ContextFacts` (with `SpendView`) to `org.ergoplatform.modulus`: the context descriptor of a contract box, and what one evaluates to against a spend. Purely additive. Nothing on the validation path calls either, so no node accepts or refuses anything it did not before. First code of `docs/contracts-design.md`; `C2` is that document's phase 2, lettered so it is not read as one of the phases above. | no | [E] |
+| 63 | C2 | statement format | The context descriptor, `ZKFC` version 1, which says what fills each public column of a contract box's statement: magic, a version byte, a one byte count from 1 to 255, then that many entries, each a kind byte and fields whose number and width the kind fixes, big-endian. Fourteen kinds: `ONE`, `CONST`, `COUNT`, `SELFINDEX`, and of a named box `VALUE`, `CREATION`, `SCRIPT`, `BOXID`, `REGLEN`, `REGLONG`, `REGWORD`, `TOKENS`, `TOKENID`, `TOKENAMT`; kind `0x20` is reserved for a signature fact and refused. **Canonical**: the parser accepts exactly the byte strings the writer produces, so an unknown kind, a field out of range, a self reference with an index, a count that disagrees and a trailing byte are all refused. **Total on evaluation**: every entry yields an integer in `[0, 2^63)` for every spend, and what is not there (a box, a register, an element, a token slot) or is negative as the JVM holds it reads as 0. A 32 byte quantity is eight big-endian 32 bit words. A box's script is `Blake2b256` of its proposition **as the node writes it**, not of `propositionBytes`: sigma keeps whichever spelling a proposition was read in and accepts more than one, a node rewrites a transaction when it puts it in a block, and a fact over the bytes as held would differ between the miner that received a transaction and every node reading its block. A register is read only as a constant `Coll[Long]` or a constant `Coll[Byte]` of exactly 32 bytes; a bare `Long`, and longs written as a collection node in place of a constant, are not read. Nothing about the block is a fact: no height, no header, no state root. Byte layout and a test vector in `docs/contracts-design.md` section 3.4. | not yet: consensus from the moment a proposition version reads a descriptor, and none does | [E] |
 
 ## Phase 0 notes
 
@@ -252,3 +254,55 @@ refuse whether the guard is present or not, because row 19 makes the soft-fork
 path the guard protects against unreachable. No test on this chain can
 distinguish the guard from the fall-through. Its value is that row 19 could be
 weakened and this would still hold.
+
+
+## Contracts phase 2 notes (2026-12-11)
+
+Rows 62 and 63 are the first code of `docs/contracts-design.md`, approved the
+same day. `C2` in the phase column is that document's phase 2; its phases are
+numbered apart from the ones above.
+
+**No serialization format was changed**, no dependency was added, no consensus
+parameter was touched and nothing was deleted. Nothing on the validation path
+calls the new code. `ModulusInterpreter`, `PredicateProposition` and
+`ErgoTransaction` are untouched, so a node built from this tree accepts and
+refuses exactly what one built from `269376e` does.
+
+Row 63 is recorded now although it binds nothing yet, for the reason rows 4 and
+5 were. Once a proposition version reads a descriptor, every choice in it is
+frozen for the boxes that exist, and the choices were made here. The ones a
+reviewer might make differently, and what each costs to change later:
+
+- **The count is one byte**, so a rule reads at most 255 facts. A 32 byte
+  quantity is eight of them, so that is about thirty digests. Vesting uses 55.
+  Widening it is a descriptor version 2.
+- **What is not there reads as 0**, and so does a quantity that is negative as
+  the JVM holds it. The alternative, refusing the spend, would stop a rule with
+  two ways to be spent from listing a fact only one of them has. The price is
+  that 0 and absent are one value, and a rule that cares asks for a count too.
+- **Registers are read strictly**: a constant `Coll[Long]`, or a constant
+  `Coll[Byte]` of exactly 32 bytes. Every leniency is a second box with the same
+  facts.
+- **Nothing about the block is a fact.** A proof is fixed bytes, so a fact that
+  moved with the height would make a transaction valid in one block only. "Not
+  before height T" is read off an output's creation height, which Ergo's
+  `txFuture` rule already holds at or below the height of the including block.
+
+One thing the design had wrong and this phase found by running it. The script
+fact was specified as `Blake2b256(propositionBytes)`. sigma keeps the bytes a
+proposition was read from, accepts a length written longer than it need be,
+and writes its own spelling back out, so the bytes as held differ between the
+node a transaction arrived at and a node that read it from a block. Executed in
+`ContextFactsSpec`: one output parsed from two spellings gave two script facts
+under the first definition, and gives one now that the fact is taken over what
+the node writes. A predicate proposition was never affected, because sigma does
+not parse one and returns the bytes it read. The code already on the validation
+path was not affected either `[S]`: `ModulusInterpreter` reads those bytes to
+recognise a predicate proposition, which no spelling of a script sigma can
+parse is, and rule 312 compares them against bytes this node wrote itself,
+which a second spelling can fail to match and cannot come to match.
+
+What was run is in the phase report and the commit messages, not here.
+
+The rows the design numbers 64 to 70 are approved and not written. Each is
+written with the phase that builds it.
