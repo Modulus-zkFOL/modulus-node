@@ -7,11 +7,11 @@ evaluation of section 3.4 in the node. Phase 3 is the compiler's half:
 `claude/contract-spend` (now at `2b77026`), with the vesting rule of section 8
 as its example and vectors this tree checks. Phase 4 is the consensus change: a
 node built from this tree accepts proposition versions 4 and 5 and assembles
-their statements as section 4.3 says (`DIVERGENCE.md` rows 64 to 67). It is not
-gated by height, which is decision 10. Nothing has run on a devnet yet; that is
-phase 5. Sections 9.1 to 9.5 are measured on the code as built, the rest of
-section 9 on prototypes that ran outside both trees. The scripts behind both
-are in `docs/probes/contracts/`.
+their statements as section 4.3 says (`DIVERGENCE.md` rows 64 to 67), from the
+height a chain names in `contractsFromHeight` and not before (row 69, decision
+10). Nothing has run on a devnet yet; that is phase 5. Sections 9.1 to 9.5 are
+measured on the code as built, the rest of section 9 on prototypes that ran
+outside both trees. The scripts behind both are in `docs/probes/contracts/`.
 
 Evidence labels, as everywhere in this repository: `[E]` executed in this
 session, `[S]` read from source at the pinned commits, `[A]` argued or inferred.
@@ -941,7 +941,7 @@ Written with phase 4, which is where a node's verdicts change:
 
 | # | Area | Divergence | Consensus-affecting |
 |---|---|---|---|
-| 64 | box format | Proposition versions `0x04` and `0x05`: the 32 bytes commit to rule bytes and a context descriptor under the domain tag `ZKFC`, with proof carriage as versions 3 and 2 respectively. Versions 1 to 3 unchanged. Not gated by height | yes, new spend encodings |
+| 64 | box format | Proposition versions `0x04` and `0x05`: the 32 bytes commit to rule bytes and a context descriptor under the domain tag `ZKFC`, with proof carriage as versions 3 and 2 respectively. Versions 1 to 3 unchanged. Written as not gated by height; row 69 gates it | yes, new spend encodings |
 | 65 | reserved var | Context extension variable `1` carries the context descriptor on a version 4 or 5 spend. Variable 0 carries the rule bytes there, a statement elsewhere | yes |
 | 66 | spend rule | For versions 4 and 5 the node assembles the statement: it checks the commitment, reads four header fields of the rule at fixed offsets, evaluates the descriptor against the spending transaction, writes each fact into every cell of its public column, and verifies the proof against the result. The spender supplies no public column | yes |
 | 67 | spend rule | The assembled statement's bytes are charged at the proof rate, and its length is computed from the header and bounded before anything is allocated | yes |
@@ -953,14 +953,20 @@ Written on a branch of its own after phase 4, and not part of this design
 |---|---|---|---|
 | 68 | hardening | `NativePredicateVerifier` refuses a statement whose header declares more public cells than its bytes could hold, before the library reserves them. No verdict changes | no |
 
+Written after phase 4 at the owner's request (decision 10):
+
+| # | Area | Divergence | Consensus-affecting |
+|---|---|---|---|
+| 69 | chain setting | `contractsFromHeight`: versions 4 and 5 are read as contracts only from the height a chain names, and never where it names none. Supersedes the last part of row 64 | yes, where a chain sets it |
+
 Approved and not yet written. Each is written in the phase that builds it, and
-the numbers moved up by one when row 68 was taken:
+the numbers moved up by two when rows 68 and 69 were taken:
 
 | # | Area | Proposed divergence | Consensus-affecting |
 |---|---|---|---|
-| 69 | consensus | Rule 312 admits the 36-byte pay-to-public-key proposition by shape. Narrows row 61 | yes |
-| 70 | spend rule | Descriptor kind `SIGNED`, and a signature block in the proof field of the contract versions, verified by the stock sigma verifier over `messageToSign` | yes |
-| 71 | chain setting | `predicateVerifierId` moves when the compiler line does. A regenesis or a height-gated switch on the testnet | yes |
+| 70 | consensus | Rule 312 admits the 36-byte pay-to-public-key proposition by shape. Narrows row 61 | yes |
+| 71 | spend rule | Descriptor kind `SIGNED`, and a signature block in the proof field of the contract versions, verified by the stock sigma verifier over `messageToSign` | yes |
+| 72 | chain setting | `predicateVerifierId` moves when the compiler line does. A regenesis or a height-gated switch on the testnet | yes |
 | later | spend rule | A declared expiry for rules that need an upper bound on height, checked by the node and evicted by the mempool. Not needed by vesting | yes |
 
 Not changed: the C entry point, the `PredicateVerifier` trait's signature, the proposition
@@ -1057,7 +1063,7 @@ Each phase ends in a report and waits for approval. Sizes are my estimates.
 |---|---|---|---|---|
 | 2 | node | Descriptor codec and fact evaluation as pure functions in `org.ergoplatform.modulus`, with tests. Not wired into validation. **Built** | none | estimated at about 300 lines; came to 707 in two files, a third of them comment, and 1091 of tests |
 | 3 | compiler, testnet line | Context bindings on a relation; descriptor and rule bytes out of a new `Spend` variant; commitment under the `ZKFC` tag; unread-fact refusal; vectors for the node; a limb comparison in the library. **Built**, as `Zkfol.Context` and `Zkfol.Contract`. The comparison was already in the library as `mod/4` and none was added (sections 8.2 and 9.3) | none | estimated at about 300 lines and examples; came to 323 of library, 488 of examples and a 58 line vector script, and in this tree a 238 line test and its vectors |
-| 4 | node | Proposition versions 4 and 5, the procedure of section 4.3 in `ModulusInterpreter`, cost, `DIVERGENCE.md` rows 64 to 67, validation tests, real-proof tests. **Built.** Not gated by height (decision 10) | yes | estimated at about 200 lines and tests; came to 184 lines of `ContractStatement` and about 150 added to three existing files, most of both comment, and about 940 of tests in four files |
+| 4 | node | Proposition versions 4 and 5, the procedure of section 4.3 in `ModulusInterpreter`, cost, `DIVERGENCE.md` rows 64 to 67, validation tests, real-proof tests. **Built**, and gated by height afterwards (decision 10, row 69) | yes | estimated at about 200 lines and tests; came to 184 lines of `ContractStatement` and about 150 added to three existing files, most of both comment, and about 940 of tests in four files |
 | 5 | both, devnet | Vesting end to end with the refusals of section 13. `ModulusTx` learns to build the shapes of section 8.3 | none new | tooling and a run document |
 | 6 | node | Signatures as decided: (a) the rule 312 shape, then (b) `SIGNED` | yes | (a) about 50 lines, (b) about 150 |
 | 7 | both | Escrow: two parties, an arbiter or a timeout; uses `SIGNED`, tokens if wanted | maybe expiry | to be designed after 5 |
@@ -1113,16 +1119,15 @@ Put to the project owner with the first draft and answered on 2026-12-11 with
    vesting rule now makes two of them (section 9.4), so the saving would be
    about a fifth of its proof. Worth revisiting when a second contract needs
    it.
-10. **How versions 4 and 5 activate. Open.** Phase 4 does not gate them by
-    height: a node running it accepts a contract spend from genesis, and a node
-    running earlier code refuses the same spend, so a network with both splits
-    at the first one (`DIVERGENCE.md` row 64 and its notes). That is how
-    versions 2 and 3 were added, before there was a network. A gate would be
-    one optional chain setting, `contractsFromHeight`, read where
-    `predicateOnlyFromHeight` is, and unset by default so that merging the code
-    changes nothing until a chain names a height. It was not added because it
-    is a new consensus setting. Recommended before this runs on any network
-    whose nodes are not upgraded together.
+10. **How versions 4 and 5 activate.** Settled on 2026-12-11 with the approval
+    of phase 5: by height. Phase 4 had them active from genesis on any node
+    with the code, so a network with nodes on both sides of it would split at
+    the first contract spend. `ChainSettings.contractsFromHeight` is optional
+    and unset by default; below the height it names, and on a chain that names
+    none, a contract box is what it was before the node knew the versions
+    (`DIVERGENCE.md` row 69). Merging the code therefore changes no verdict
+    anywhere until a chain's operators agree a height. The testnet's
+    configuration names none.
 11. **The verifier library aborts on a crafted statement. Open, and not part of
     this design.** Found while reading the library to bound `num_vars` for
     phase 4, and measured: a statement of forty-two bytes takes down the
