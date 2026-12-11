@@ -1,7 +1,7 @@
 # Box contracts on Modulus: design
 
 Status: approved on 2026-12-11 with the choices recorded in section 15. Phases 2
-to 5 of section 14 are built. Phase 2 is the descriptor codec and fact
+to 5 of section 14 and the first half of phase 6 are built. Phase 2 is the descriptor codec and fact
 evaluation of section 3.4 in the node. Phase 3 is the compiler's half:
 `Zkfol.Context` and `Zkfol.Contract` on the testnet line, branch
 `claude/contract-spend` (now at `2b77026`), with the vesting rule of section 8
@@ -12,9 +12,11 @@ height a chain names in `contractsFromHeight` and not before (row 69, decision
 10). Phase 5 is the vesting rule end to end on a devnet, with its refusals
 (`docs/contracts-devnet-run.md`, section 9.6). It also found that a block which
 carries a proofs section stops the chain, which is not in the contract code and
-is decision 12. This branch, `claude/header-proofs-id`, carries the fix for that
-and nothing else beyond phase 5. Sections 9.1 to 9.6 are measured on the code
-as built, the rest of section 9 on prototypes that ran outside both trees. The
+is decision 12, and its fix (row 71) is under this branch. Phase 6 (a) is
+ownership: where rule 312 is on, an input under a bare public key is admitted
+from the same height (row 72, section 9.7, decision 13). Phase 6 (b), the
+`SIGNED` fact, is not built. Sections 9.1 to 9.7 are measured on the code as
+built, the rest of section 9 on prototypes that ran outside both trees. The
 scripts behind both are in `docs/probes/contracts/`.
 
 Evidence labels, as everywhere in this repository: `[E]` executed in this
@@ -513,6 +515,17 @@ In-relation signatures are not worth pursuing until the backend can mix a
 curve-specific prime with a transcript-drawn one, and the comparison should be
 rerun then.
 
+**(a) as built**, phase 6 (a) `[E]`. `PublicKeyProposition` is the shape: 36
+bytes, `0x00 0x08 0xcd` and the key, compared as bytes with nothing parsed.
+Rule 312 asks it beside the predicate and protocol checks, from the height a
+chain reads contracts from and not before (decision 13). Two things the sketch
+above did not say. sigma reads the same proposition from two other spellings,
+with a size field or with the constant in the tree's table, and those are not
+admitted: one spelling, the one wallets and addresses write. And the 33 bytes
+need not be checked for being a point, because a script without a size field
+does not deserialize unless it parses, so no box holds one that is not. The
+key that is the group's identity does parse, and its box is anyone's.
+
 ## 7. State and self-recreation
 
 **Where state lives.** In `R4` as `Coll[Long]`, one fact per element through
@@ -685,7 +698,8 @@ box with value `V` and `R4` = id of input 0; fee and change after it.
 
 The rule pays its whole value to the two named outputs, so the fee comes from
 another input. Under rule 312 that input is a predicate box or, with section
-6.3 (a), an ordinary wallet box.
+6.3 (a), an ordinary wallet box. The second was run on a devnet in phase 6 (a)
+(`docs/contracts-devnet-run.md` section 13).
 
 ### 8.4 What the rule does not do, deliberately or otherwise
 
@@ -956,6 +970,46 @@ verifier library. The record is `docs/contracts-devnet-run.md`.
 What it found is decision 12. What it does not show is section 11 of the run
 document.
 
+### 9.7 What was checked in phase 6 (a)
+
+All `[E]`, on the machine at the top of this document, OpenJDK 1.8.0_514.
+
+- **The shape, against sigma.** For random keys, what
+  `ErgoTree.fromSigmaBoolean` writes and what a Modulus address decodes to are
+  the 36 bytes the rule matches. Every other value of each of the three shape
+  bytes, one byte shorter, one longer, and both of sigma's other spellings of
+  the same key are not.
+- **The rule, through `statefulValidity` with real signatures.** With rule 312
+  on, a box under a key is spent by that key's signature from the height and
+  refused one block sooner, and on a chain that names no height it is refused
+  at any. With the rule off nothing changes.
+- **Admitted is not spent.** Another key's signature, none, and a signature
+  made for another transaction are refused by the script check after the rule
+  has passed the input. Every other script, a Diffie-Hellman tuple and sigma's
+  other spellings of a key among them, is still refused by the rule, and an
+  owned input does not carry a refused one in beside it.
+- **What it is for.** An owned input pays beside a contract box in one
+  transaction, signed over the transaction with the rule and descriptor in it.
+  An expired owned box is collectable for storage rent from the height.
+- **Counts.** Every Modulus spec with the library, at Scala 2.12.20, 2.13.18
+  and 2.11.12: 267 passed, 0 failed, 5 cancelled. `ergoCore/test` whole, no
+  library, at each of the three: 366 passed, 0 failed, 14 cancelled, 2
+  ignored. Both are 15 more than with row 71, the 15 properties of
+  `PublicKeyInputSpec`. The node suite whole at 2.12.20: 819 passed, 0 failed,
+  2 ignored, the count it has had since phase 2.
+- **Faults.** 14 single-line faults in the shape, the rule and the setting
+  (`mutants.py K`). 14 made a property fail.
+- **A devnet with rule 312 on**, which no earlier run had
+  (`docs/contracts-devnet-run.md` section 13): the wallet's own box refused
+  below the height in the rule's words and spent from it; a vesting payment
+  whose fee a key paid and signed for; the beneficiary spending the payment;
+  and a node not told the height refusing the first block that spent an owned
+  box. 34 checks, 34 as expected.
+
+Not checked: the wallet. Nothing was done to make the node's wallet aware of
+rule 312, and below the height it will pick its own change as an input and be
+refused `[A]`. Not checked on the testnet, whose configuration names no height.
+
 ## 10. Serialization and consensus changes this implies
 
 No Ergo serialization format changes.
@@ -997,12 +1051,17 @@ Found in phase 5, and not part of this design (decision 12):
 | 70 | latent defect | A block that carries a proofs section stops the chain: its header reaches a script context without its `unparsedBytes`, so with another id. Recorded, not fixed | yes, liveness |
 | 71 | consensus fix | `Header.toSigma` passes the header's `unparsedBytes`. Written on a branch of its own, `claude/header-proofs-id`, and closes row 70 there | yes |
 
+Written with phase 6 (a):
+
+| # | Area | Divergence | Consensus-affecting |
+|---|---|---|---|
+| 72 | consensus | Rule 312 admits the 36-byte pay-to-public-key proposition by shape, from the height contracts are read from. Narrows row 61 | yes, where rule 312 is on and the height is named |
+
 Approved and not yet written. Each is written in the phase that builds it, and
 the numbers moved up by four when rows 68 to 71 were taken:
 
 | # | Area | Proposed divergence | Consensus-affecting |
 |---|---|---|---|
-| 72 | consensus | Rule 312 admits the 36-byte pay-to-public-key proposition by shape. Narrows row 61 | yes |
 | 73 | spend rule | Descriptor kind `SIGNED`, and a signature block in the proof field of the contract versions, verified by the stock sigma verifier over `messageToSign` | yes |
 | 74 | chain setting | `predicateVerifierId` moves when the compiler line does. A regenesis or a height-gated switch on the testnet | yes |
 | later | spend rule | A declared expiry for rules that need an upper bound on height, checked by the node and evicted by the mempool. Not needed by vesting | yes |
@@ -1105,7 +1164,7 @@ Each phase ends in a report and waits for approval. Sizes are my estimates.
 | 3 | compiler, testnet line | Context bindings on a relation; descriptor and rule bytes out of a new `Spend` variant; commitment under the `ZKFC` tag; unread-fact refusal; vectors for the node; a limb comparison in the library. **Built**, as `Zkfol.Context` and `Zkfol.Contract`. The comparison was already in the library as `mod/4` and none was added (sections 8.2 and 9.3) | none | estimated at about 300 lines and examples; came to 323 of library, 488 of examples and a 58 line vector script, and in this tree a 238 line test and its vectors |
 | 4 | node | Proposition versions 4 and 5, the procedure of section 4.3 in `ModulusInterpreter`, cost, `DIVERGENCE.md` rows 64 to 67, validation tests, real-proof tests. **Built**, and gated by height afterwards (decision 10, row 69) | yes | estimated at about 200 lines and tests; came to 184 lines of `ContractStatement` and about 150 added to three existing files, most of both comment, and about 940 of tests in four files |
 | 5 | both, devnet | Vesting end to end with the refusals of section 13. `ModulusTx` learns to build the shapes of section 8.3. **Run**: 80 of 81 checks, the one that failed being the chain after a version 5 block (decision 12) | none new | tooling and a run document; came to a 392 line script, a 100 line compiler script, 130 lines added to `ModulusTx` and the document |
-| 6 | node | Signatures as decided: (a) the rule 312 shape, then (b) `SIGNED` | yes | (a) about 50 lines, (b) about 150 |
+| 6 | node | Signatures as decided: (a) the rule 312 shape, then (b) `SIGNED`. **(a) built**, gated by the contract height (decision 13). (b) not started | yes | (a) estimated at about 50 lines and came to 62 in a new file, most of it comment, and 27 in three existing ones, with a 345 line spec; (b) about 150 |
 | 7 | both | Escrow: two parties, an arbiter or a timeout; uses `SIGNED`, tokens if wanted | maybe expiry | to be designed after 5 |
 | P | compiler | Port to the public line (section 11), independent of 2 to 7, must land before value | verifier id | spike first |
 
@@ -1179,8 +1238,9 @@ Put to the project owner with the first draft and answered on 2026-12-11 with
     own after phase 4, `claude/verifier-statement-guard`, as `DIVERGENCE.md`
     row 68: one check in `NativePredicateVerifier`, no verdict changed. Whether
     to take it, and whether to fix the library as well, is the owner's.
-12. **A block that carries a proofs section stops the chain. Open, and not part
-    of this design.** Found in phase 5 by the first version 5 spend on a
+12. **A block that carries a proofs section stops the chain. Not part of this
+    design. Its fix was taken by the owner on 2026-12-11, with the approval of
+    phase 6 (a), which is built on it.** Found in phase 5 by the first version 5 spend on a
     devnet: it was mined, a second node accepted the block, and no block was
     built after it (`docs/contracts-devnet-run.md` section 9, `DIVERGENCE.md`
     row 70). The header of such a block reaches a script context without the
@@ -1196,3 +1256,16 @@ Put to the project owner with the first draft and answered on 2026-12-11 with
     and through a second proofs block, and a node left on the old jar refused
     the first block after the first (`docs/contracts-devnet-run.md` section
     12).
+13. **How public key inputs activate. Chosen in phase 6 (a), for the owner to
+    confirm.** The approved row said only that rule 312 would admit the shape.
+    Admitting it is a fork from a node that does not, as versions 4 and 5 were
+    before decision 10, so it is gated the same way, and by the same height:
+    `contractsFromHeight`, asked through `ChainSettings.publicKeyInputsAt`. No
+    new consensus setting was added, which the brief says to ask about first.
+    The cost is that a network cannot take ownership without contracts, or the
+    reverse. If that is wanted, a setting of its own is a change to that one
+    accessor and a line in the reader, and the tests name the height through
+    the accessor already. The same question comes back with `SIGNED` in phase
+    6 (b): while no network has named the height, everything the contract work
+    changes about a verdict can wait behind it; once one has, each further
+    change needs a height of its own.

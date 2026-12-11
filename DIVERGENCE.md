@@ -88,6 +88,7 @@ as the binary artifact `org.scorexfoundation:sigma-state_2.12:6.0.6`.
 | 69 | C4b | chain setting | `ChainSettings.contractsFromHeight`, optional and unset by default: a box of proposition version 4 or 5 is read as a contract only at or above the height a chain names, and never on a chain that names none. **Supersedes the last part of row 64**, which had the two versions active from genesis on any node with the code. Below the height such a proposition is exactly what it was to a node that did not know the versions, at both places on the consensus path that ask, through the one function `PredicateProposition.parseWhere`: `ModulusInterpreter.verify` leaves the box to the ErgoTree path, where it is an unparsable script that no proof opens and upstream's storage rent rule still collects, and rule 312 (row 61) counts it as locked by something that is not a predicate, so where that rule is on it refuses every spend of the box, a rent collection included. The height is read from the same pre-header at both. So a node with this code and a node without it agree about every block below the height, and a network can take the code first and name the height later. Naming a height is a fork of that network at that height: every node must have the same one. Set nowhere in this tree when the row was written: `testnet.conf` carries a comment and no value. Not gated: the mempool's question about a proof it does not hold (row 48) still asks after a version 5 reference below the height, which declines such a transaction where an older node would invalidate it; block validity is the same either way. | yes, where a chain sets it; no where it is unset, which restores the behaviour before row 64 | [E] |
 | 70 | C5 | latent defect | **A block that carries a proofs section stops the chain.** Found on a devnet, not fixed in this phase. Such a block's header commits to the section in `unparsedBytes` (row 16), and `Header.toSigma`, which is upstream's line and which no Modulus change had touched, hands a script context every header with `unparsedBytes` empty. sigma takes a header's id from its bytes, so that header has another id in the context than on the chain, and `ErgoLikeContext` requires the newest header's id to be the parent the next block names, and each older header to be the parent of the one before it. The constructor throws, and it is run for every input of every transaction (`ErgoTransaction.verifyInput`). So nothing validates in the block after one with a proofs section: the miner refuses its own emission transaction, has no transaction left, and builds no block. Reached by the first version 5 spend on the devnet: admitted, relayed with its proof, mined in block 1057 and taken by a second node, after which node 1 mined nothing for as long as it was watched and refused an ordinary wallet payment in the same words `[E]` (`docs/contracts-devnet-run.md` section 9). Not specific to contracts `[S]`: a version 2 spend writes the same header bytes, and `main` at `269376e` has the same conversion. Versions 1, 3 and 4 put no section in a block and do not reach it. The fix is one line and is row 71, on a branch of its own. | yes: liveness. A chain that mines one referenced proof stops at that block | [E] |
 | 71 | C5a | consensus fix | `Header.toSigma` hands a script context the header's own `unparsedBytes`, where upstream hands it none. **Closes row 70.** sigma takes a header's id from its bytes, so with them the header a context holds has the id the chain knows it by, `ErgoLikeContext`'s two requirements on the last headers hold again, and the block after one that carries a proofs section can be validated and built. One line. For a header with no unparsed bytes, which is every header of a chain that never mined a referenced proof, the call is byte for byte what it was. For a header that commits to a section, what a script reads from `CONTEXT.headers` changes: the id is the chain's and the unparsed bytes are there, where before the id was of a header nobody mined. No chain could have recorded the old reading, since no block followed such a header `[A]`. `ProofsHeaderContextSpec` holds it; on the line as it was, four of its five properties fail `[E]`. On the devnet that had stopped at block 1057, restarted with this jar: node 1 built 1058 at once; a node left on the old jar refused that block; a node emptied and restarted on this jar synced through 1057 and past it; a second proofs block was mined at 1134 and the chain went on, on both `[E]` (`docs/contracts-devnet-run.md` section 12). | yes: a chain that stopped at its first referenced proof now goes on. An unfixed node refuses the first block after one | [E] |
+| 72 | C6a | consensus | **Rule 312 admits a pay-to-public-key input, from the height a chain reads contracts from. Narrows row 61.** An input whose proposition is the 36 bytes a wallet writes for a public key, ErgoTree header `0x00`, then `0x08`, `0xcd` and a compressed group element (`PublicKeyProposition`), passes `txNonPredicateProposition` beside predicates and the protocol's own propositions. It is then spent as on Ergo: the sigma verifier, a Schnorr proof over the transaction, Ergo's cost. Matched by bytes, nothing parsed. sigma's two other spellings of the same proposition, with a size field or with the constant in the tree's table, stay refused, and so does every other script. Read from `ChainSettings.contractsFromHeight` through `publicKeyInputsAt`, **with no new setting**: unset is never, so merging this changes no verdict on any chain, and below the height such an input is refused in the words row 61 gave it. What changes where it is on: a box can be owned on a predicate-only chain. Before, a miner's reward could be spent only into boxes nobody could spend again, a wallet's own change among them, and a contract had nobody to pay. Row 61's "every user box is a predicate" no longer holds from the height; "zkFOL is the only language anything is written in" does, a key being a single sigma proposition with no script around it. It also takes these boxes out of row 61's unspendable class: an expired one is collectable for storage rent from the height. The group's identity is a key whose secret everybody knows, so its box is anyone's, which a predicate anyone can satisfy already was. Where it activates it is a fork from a node that lacks it or was not told the height: the first block that spends such a box splits them `[E]`. | yes, where a chain has rule 312 on and names the height | [E] |
 
 ## Phase 0 notes
 
@@ -446,3 +447,43 @@ Not done: sigma itself was not read for what else it derives from a header's
 bytes. A script that calls `checkPow` on a header, or serializes one, now sees
 the header that was mined, which is what such a script would want `[A]`. No
 script on any Modulus network reads `CONTEXT.headers` today `[A]`.
+
+## Contracts phase 6 (a) notes (2026-12-11)
+
+`C6a` is the first half of the design's phase 6, approved by the owner together
+with taking row 71, which this is built on.
+
+**The height.** The approved row said that rule 312 would admit the shape and
+said nothing of when. Row 69 came after that approval and for a reason that
+applies here unchanged, so the shape is admitted from the same height and
+through no new setting. That is a choice made in this phase and recorded as
+decision 13 of `docs/contracts-design.md` for the owner to confirm. Until a
+network names the height, nothing here has changed a verdict anywhere.
+
+**What was run.** `PublicKeyInputSpec`, whole transactions through
+`statefulValidity` with signatures from `ErgoSignature`. Every Modulus spec with
+the native verifier at Scala 2.12.20, 2.13.18 and 2.11.12: 267 passed, 0
+failed, 5 cancelled each. `ergoCore/test` without the library at the same
+three: 366 passed, 0 failed, 14 cancelled, 2 ignored each. The node suite at
+2.12.20: 819 passed, 0 failed, 2 ignored `[E]`. Fourteen faults, fourteen
+caught. And a devnet with rule 312 on from height 1, which is
+the testnet's setting and which no devnet run had used: the wallet's own box
+refused below the height in the rule's words and spent from it, a contract
+spend with its fee paid and signed for by a key, the payment spent by its
+beneficiary, and a node not told the height refusing the first block that spent
+an owned box `[E]` (`docs/contracts-devnet-run.md` section 13).
+
+**What the devnet run does and does not add.** It is the first run of anything
+under rule 312 with the zkFOL verifier in place, and it shows the two things
+phase 5 could not: where a contract spend's fee comes from on such a chain, and
+that what a contract pays can be spent again. It does not show a wallet that
+knows the rule. The node's wallet was not changed. Below the height it holds
+change it cannot spend and its box selection does not know that `[A]`; the run
+avoided the question by funding from the miner's reward, whose proposition is
+the protocol's own.
+
+**One spelling.** A box written with sigma's other spellings of a public key
+stays in row 61's unspendable class. Nothing in this tree writes one: the
+wallet, the address encoder and `ErgoTree.fromSigmaBoolean` all write the 36
+bytes `[E]`. A sender who built such a box by hand would lose it.
+

@@ -432,3 +432,56 @@ What this does not show: a chain that carries proofs sections for long, more
 than two of them, or two in neighbouring blocks; a reorganisation across one;
 and the fix on any network but this devnet. The spec on the branch,
 `ProofsHeaderContextSpec`, covers the block after and the block after that.
+
+## 13. A box somebody owns, with rule 312 on
+
+Phase 6 (a), on branch `claude/contracts-phase-6a`. `[E]` throughout: one run of
+`devnet/ownership-e2e.sh`, whose output is
+`docs/devnet-evidence/contracts-ownership-run.txt`.
+
+Every run above had rule 312 off, as a devnet always had, and paid its fees
+from boxes anyone could spend. This one has the testnet's setting: rule 312 on
+from height 1 on every node (`PREDICATE_ONLY_FROM=1` to `make-configs.sh`), with
+`contractsFromHeight = 800` on nodes 1 and 2 and no such line on node 3. The
+jar is `modulus-node-0.0.0-608-8416ab6b-SNAPSHOT.jar`, sha256
+`ac6a4cf89d94a4ea...`, built at `8416ab6`, the commit that lets rule 312 admit
+a public key (`DIVERGENCE.md` row 72). Machine, JVM, compiler and verifier
+library as in section 2.
+
+| Step | Seen |
+|---|---|
+| One wallet payment at height 726, from the miner's reward | admitted below the height, because the reward's proposition is the protocol's own. It made X, 1 ERG under the wallet's key; a vesting box of 1.3 ERG; and two boxes under a key made for the run |
+| The wallet signs a spend of X; sent at height 730 | refused by node 1 and by node 2: `#0 is locked by ErgoScript` |
+| The same transaction, sent again and again as the height comes | refused 75 more times, the last with node 1's best block at 798; admitted at 799; in block 801 |
+| A vesting payment with its fee input unsigned, then signed by another key | refused both times: `#1 => Success((false,403))`, which is the script check answering after the rule let the input through |
+| The same payment with the fee input signed by its key, sent to node 2 | in block 815. Remainder 0.3 ERG. Payment 1 ERG, tagged, under the beneficiary's key. Change back under the fee key |
+| The beneficiary's wallet spends that payment | in block 821 |
+| Node 2 | has node 1's blocks at 801 and 821 |
+| Node 3, rule on, not told the height | stops at 800 and refuses block 801: `#0 is locked by ErgoScript` |
+
+34 checks, 34 as expected.
+
+Three things this adds to the sections above.
+
+- **Where a contract spend's fee comes from on a predicate-only chain.** From a
+  box under a key, signed by `ModulusTx vest ... key=`. The signature is over
+  the transaction with the vesting rule and descriptor in it, 21911 bytes here,
+  so the fee payer signs for that spend and no other.
+- **What a contract pays can be spent again.** Before row 72 a payment to a
+  key was a box nobody could spend on such a chain. Here its owner spent it.
+- **The same height gates both.** Below 800 the wallet's box was ErgoScript to
+  nodes that had the code; from 800 it was a key. Node 3 shows what a node
+  that disagrees about the height does.
+
+What it does not show. The wallet does not know rule 312: the run funded from
+the miner's reward so that the wallet would not reach for change it could not
+yet spend. No testnet run. One vesting payment, with the refusals of section 7
+not repeated here.
+
+Two devnets were run for this section and the first is not evidence. On it the
+script asked the wallet for a transaction with no fee: the rule admitted that
+transaction at the height, and the node's mempool then declined it for the
+fee, so the height was crossed with nothing to show for it. The rest of the
+script was tried on that devnet after the height and worked. The second run,
+with the script unchanged from start to end, is the one recorded.
+

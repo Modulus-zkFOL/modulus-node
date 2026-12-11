@@ -127,3 +127,16 @@ export ZKFOL=/home/user/zkfol ZKFOL_LIBRARY=$LIB PROBE=/some/dir   # where Heade
 bash docs/probes/contracts/restart-after-proofs-block.sh $BASE $FIXED_JAR $UNFIXED_JAR
 ```
 
+## Phase 6 (a): a public key under rule 312
+
+`mutants.py` carries group K: fourteen faults in `PublicKeyProposition`, in
+where rule 312 asks it and in the setting it is read from. They run against
+`PublicKeyInputSpec` alone and need no library:
+
+```sh
+python3 docs/probes/contracts/mutants.py K
+```
+
+The devnet run is `devnet/ownership-e2e.sh`, on configs made with
+`PREDICATE_ONLY_FROM=1`, described in `docs/contracts-devnet-run.md` section 13.
+
