@@ -1,11 +1,15 @@
 # Box contracts on Modulus: design
 
-Status: approved on 2026-12-11 with the choices recorded in section 15. Phase 2
-of section 14 is built: the descriptor codec and fact evaluation of section 3.4,
-as pure functions that nothing on the validation path calls yet. Nothing else
-here is implemented in the node or the compiler. The measurements in section 9
-are from prototypes that ran outside both trees, and the scripts behind them are
-in `docs/probes/contracts/`.
+Status: approved on 2026-12-11 with the choices recorded in section 15. Phases 2
+and 3 of section 14 are built. Phase 2 is the descriptor codec and fact
+evaluation of section 3.4 in the node, as pure functions that nothing on the
+validation path calls yet. Phase 3 is the compiler's half: `Zkfol.Context` and
+`Zkfol.Contract` on the testnet line, branch `claude/contract-spend` (`3b9ee5f`,
+`178548b`), with the vesting rule of section 8 as its example and vectors this
+tree checks. No node accepts a contract box yet; that is phase 4. Sections 9.1
+to 9.3 are measured on the code as built, the rest of section 9 on prototypes
+that ran outside both trees. The scripts behind both are in
+`docs/probes/contracts/`.
 
 Evidence labels, as everywhere in this repository: `[E]` executed in this
 session, `[S]` read from source at the pinned commits, `[A]` argued or inferred.
@@ -19,9 +23,10 @@ Pinned commits this was written against:
 - backend: `mariari/zinc-plus`, both pins above
 
 Machine for every measured figure: Intel Xeon @ 2.30GHz, 4 cores, 15 GiB, Linux
-6.18.44, rustc 1.91.0 (cargo release), Elixir 1.18.4 on OTP 25, OpenJDK 21,
-backend `zinc-plus-66776a3`. Timings are single runs on a shared container and
-are order of magnitude only.
+6.18.44, rustc 1.91.0 (cargo release), Elixir 1.18.4 on OTP 25, OpenJDK 21 for
+the prototypes and OpenJDK 1.8.0 for every node test from phase 2 on, backend
+`zinc-plus-66776a3`. Timings are single runs on a shared container and are
+order of magnitude only.
 
 ## 1. What a contract is, in one page
 
@@ -81,7 +86,8 @@ Three things the brief did not say, found while checking:
   that does not publish its presence proves nothing about the relation. I did
   not find a working forgery against the testnet `hop` statement: zeroing its
   presence column alone is rejected, and I did not attempt a coordinated one
-  `[E]` (`hop.exs`). This belongs in front of the auditors.
+  `[E]` (`hop.exs`). The first draft said this belonged in front of the
+  auditors; decision 7 in section 15 has why that was too strong.
 - **Guards are 32-bit.** `a > b` lowers to a slack with a 32-bit range lookup.
   A guard on ERG amounts derives and then fails in the prover with
   `Lookup(FinalEvaluationMismatch)` once the difference passes 2^32 nanoERG,
@@ -266,9 +272,11 @@ plain concatenation `rule || cells` and no field has to be rewritten.
 
 The rule bytes do not depend on the spend. Two spends of the vesting rule with
 different heights and amounts, and a third taking the rule's other branch,
-produce byte-identical rule bytes (6021 bytes) while their full statements
-differ `[E]`. That property has to become a tested guarantee of the compiler
-(section 5), because the commitment depends on it.
+produce byte-identical rule bytes while their full statements differ `[E]`
+(6021 bytes in the prototype, 5589 for the rule as built). The commitment
+depends on that property, so the compiler now checks it as an example
+(`Examples.EContract.one_commitment_opens_every_spend`), and this tree checks
+it again on the vectors (`ContractVectorsSpec`).
 
 Parameters of a contract (a cap, a period, a beneficiary) are constants of the
 relation and so live in the rule bytes. Changing a parameter changes the
@@ -323,7 +331,26 @@ node passes the digest of the statement it assembled, the box's own commitment
 having been checked in step 1. That is a change inside `ModulusInterpreter`,
 not to the trait or the library.
 
-### 4.4 What this closes and what it does not
+### 4.4 What a rule may be
+
+Three limits follow from step 6, and the compiler holds a rule to each `[E]`:
+
+- **The trace is one row.** The node has one number per column and fills the
+  column with it. A rule that recurses stands different values along the trace
+  and has no such assembly, so `Zkfol.Contract` declares a trace of length 1 and
+  a longer witness is refused. Vesting and escrow do not recurse. A rule that
+  sums over an unknown number of outputs would, and cannot be written until a
+  descriptor can say where along a column a fact stands.
+- **One fact, one scalar parameter.** A parameter bound twice, or one that has
+  no cell of its own, is refused.
+- **The presence is column 0.** The compiler opens the rule's presence before
+  any binding and binds it to `ONE`, whatever the bindings are, none included.
+  A rule bound to no fact at all is therefore still a statement the node
+  claims, with a seven byte descriptor. The node does not check that entry 0 is
+  `ONE`, and cannot tell which column a rule's presence is; this is the
+  compiler's guarantee, and section 5 says why it matters.
+
+### 4.5 What this closes and what it does not
 
 Closed: item 6 of `docs/verifier-boundary.md` section 6. A proof for a version
 4 or 5 box is bound to the facts its descriptor lists. A descriptor that
@@ -352,35 +379,39 @@ needed.
 **Constrained.** Whether a fact restricts spending is a property of the rule.
 The design makes it hard to get wrong in four ways:
 
-1. **The node writes presence.** The `ONE` entry is mandatory for the compiler's
-   presence column. With it the forgery sweep on the vesting rule rejects every
-   single-fact forgery on facts the taken branch reads (93 of 93 on the
-   continue path, 57 of 57 on the close path, after removing the facts that
-   branch does not mention) `[E]`.
+1. **The node writes presence.** The compiler opens the rule's presence first
+   and binds it to `ONE` (section 4.4) `[E]`. With it the forgery sweep on the
+   prototype rejected every single-fact forgery on facts the taken branch reads
+   (93 of 93 on the continue path, 57 of 57 on the close path, after removing
+   the facts that branch does not mention) `[E]`.
 2. **A descriptor is generated, never written.** In the compiler a context fact
-   exists only as a relation parameter bound to a selector. The descriptor is
+   exists only as a relation parameter bound to a fact. The descriptor is
    emitted from those bindings, in column order. There is no way to list a fact
-   the relation does not have a parameter for.
+   the relation does not have a parameter for. Built: `Zkfol.Contract.build/3`
+   takes the bindings and nothing accepts descriptor bytes `[E]`.
 3. **Unread facts are refused at compile time.** After lowering, the compiler
-   checks that each context column is read by the program in at least one
-   branch, and returns a typed refusal otherwise. It also reports, per branch,
-   which facts that branch does not read, because a fact ignored on one path is
-   free on that path. In the vesting prototype the continue path ignores the
-   tag on output 0 and the close path ignores everything about output 1, and
-   the sweep shows exactly those as provable `[E]`. That is correct for that
-   rule and is the thing an author must look at.
+   checks that each context column is read by the program, and returns a typed
+   refusal (`fact_unread`) otherwise `[E]`. A fact one branch reads and another
+   does not is free on the second, which is correct for some rules and is the
+   thing an author must look at. What is built for that is an example and not
+   yet a tool: `Examples.EContract.a_clause_leaves_only_what_it_does_not_read`
+   moves each fact of a spend up by one with everything else held, and asks the
+   compiler's oracle whether the predicate still holds. For vesting it lists the
+   creation height (bounded from below only) and, continuing, the tag on output
+   0; closing, the spent box's script and everything about output 1 `[E]`. It
+   is a lower bound, in two ways. It moves a fact one way, by one, at one spend:
+   away from the height boundary it also lists `next` when closing, which that
+   branch holds only from above. And a fact that could move if a private value
+   moved with it is not found by moving one cell.
 4. **The commitment is reproducible from source.** A counterparty checks a
    contract by compiling the published relation and comparing 32 bytes. This
    needs the rule bytes to be a function of the relation, its parameters and
-   the declared trace length only. The testnet line already has that property
-   as an example for trace length (`spec_belongs_to_the_statement`); it must be
-   extended to "and not of any context value", which held on the three spends
-   I tried `[E]`.
+   the declared trace length only, and not of any context value. That is now an
+   example in the compiler, over two heights, two values and both branches
+   `[E]`. It is three spends of one rule, not a proof about every rule.
 
 What cannot be guaranteed by machinery: that a rule reads a fact and uses it
-well. `h >= next` with the operands swapped is a bug in any language. The
-forgery sweep in `vest3.exs` is cheap and should ship as a tool: for a given
-rule and spend, perturb each fact, try to prove, and list what still proves.
+well. `h >= next` with the operands swapped is a bug in any language.
 
 ## 6. Signatures
 
@@ -480,7 +511,9 @@ rent collection; its value drops by the fee and its box id changes.
 **Amounts need limbs.** Because guards are 32-bit `[E]`, `a <= b` on amounts is
 written as `b = a + hi * 2^32 + lo` with `hi >= 0`, `lo >= 0`, `lo < 2^32`,
 where `hi` and `lo` are private arguments the prover supplies. This works today
-and is what the prototype does. It should become a library relation.
+and is what the prototype does. The first draft said it should become a library
+relation. Phase 3 found the library already has one that does it, `mod/4`, and
+the rule as built uses that (sections 8.2 and 9.3).
 
 **Two boxes, one output.** The standing hazard of this style of contract: two
 boxes under the same rule spent in one transaction, both satisfied by the same
@@ -510,9 +543,9 @@ mention tokens. The first vesting contract is ERG only and says so.
 A box holds ERG for a beneficiary. Its state is `next`, the earliest height of
 the next payment. A spend is valid in one of two ways:
 
-- **Continue.** Not before `next`. Pays between 1 nanoERG and `CAP` to the
-  beneficiary's script, tagged with this box's id. Puts exactly the remainder
-  back under this same script with `next` advanced by `PERIOD`.
+- **Continue.** Not before `next`. Pays exactly `CAP` to the beneficiary's
+  script, tagged with this box's id. Puts exactly the remainder back under this
+  same script with `next` advanced by `PERIOD`.
 - **Close.** Not before `next`, and only when no more than `CAP` remains. Pays
   everything to the beneficiary's script, tagged.
 
@@ -521,26 +554,19 @@ beneficiary or back into the box.
 
 ### 8.2 The relation
 
-This is the relation that was compiled, proved and verified, verbatim apart
-from the elided repetitions `[E]` (`docs/probes/contracts/vest3.exs`). `^cap`
-and `^period` are constants fixed when the rule is built. `B1..B8` stand for
-the eight words of the beneficiary's script hash.
+This is the relation as the compiler holds it `[E]`
+(`Examples.EContract.vesting/3` on `claude/contract-spend`), with the word
+equalities written as ranges. `^cap` and `^period` are constants fixed when the
+rule is built. `B1..B8` stand for the eight words of the beneficiary's script
+hash.
 
 ```elixir
 rel :vest do
   # continue
-  vest(h, v, nx, s1..s8, i1..i8, av, anx, a1..a8, t1..t8, bv, b1..b8, u1..u8,
-       hi, lo, ph, pl) do
+  vest(h, v, nx, s1..s8, i1..i8, av, anx, a1..a8, t1..t8, bv, b1..b8, u1..u8) do
     h >= nx                                  # not before the next payment height
+    bv = ^cap                                # the payment is exactly the cap
     v = av + bv                              # remainder plus payment is the whole box
-    bv = 1 + ph * 4294967296 + pl            # payment is at least 1
-    ph >= 0
-    pl >= 0
-    pl < 4294967296
-    ^cap = bv + hi * 4294967296 + lo         # payment is at most the cap
-    hi >= 0
-    lo >= 0
-    lo < 4294967296
     anx = nx + ^period                       # state advances by one period
     a1 = s1  ...  a8 = s8                    # remainder is under this same script
     b1 = B1  ...  b8 = B8                    # payment goes to the beneficiary
@@ -548,13 +574,9 @@ rel :vest do
   end
 
   # close
-  vest(h, v, nx, s1..s8, i1..i8, av, anx, a1..a8, t1..t8, bv, b1..b8, u1..u8,
-       hi, lo, ph, pl) do
+  vest(h, v, nx, s1..s8, i1..i8, av, anx, a1..a8, t1..t8, bv, b1..b8, u1..u8) do
     h >= nx
-    ^cap = v + hi * 4294967296 + lo          # no more than the cap remains
-    hi >= 0
-    lo >= 0
-    lo < 4294967296
+    _ = mod(^cap - v, 4294967296)            # no more than the cap remains
     av = v                                   # all of it is paid
     a1 = B1  ...  a8 = B8                    # to the beneficiary
     t1 = i1  ...  t8 = i8                    # tagged with this box's id
@@ -562,26 +584,48 @@ rel :vest do
 end
 ```
 
-`hi`, `lo`, `ph`, `pl` are private. Every other parameter is a context fact:
+There are no private parameters: every one of the 54 is a context fact, and the
+compiler adds the presence in front.
 
-| Parameter | Descriptor entry | Columns |
-|---|---|---|
-| `h` | `CREATION(OUT 0)` | 1 |
-| presence | `ONE` | 1 |
-| `v` | `VALUE(SELF)` | 1 |
-| `nx` | `REGLONG(SELF, R4, 0)` | 1 |
-| `s1..s8` | `SCRIPT(SELF, 0..7)` | 8 |
-| `i1..i8` | `BOXID(SELF, 0..7)` | 8 |
-| `av` | `VALUE(OUT 0)` | 1 |
-| `anx` | `REGLONG(OUT 0, R4, 0)` | 1 |
-| `a1..a8` | `SCRIPT(OUT 0, 0..7)` | 8 |
-| `t1..t8` | `REGWORD(OUT 0, R4, 0..7)` | 8 |
-| `bv` | `VALUE(OUT 1)` | 1 |
-| `b1..b8` | `SCRIPT(OUT 1, 0..7)` | 8 |
-| `u1..u8` | `REGWORD(OUT 1, R4, 0..7)` | 8 |
+| Column | Parameter | Descriptor entry | Columns |
+|---|---|---|---|
+| 0 | presence | `ONE` | 1 |
+| 1 | `h` | `CREATION(OUT 0)` | 1 |
+| 2 | `v` | `VALUE(SELF)` | 1 |
+| 3 | `nx` | `REGLONG(SELF, R4, 0)` | 1 |
+| 4 to 11 | `s1..s8` | `SCRIPT(SELF, 0..7)` | 8 |
+| 12 to 19 | `i1..i8` | `BOXID(SELF, 0..7)` | 8 |
+| 20 | `av` | `VALUE(OUT 0)` | 1 |
+| 21 | `anx` | `REGLONG(OUT 0, R4, 0)` | 1 |
+| 22 to 29 | `a1..a8` | `SCRIPT(OUT 0, 0..7)` | 8 |
+| 30 to 37 | `t1..t8` | `REGWORD(OUT 0, R4, 0..7)` | 8 |
+| 38 | `bv` | `VALUE(OUT 1)` | 1 |
+| 39 to 46 | `b1..b8` | `SCRIPT(OUT 1, 0..7)` | 8 |
+| 47 to 54 | `u1..u8` | `REGWORD(OUT 1, R4, 0..7)` | 8 |
 
-55 public columns, which is the `num_public` the compiler emitted. The
-descriptor is 293 bytes.
+55 public columns, which is the `num_public` the compiler emits, and a 293 byte
+descriptor. The compiler writes that descriptor from the bindings, and
+`ContractVectorsSpec` holds its bytes to the fixture this tree's fact tests
+evaluate `[E]`. The prototype had the presence second; the compiler as built
+puts it first for every rule, and the fixture moved with it.
+
+**The comparison past a word.** A guard such as `v <= cap` costs one 32 bit
+slack, so it cannot compare amounts further apart than 2^32 nanoERG, about 4.3
+ERG. The prototype carried the difference as two limbs in private parameters
+the spender computed. The library already had the relation for it: `mod(e, m)`
+is `e = m * q + r` with `r < m` and both `q` and `r` held to a word `[S]`
+(`Zkfol.Prims`), so `_ = mod(cap - v, 2^32)` holds exactly when
+`0 <= cap - v < 2^64`, and the solver finds `q` and `r` itself. A box holding
+`cap + 1` or `3 * cap` has no closing derivation, and one holding `cap` or 1
+does `[E]`. No relation was added to the library. Section 9.3 has what the
+general relation costs over hand-written limbs.
+
+**Digests in the surface language.** A digest is eight parameters and an
+equality of two digests is eight equations. The surface has no word for either,
+and a head of 54 names written out is reflowed by the formatter to one name per
+line, so the example writes the scalar logic in the surface language and appends
+the word equalities as data. It reads well enough for one rule. A way to say
+"these two digests agree" is the first thing contracts want from the language.
 
 Output 0's `R4` is read twice, as state (`anx`) and as a tag (`t`). The two
 never both read something: a register is one type, so on the continue path the
@@ -590,10 +634,6 @@ only the one it means. The tag is in `R4` and not `R5`, as an earlier draft had
 it, because a box's registers are densely packed from `R4` `[S]`
 (`ErgoBoxCandidate.serializer`): a payment tagged in `R5` would have to carry a
 filler `R4`.
-
-The binding of a parameter to a descriptor entry is new compiler surface and is
-not designed in detail here; in the prototype the binding was the order of the
-claims and a script standing in for the node.
 
 ### 8.3 Transaction shapes
 
@@ -606,8 +646,8 @@ the vesting commitment, `R4 = Coll[Long](start)`.
 |---|---|---|
 | input 0 | the vesting box | |
 | input 1.. | whatever pays the fee | |
-| output 0 | the vesting box again | same proposition, value `V - p`, `R4 = [next + PERIOD]`, creation height `h >= next` |
-| output 1 | the beneficiary's box | beneficiary script, value `p` with `1 <= p <= CAP`, `R4` = id of input 0 as `Coll[Byte]` |
+| output 0 | the vesting box again | same proposition, value `V - CAP`, `R4 = [next + PERIOD]`, creation height `h >= next` |
+| output 1 | the beneficiary's box | beneficiary script, value exactly `CAP`, `R4` = id of input 0 as `Coll[Byte]` |
 | output 2.. | fee, change | unconstrained |
 
 **Close.** Input 0 the vesting box with `V <= CAP`; output 0 the beneficiary's
@@ -620,16 +660,31 @@ another input. Under rule 312 that input is a predicate box or, with section
 ### 8.4 What the rule does not do, deliberately or otherwise
 
 - `next` advances by `PERIOD` from its old value, not from the current height,
-  so missed periods can be collected one transaction after another. That is "at
-  most `CAP` per period" as an average, which is the usual meaning of vesting.
-- Because nobody signs and the payment may be as small as 1 nanoERG, anyone can
-  spend a period's allowance on a dust payment. No money is lost; the schedule
-  is delayed for as long as someone pays fees to do it. Two fixes: pay exactly
-  `CAP` on the continue path (one line), or require the beneficiary's signature
-  once `SIGNED` exists. This is decision 5.
+  so missed periods can be collected one transaction after another. That is
+  `CAP` per period as an average, which is the usual meaning of vesting.
+- **A box funded with the wrong amount can strand its last payment.** This is a
+  consequence of paying exactly `CAP`, and the first draft's "at most" did not
+  have it `[A]`. Write the funded value as `V = k * CAP + r` with
+  `0 <= r < CAP`. After `k - 1` payments the box holds `CAP + r`. If `r` is 0
+  it closes. If `r` is at least the minimum box value, it continues and the
+  remainder `r` closes a period later. If `r` is above 0 and under the minimum
+  box value, continuing would leave an output Ergo's dust rule refuses
+  (`txDust`, rule 111, checked on every output `[S]`), and closing needs no
+  more than `CAP`: the box holds a full payment and a little more, and neither
+  path opens it. Nothing in the rule checks the funding transaction, so a wallet
+  that funds with a multiple of `CAP` is the only guard as the rule stands.
+  The minimum is the box's size in bytes times `minValuePerByte`, which is 360
+  nanoERG today and can be voted anywhere from 0 to 10000 `[S]`
+  (`BoxUtils.minimalErgoAmount`, `Parameters`). For a box of about a hundred
+  bytes `[A]` that is 0.000036 ERG now and 0.001 ERG at the most.
+  Proposed, as decision 8: close when the box holds less than `CAP + FLOOR`,
+  with `FLOOR` a constant of the rule above that most. Every reachable state
+  then has a spend, and the last payment can exceed `CAP` by less than `FLOOR`.
+  It is one constant in one line of the rule and changes nothing in the
+  compiler or the node.
 - Tokens in the box are not protected.
-- If `V - p` would fall under the minimum box value, Ergo's dust rule refuses
-  the transaction and the spender picks a smaller `p`.
+- Two vesting boxes cannot be spent in one transaction: each reads outputs 0
+  and 1 as its own, and a tag names one box `[A]`.
 
 ## 9. Prototype results
 
@@ -673,6 +728,85 @@ or a trace longer than one row; the public compiler line; a malicious prover
 beyond single-column edits of an honest trace. And every result above is on a
 backend whose soundness against a malicious prover is not claimed by its own
 README.
+
+### 9.1 The rule as built
+
+Phase 3, through `Zkfol.Contract.build/3` on `claude/contract-spend` at
+`178548b`. One run each, figures as the prover reported them.
+
+| Spend | Trace | Columns (public) | Program ops | Rule bytes | Statement | Proof raw | Proof deflated | Prove | Verify |
+|---|---|---|---|---|---|---|---|---|---|
+| vesting, continue | 8 rows | 61 (55) | 611 | 5589 | 9109 | 77322 | 12282 | 9.9 ms | 2.1 ms |
+| same rule, continue later | 8 rows | 61 (55) | 611 | 5589 | 9109 | 77322 | 12362 | 8.2 ms | 3.8 ms |
+| same rule, close | 8 rows | 61 (55) | 611 | 5589 | 9109 | 77930 | 14310 | 9.4 ms | 2.4 ms |
+| same relation, no fact bound | 8 rows | 61 (1) | 611 | 5589 | 5653 | 168786 | 26126 | 10.7 ms | 2.8 ms |
+
+The three vesting spends share rule, descriptor (293 bytes) and commitment
+(`e5038f24...f94ac6`) byte for byte. A spend carries about 5.6 KB of rule, 0.3
+KB of descriptor and 12 to 14 KB of proof. The last row is the same relation
+with every parameter left to the prover: its proof is more than twice the size
+raw, past the 65535 byte field until deflated, because 54 more columns are
+committed and not read in the clear.
+
+### 9.2 What was checked in phase 3
+
+All `[E]`, in the compiler's suite unless a file is named:
+
+- The descriptor writer reproduces the bytes the node's tests pin: one entry of
+  every kind and the widest value of each field. It refuses what the node
+  refuses: a ninth word, a register outside R4 to R9, the id of an output, a
+  field past its width, a negative constant, an unknown kind, no facts, more
+  than 255.
+- Rule, descriptor and commitment are identical across two continuing spends
+  and a closing one; the three statements differ.
+- The statement the prover proved is the rule followed by each fact at every
+  cell of its column, rebuilt in the example from the parts alone.
+- The facts stand in the order the head lists them, down both clauses. The two
+  clauses between them tell every pair of columns apart.
+- Refusals: before the height, one short of it when closing, `cap + 1` and
+  `3 * cap` when closing (no derivation); a fact nothing reads; a parameter
+  bound twice; a fact outside the format; a recursive rule (trace of 4 against
+  a declared 1).
+- With the presence set to 0 the predicate holds for a spend that pays five
+  times the cap, which is why the node writes it.
+- `mix test` 205 tests, 0 failures (196 before), the same with `ZKFOL_PROVE=1`;
+  `mix dialyzer` 0 errors; `mix format --check-formatted` clean.
+- Through the C entry point the node calls (`contract_vectors.py`, ctypes, the
+  release library): each of the four vectors verifies against a statement
+  assembled from its rule and facts alone; with any one fact moved by one, read
+  by the rule or not, 0 of 166 verify; a proof replayed against another spend's
+  facts, 0 of 6.
+- In this tree (`ContractVectorsSpec`, Scala 2.12.20, 2.13.18 and 2.11.12,
+  OpenJDK 1.8.0): the node parses each descriptor and writes it back byte for
+  byte; the vesting descriptor equals the fixture the fact tests evaluate; the
+  commitment and the assembled statement, computed in the test as section 4
+  states them, match the compiler's; and with the release library, through the
+  node's own JNA binding, the proofs verify, and do not with a fact moved or
+  against another spend's facts. Without the library those three cancel.
+
+Not checked: anything on the node's validation path, which does not exist until
+phase 4; facts derived from a real transaction meeting a proof made for them,
+which is phase 5 (the compiler side still uses stand-in integers for digests,
+and the node's fact evaluation over real boxes is tested on its own); the
+public compiler line; a malicious prover. The backend is the one whose own
+README does not claim soundness against one.
+
+### 9.3 What the general comparison costs
+
+The close branch compares through `mod/4`. Written instead with two limbs as
+private parameters the spender computes, as the prototype had it, the same rule
+measures `[E]`:
+
+| Close branch written with | Columns | Program ops | Word lookups | Rule bytes | Proof raw | Proof deflated |
+|---|---|---|---|---|---|---|
+| `mod/4` (as built) | 61 | 611 | 4 | 5589 | 77322 to 77930 | 12282 to 14310 |
+| two limbs by hand | 58 | 547 | 3 | 5001 | 63205 to 63621 | 11348 to 12707 |
+
+`mod/4` proves `r < m` as well, which a 32 bit modulus makes redundant, and
+that is the difference. A relation specialised to a word-sized split would get
+the lower row with the solver still finding the limbs. It was not added: it is
+a second way to say something the library says, for one caller so far, and
+about a tenth of the rule bytes.
 
 ## 10. Serialization and consensus changes this implies
 
@@ -760,19 +894,22 @@ block:
   kind against an independent reading of the transaction; totality (no input
   throws); absent yields 0; 32-byte values reassemble from their eight words;
   two spellings of one box yield one set of facts.
-- **Cross-language vectors**: the compiler writes rule, descriptor, commitment
-  and, for a described transaction, the expected facts and assembled statement.
-  The node reproduces the commitment and the statement byte for byte. Same
-  pattern as `ModulusStatementVectorsSpec`.
-- **Real proofs through JNA**: extend `NativePredicateVerifierSpec` so a
-  vesting proof is accepted for its transaction and refused for a transaction
-  differing in each fact in turn.
+- **Cross-language vectors**: the compiler writes rule, descriptor, commitment,
+  facts, the digest of the assembled statement and the proof. The node
+  reproduces the commitment and the statement byte for byte. Same pattern as
+  `ModulusStatementVectorsSpec`. Built in phase 3 as `ContractVectorsSpec`,
+  with the two computations written in the test until phase 4 puts them in the
+  node; the facts are the compiler's stand-ins, not yet a transaction's.
+- **Real proofs through JNA**: a vesting proof is accepted for its facts and
+  refused with each fact moved in turn. Built in phase 3 in the same spec, and
+  cancelled where the library is absent.
 - **Validation path**: `ModulusValidationSpec` cases for versions 4 and 5:
   wrong commitment, descriptor swapped, rule swapped, proof from another
   transaction, storage rent still collectable, cost charged on refusal.
 - **Compiler examples** (the compiler's primary verification): rule bytes equal
   across context values and across branches; an unread fact is refused; the
   forgery sweep as an example that asserts which facts each branch leaves free.
+  Built in phase 3 as `Examples.EContext` and `Examples.EContract`.
 - **Devnet, end to end**: fund, continue twice, close; then each refusal while
   the box is still unspent: early, over the cap, wrong script, short remainder,
   a proof replayed in a second transaction, and two identical vesting boxes in
@@ -787,7 +924,7 @@ Each phase ends in a report and waits for approval. Sizes are my estimates.
 | Phase | Where | Content | Consensus | Size |
 |---|---|---|---|---|
 | 2 | node | Descriptor codec and fact evaluation as pure functions in `org.ergoplatform.modulus`, with tests. Not wired into validation. **Built** | none | estimated at about 300 lines; came to 707 in two files, a third of them comment, and 1091 of tests |
-| 3 | compiler, testnet line | Context bindings on a relation; descriptor and rule bytes out of a new `Spend` variant; commitment under the `ZKFC` tag; unread-fact refusal; vectors for the node; a limb comparison in the library | none | about 300 lines and examples |
+| 3 | compiler, testnet line | Context bindings on a relation; descriptor and rule bytes out of a new `Spend` variant; commitment under the `ZKFC` tag; unread-fact refusal; vectors for the node; a limb comparison in the library. **Built**, as `Zkfol.Context` and `Zkfol.Contract`. The comparison was already in the library as `mod/4` and none was added (sections 8.2 and 9.3) | none | estimated at about 300 lines and examples; came to 323 of library, 488 of examples and a 58 line vector script, and in this tree a 238 line test and its vectors |
 | 4 | node | Proposition versions 4 and 5, the procedure of section 4.3 in `ModulusInterpreter`, cost, `DIVERGENCE.md` rows 64 to 67, validation tests, real-proof tests | yes | about 200 lines and tests |
 | 5 | both, devnet | Vesting end to end with the refusals of section 13. `ModulusTx` learns to build the shapes of section 8.3 | none new | tooling and a run document |
 | 6 | node | Signatures as decided: (a) the rule 312 shape, then (b) `SIGNED` | yes | (a) about 50 lines, (b) about 150 |
@@ -813,15 +950,32 @@ Put to the project owner with the first draft and answered on 2026-12-11 with
    written), new proposition versions, variable 1, node-assembled statements
    and statement bytes in the price (rows 64 to 67, each written when built).
 4. **Two boxes, one output.** Tags in the rule. No exclusive-claims rule.
-5. **Vesting semantics without a signature. Still open.** The first draft
-   offered "at most `CAP`", which anyone can slow with dust payments, or
-   "exactly `CAP`" until `SIGNED` exists, and recommended neither, so the
-   approval does not choose. Proposed: "exactly `CAP`" on the unsigned path.
-   Needed before phase 3 writes the rule, not before.
+5. **Vesting semantics without a signature.** Settled on 2026-12-11 with the
+   approval of phase 3: exactly `CAP` per period on the unsigned path. The
+   first draft's "at most `CAP`" let anyone slow the schedule with dust
+   payments. Paying exactly `CAP` has a cost of its own that the proposal did
+   not see, which is decision 8.
 6. **`AGENTS.md` in this repository** says to modify only `src/test/` and never
    `src/main/`. It is inherited from Ergo and every Modulus phase has edited
    `src/main/`. Phase 2 as approved adds two files there, so the approval is
    read as confirming the file is stale for Modulus work. The file itself is
    unchanged and still says the opposite.
-7. **The presence-column finding.** Whether and to whom it is reported is the
-   owner's. Nobody has been contacted.
+7. **The presence column.** Earlier reports called this a finding to put in
+   front of the auditors. That overstated it. The compiler's own examples
+   already treat a presence at 0 as a freedom only an opened claim pins
+   (`Examples.EForgery`), so the behaviour is designed and documented there.
+   What remains true is narrower: a statement that does not publish its
+   presence can be proved with the rule switched off, and a box of versions 1
+   to 3 is only as safe as its author's choice of claims. A contract box does
+   not have the choice, because the compiler binds the presence to `ONE`
+   (section 4.4). Whether to say anything to anyone is the owner's. Nobody has
+   been contacted.
+8. **Where the vesting box closes. Open, and wanted before phase 5.** Paying
+   exactly `CAP` strands a box whose funded value leaves a remainder under the
+   minimum box value (section 8.4). Proposed: close below `CAP + FLOOR`. The
+   alternative is to leave the rule and make funding with a multiple of `CAP`
+   the wallet's job. The rule in the compiler's example is the exact one as
+   approved, without `FLOOR`.
+9. **A relation for the wide comparison.** Not added. `mod/4` does it today at
+   about a tenth more rule bytes than hand-written limbs (section 9.3). Worth
+   revisiting when a second contract needs it.

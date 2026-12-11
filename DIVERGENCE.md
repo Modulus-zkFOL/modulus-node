@@ -306,3 +306,16 @@ What was run is in the phase report and the commit messages, not here.
 
 The rows the design numbers 64 to 70 are approved and not written. Each is
 written with the phase that builds it.
+
+## Contracts phase 3 notes (2026-12-11)
+
+Phase 3 of `docs/contracts-design.md` is the compiler's half and adds no row.
+In this tree it changed tests, a test resource and documents only: nothing
+under `src/main` moved, so a node built from this tree accepts and refuses
+exactly what one built from `269376e` does.
+
+Two things it settled that rows 64 to 67 will have to say when phase 4 writes
+them. A contract's trace is one row, because the node fills a column with one
+number; a rule that recurses is refused by the compiler and the node need not
+know. And the compiler puts the rule's presence in column 0 and binds it to
+`ONE` for every rule, which the node does not and cannot check.
