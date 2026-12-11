@@ -1,0 +1,739 @@
+# Box contracts on Modulus: design
+
+Status: proposal, not approved. Nothing here is implemented in the node or the
+compiler. The measurements are from prototypes that ran outside both trees, and
+the scripts behind them are in `docs/probes/contracts/`.
+
+Evidence labels, as everywhere in this repository: `[E]` executed in this
+session, `[S]` read from source at the pinned commits, `[A]` argued or inferred.
+
+Pinned commits this was written against:
+
+- node: `Modulus-zkFOL/modulus-node` `269376e`
+- compiler, testnet line: `Modulus-zkFOL/zkFOL` `1f710154` (0.5.0 plus the
+  node-facing verifier, Zinc+ `66776a3`)
+- compiler, public line: `zkFOL/zkfol` tag `v0.7.0` `b7800687` (Zinc+ `55bf115`)
+- backend: `mariari/zinc-plus`, both pins above
+
+Machine for every measured figure: Intel Xeon @ 2.30GHz, 4 cores, 15 GiB, Linux
+6.18.44, rustc 1.91.0 (cargo release), Elixir 1.18.4 on OTP 25, OpenJDK 21,
+backend `zinc-plus-66776a3`. Timings are single runs on a shared container and
+are order of magnitude only.
+
+## 1. What a contract is, in one page
+
+Today a Modulus box is locked by `SHA-256(statement)`, and the statement is the
+spec plus the public columns. Everything the proof says is fixed when the box is
+created, the verifier is told nothing about the spending transaction, and so a
+box is a puzzle that anyone who can prove the statement may spend in any
+transaction `[S]` (`ModulusInterpreter.verifyPredicate` never reads `message`).
+
+This design changes one thing and derives the rest from it:
+
+> The box commits to the **rule** (the spec, without the public columns) and to
+> a **context descriptor** (a list saying which fact about the spending
+> transaction fills each public column). At spend time the **node** computes
+> those facts from the transaction, writes the public columns itself, and asks
+> the unchanged verifier whether the proof establishes the resulting statement.
+
+The spender never supplies a public column. The node does not compare what the
+proof says about the transaction with the transaction: it builds the statement
+from the transaction, so there is nothing to compare and nothing to forget to
+compare.
+
+Three consequences, each measured on a prototype in section 9:
+
+1. A proof made for one transaction is refused in any other, because the other
+   transaction produces different public columns `[E]`.
+2. A rule that constrains a fact (for example "output 0 carries this same
+   script") cannot be proved by a transaction that violates it `[E]`.
+3. `zkfol_verify(statement, proof)` does not change. The node hands it a
+   statement it assembled instead of one the spender carried `[E]`.
+
+State is carried in registers of the box, read as context facts on both the box
+being spent and the box that replaces it. Ownership is a signature the node
+checks natively (section 6).
+
+## 2. Hypotheses from the brief, checked
+
+| Hypothesis | Verdict | Evidence |
+|---|---|---|
+| The circuit sees only integers; the tie to the transaction must be made by the node at the call site | Holds. Cells are non-negative integers below 2^63 on the wire (`wire.ex`, `ZincPlus.fits/1`). The tie can be made inside `ModulusInterpreter.verifyPredicate`, which already holds the full `ErgoLikeContext` (self box, spending transaction, data boxes, pre-header), so `ErgoTransaction.verifyInput` need not change | `[S]` |
+| The digest covers the public columns, so a transaction id in the statement is circular | Holds. `Wire.encode/1` appends every public cell and `ModulusStatement.pins` hashes all of it; the statement rides in context extension variable 0, which `bytesToSign` retains | `[S]` |
+| A public column binds nothing unless the predicate constrains it; the compiler can emit one the program never reads | Half right, and the difference matters. The compiler does emit an unread public column: `Uair.emit` on `C@1 = 2` with a claim on row 2 gives a program that reads only column 1. But the verifier still **binds** every cell of that column: flipping any of its 8 cells makes the same proof fail. What an unread column does not do is **restrict** which values can be proved, since the prover can prove afresh for any value | `[E]` `e1.exs`, `verify.py` |
+| `zkfol_verify(statement, proof)` need not change | Holds for this design: the prototype in section 9 drives the unmodified release library | `[E]` |
+| Rule 312 checks inputs, not outputs; wallet addresses are unspendable under it | Holds. `verifyInput` carries `txNonPredicateProposition`; `verifyOutput` has no language check | `[S]` |
+| Tokens and registers are inherited and usable for state | Holds. Storage rent also preserves them: `checkExpiredBox` requires every register except value and creation reference to be unchanged in the recreated box, which covers script, tokens and R4 to R9 | `[S]` |
+| The testnet line is honest-prover-only; the newer backend draws the prime from the transcript | Holds. At `66776a3` `fixed_prime.rs` replaces the transcript draw outright. At `55bf115` the draw is the default (`FIXED_PROJECTING_PRIME = None`) and public zkFOL 0.7.0 does not override it. A stale comment in its `config.rs` still says the prime is fixed | `[S]` |
+
+Three things the brief did not say, found while checking:
+
+- **A zero presence column makes a rule vacuous.** The compiler gates a
+  relation's constraints on a presence column (named `in`). If the prover sets
+  it to 0, any values prove: on the vesting rule, a trace with the remainder
+  short by 1 ERG is rejected with presence 1 and **proved** with presence 0,
+  both when the columns are public and when nothing is public `[E]`
+  (`forge2.exs`). In this design the node writes that column as the constant 1,
+  which closes it. For boxes on today's versions 1 to 3 it means a statement
+  that does not publish its presence proves nothing about the relation. I did
+  not find a working forgery against the testnet `hop` statement: zeroing its
+  presence column alone is rejected, and I did not attempt a coordinated one
+  `[E]` (`hop.exs`). This belongs in front of the auditors.
+- **Guards are 32-bit.** `a > b` lowers to a slack with a 32-bit range lookup.
+  A guard on ERG amounts derives and then fails in the prover with
+  `Lookup(FinalEvaluationMismatch)` once the difference passes 2^32 nanoERG,
+  about 4.29 ERG `[E]`. Amount comparisons must be written with explicit
+  32-bit limbs (section 7).
+- **The current height cannot be a context fact.** A proof is fixed bytes. If
+  the exact inclusion height were a public input, a transaction would be valid
+  in one block only. Section 3.3 gives the way round it, which needs no new
+  consensus rule `[A]`.
+
+## 3. The transaction context
+
+### 3.1 Principle
+
+A context fact is a function of the spending transaction and of the boxes it
+spends or reads. Nothing that depends on which block the transaction lands in
+is a fact. This keeps a transaction's validity stable while it waits in the
+mempool, and it keeps the verifier contract's "pure, so verdicts may be cached"
+clause true.
+
+### 3.2 Encoding
+
+Each fact is one integer in `[0, 2^63)` and fills one public column of the
+statement: every one of the column's `2^num_vars` cells holds the fact. That is
+what the compiler already produces for a parameter of a non-recursive relation
+(trace length 1, constant columns) `[E]`, so the node can write the column
+without knowing anything else about the trace.
+
+- A 64-bit quantity (value, token amount, height, register element) is one fact.
+- A 32-byte quantity (box id, token id, script hash) is eight facts, big-endian
+  32-bit words. Cells are non-negative, so four 64-bit limbs are not available,
+  and 32-bit words match the width of the compiler's range lookup.
+- A box's script is represented by `Blake2b256(propositionBytes)`. For a
+  Modulus box the proposition is 36 bytes holding the version and the
+  commitment, so equal script hash means same rule, same parameters, same proof
+  carriage.
+
+Public columns are cheap. They are not committed, so publishing a column makes
+the proof smaller, and the 49 extra facts between the narrow and the full
+vesting prototype cost about 3.5 KB of deflated proof in total `[E]`.
+
+### 3.3 Height
+
+Ergo already requires `output.creationHeight <= currentHeight` (`txFuture`) and
+`>= ` the largest creation height among inputs (`txMonotonicHeight`) `[S]`. So
+an output's creation height is a transaction-determined **lower bound** on the
+inclusion height that consensus already enforces. A rule that needs "not before
+height T" reads `CREATION(OUT 0)` and requires it to be at least T. The spender
+sets it to the height they are building at, and the transaction stays valid in
+every later block.
+
+An **upper bound** ("only before T") has no such free carrier. It needs a
+declared expiry the node checks and the mempool evicts on. Vesting does not
+need one. Escrow can be written without one (refund after T, release any time
+with signatures). It is deferred, and listed as a possible later row in
+section 10.
+
+### 3.4 The descriptor
+
+The descriptor is a canonical byte string, committed to by the box and carried
+by the spend. Entry `j` says what fills public column `j`.
+
+```
+magic     4   "ZKFC"
+version   1   0x01
+count     1   k, 1..255, must equal num_public in the rule header
+entries   k x entry
+
+entry     kind u8, then the fields that kind takes
+box       ref u8 (0 SELF, 1 INPUT, 2 OUTPUT, 3 DATA_INPUT), index u16 (0 for SELF)
+```
+
+| Kind | Fields | Value |
+|---|---|---|
+| `ONE` | none | 1. The compiler's presence column |
+| `CONST` | i64, non-negative | the constant. A public parameter of the rule |
+| `VALUE` | box | nanoERG in the box |
+| `CREATION` | box | the box's creation height |
+| `SCRIPT` | box, word 0..7 | one word of `Blake2b256(propositionBytes)` |
+| `BOXID` | box (not OUTPUT), word | one word of the box id |
+| `REGLONG` | box, register 4..9, index u16 | that element, if the register is `Coll[Long]`, the element exists and is non-negative |
+| `REGLEN` | box, register | element count if the register is `Coll[Long]`, else 0 |
+| `REGWORD` | box, register, word | one word, if the register is `Coll[Byte]` of exactly 32 bytes |
+| `TOKENS` | box | number of token entries |
+| `TOKENID` | box, slot u8, word | one word of the token id in that slot |
+| `TOKENAMT` | box, slot u8 | amount in that slot |
+| `COUNT` | 0 inputs, 1 outputs, 2 data inputs | how many |
+| `SELFINDEX` | none | index of the spent box among the inputs |
+| `SIGNED` | key source | 1 if a valid signature is present, else 0 (section 6) |
+
+Rules that make this safe to put on a consensus path:
+
+- **Total.** Every entry yields a value for every transaction. A box that does
+  not exist, a register that is absent or of another type, an element out of
+  range or negative: all yield 0. There is no "undefined" and no partial read.
+  A rule that must tell 0 from absent reads `COUNT`, `TOKENS` or `REGLEN` too.
+- **Canonical.** An unknown kind, a field out of range, a count that disagrees,
+  or a trailing byte refuses the spend at base cost. One descriptor, one byte
+  string.
+- **No interpretation.** The descriptor is a list of lookups. It has no
+  arithmetic, no branching and no reference from one entry to another. All
+  logic lives in the relation.
+
+The vocabulary above is the proposal for version 1. Vesting uses seven kinds.
+Tokens and data inputs are specified now so the format does not need a second
+version for the escrow, and can be left unimplemented until a contract needs
+them.
+
+## 4. What the box commits to, and what the node does
+
+### 4.1 Commitment
+
+```
+rule        = the ZKFS statement bytes up to, and not including, the public cells
+commitment  = SHA-256( "ZKFC" || 0x01 || u32be(len(rule)) || rule || descriptor )
+```
+
+The rule is exactly what `Zkfol.Uair.Wire` writes today with the trailing cells
+cut off: header, shifts, program, lookups, selections, ties, reads. The public
+cells are last in that format and uncounted `[S]`, so the full statement is the
+plain concatenation `rule || cells` and no field has to be rewritten.
+
+The rule bytes do not depend on the spend. Two spends of the vesting rule with
+different heights and amounts, and a third taking the rule's other branch,
+produce byte-identical rule bytes (6021 bytes) while their full statements
+differ `[E]`. That property has to become a tested guarantee of the compiler
+(section 5), because the commitment depends on it.
+
+Parameters of a contract (a cap, a period, a beneficiary) are constants of the
+relation and so live in the rule bytes. Changing a parameter changes the
+commitment. Parameters that should be shared across many boxes of one rule go
+in registers instead and are read as facts.
+
+### 4.2 Box and spend formats
+
+Two new proposition versions, same 36 bytes, same marker:
+
+| Version | Commitment covers | Proof travels |
+|---|---|---|
+| `0x04` | rule and descriptor | in the input, raw DEFLATE (as version 3) |
+| `0x05` | rule and descriptor | in the block proofs section, named by digest (as version 2) |
+
+Versions 1 to 3 are unchanged and stay accepted.
+
+A spend of a version 4 or 5 box carries:
+
+- context extension variable 0: the rule bytes
+- context extension variable 1: the descriptor (new reservation)
+- the proof field: as version 3 or 2 respectively
+
+Both variables are inside `bytesToSign`, so they are covered by the transaction
+id. Neither depends on the transaction, so nothing is circular.
+
+### 4.3 The node's procedure
+
+In `ModulusInterpreter.verifyPredicate`, for versions 4 and 5:
+
+1. Read variables 0 and 1. Check the commitment over them. Refuse on mismatch.
+2. Parse the descriptor (section 3.4). Refuse if malformed.
+3. Read the fixed-offset rule header: magic `ZKFS`, version 1, `num_vars`,
+   `num_public`, width. Refuse unless `num_public` equals the entry count.
+   These are four reads at fixed offsets, not a parse of the statement.
+4. Price the assembled statement before allocating it:
+   `k * 2^num_vars * 8` cell bytes plus the rule bytes, at the existing rate of
+   one cost unit per 4 bytes. Refuse if it cannot fit under `maxBlockCost`.
+5. Evaluate each entry against the context: one integer per entry.
+6. Assemble `rule || cells`, column major, each fact repeated `2^num_vars`
+   times as a big-endian i64.
+7. Call the verifier with the assembled statement and the proof. Charge
+   `PredicateBaseCost`, the proof bytes and the statement bytes.
+
+Storage rent keeps precedence exactly as today; nothing above runs for an
+empty-proof rent spend.
+
+The `PredicateVerifier` trait keeps its signature. Its native implementation
+re-checks `SHA-256(statement)` against the commitment it is handed `[S]`, which
+for a contract box is no longer the box's 32 bytes. So for versions 4 and 5 the
+node passes the digest of the statement it assembled, the box's own commitment
+having been checked in step 1. That is a change inside `ModulusInterpreter`,
+not to the trait or the library.
+
+### 4.4 What this closes and what it does not
+
+Closed: item 6 of `docs/verifier-boundary.md` section 6. A proof for a version
+4 or 5 box is bound to the facts its descriptor lists. A descriptor that
+includes the spent box's id is bound to that box. I recommend the compiler
+always emit `BOXID(SELF)` so every contract proof is bound to one box, which
+costs eight facts.
+
+Not closed: binding is not ownership. If a rule's witness is not secret, anyone
+can prove afresh for their own transaction. Only a rule that constrains the
+transaction (pay here, recreate there) or requires a signature controls who
+benefits.
+
+Not closed: a proof is not bound to the whole transaction, only to the listed
+facts. Two transactions that agree on every listed fact share proofs. That is
+intended: it is what lets a fee output or a change output vary.
+
+## 5. How context columns are guaranteed to be constrained
+
+Two different guarantees, kept apart because the first is free and the second
+is not.
+
+**Bound.** Every context column is bound to the proof by the verifier whether
+or not the program reads it `[E]`. The node writes all of them. No action
+needed.
+
+**Constrained.** Whether a fact restricts spending is a property of the rule.
+The design makes it hard to get wrong in four ways:
+
+1. **The node writes presence.** The `ONE` entry is mandatory for the compiler's
+   presence column. With it the forgery sweep on the vesting rule rejects every
+   single-fact forgery on facts the taken branch reads (93 of 93 on the
+   continue path, 57 of 57 on the close path, after removing the facts that
+   branch does not mention) `[E]`.
+2. **A descriptor is generated, never written.** In the compiler a context fact
+   exists only as a relation parameter bound to a selector. The descriptor is
+   emitted from those bindings, in column order. There is no way to list a fact
+   the relation does not have a parameter for.
+3. **Unread facts are refused at compile time.** After lowering, the compiler
+   checks that each context column is read by the program in at least one
+   branch, and returns a typed refusal otherwise. It also reports, per branch,
+   which facts that branch does not read, because a fact ignored on one path is
+   free on that path. In the vesting prototype the continue path ignores the
+   tag on output 0 and the close path ignores everything about output 1, and
+   the sweep shows exactly those as provable `[E]`. That is correct for that
+   rule and is the thing an author must look at.
+4. **The commitment is reproducible from source.** A counterparty checks a
+   contract by compiling the published relation and comparing 32 bytes. This
+   needs the rule bytes to be a function of the relation, its parameters and
+   the declared trace length only. The testnet line already has that property
+   as an example for trace length (`spec_belongs_to_the_statement`); it must be
+   extended to "and not of any context value", which held on the three spends
+   I tried `[E]`.
+
+What cannot be guaranteed by machinery: that a rule reads a fact and uses it
+well. `h >= next` with the operands swapped is a bug in any language. The
+forgery sweep in `vest3.exs` is cheap and should ship as a tool: for a given
+rule and spend, perturb each fact, try to prove, and list what still proves.
+
+## 6. Signatures
+
+### 6.1 The two options
+
+**In the relation.** The newer backend pin carries a design and Rust
+implementation of an ECDSA verification UAIR (`documentation/ecdsa-uair-doc`,
+`test-uair/src/ecdsa*.rs`). Read, not run `[S]`:
+
+- 257 active rows in a 512-row trace, 23 columns (8 witness, 15 public),
+  13 constraints of degree up to 7.
+- Its constraints are identities modulo the secp256k1 base prime, so it
+  **requires the fixed projecting prime**. That is the same setting that makes
+  every other statement honest-prover-only. A contract's integer logic wants
+  the transcript-drawn prime; the two cannot share one proof as the backend
+  stands.
+- It is ECDSA. Ergo's signatures, and every wallet built on `ergo-wallet`, are
+  Schnorr proofs of `ProveDlog`.
+- It is a hand-written UAIR, not something the zkFOL surface language can
+  express today. The scalar bits are public columns the verifier is expected to
+  compute and inspect, so the signature is not hidden and the node would need
+  new verifier-side code anyway.
+- At 512 rows an 8-column trace already deflates to 58413 bytes against the
+  65535-byte field (`verifier-boundary.md` 3.4b); a 23-column one would need
+  the block proofs path. Not measured here `[A]`.
+
+**Native, beside the predicate.** The node checks a Schnorr signature with the
+code Ergo already ships, and the rule sees the result. Two forms, which are
+complementary:
+
+- *(a) Plain ownership.* Admit the 36-byte pay-to-public-key proposition
+  (`0x00 0x08 0xcd` and a 33-byte key) under rule 312, matched by shape exactly
+  as the miner reward script already is in `ProtocolPropositions`. Such a box
+  is spent by the unmodified sigma path with a 56-byte proof (both sizes read
+  off the vector in `ErgoTransactionSpec` `[S]`). Existing wallets work. No
+  zkFOL proof is involved.
+- *(b) A `SIGNED` fact.* A descriptor entry names a key (33 bytes inline, or a
+  register of a box). The spender puts a signature over `messageToSign` in the
+  proof field, beside the proof, because the context extension is inside the
+  signed message and a signature cannot sign itself. The node verifies it by
+  building `ProveDlog(key)` and calling the stock sigma verifier, and the fact
+  is 1 or 0. The rule decides what a signature means: required on one branch,
+  not on another, two of three, and so on.
+
+### 6.2 Comparison
+
+| | In the relation | Native (a) | Native (b) |
+|---|---|---|---|
+| Works with the sound (transcript) prime | no `[S]` | yes | yes |
+| Compiler work | a non-native field arithmetic library or a second, merged proof | none | one descriptor kind |
+| Node work | verifier-side public-trace checks, new | a shape match in rule 312 | signature carriage in the proof field, one sigma call |
+| Spender must run a prover | yes | no | yes, for the contract logic |
+| Bytes per signature | a proof past the inline field `[A]` | 56 `[S]` | 56 plus the contract proof |
+| Wallet compatibility | none | existing Ergo wallets | signing is standard, proving is new |
+| Cost to verify | not measured | Ergo's existing cost model | not measured |
+| New consensus surface | large | small | medium |
+
+No timing is claimed for either: I did not run the ECDSA bench or time a sigma
+verification in this session.
+
+### 6.3 Recommendation
+
+Native, both forms, (a) first.
+
+(a) is the fastest route to "someone can own a box", and it fixes something
+that is wrong on the testnet today: a miner's reward can be spent, but only
+into boxes nobody owns. It also gives contracts a clean way to say "pay this
+key": compare an output's script hash with the hash of that key's
+pay-to-public-key proposition, a constant of the rule. It does narrow the claim
+in `DIVERGENCE.md` row 61. A pay-to-public-key proposition is a single sigma
+proposition with no script, so "zkFOL is the only language" still holds; "every
+user box is a predicate" would not.
+
+(b) is what the escrow needs and what lets vesting say "at most N" safely
+(section 8.4).
+
+In-relation signatures are not worth pursuing until the backend can mix a
+curve-specific prime with a transcript-drawn one, and the comparison should be
+rerun then.
+
+## 7. State and self-recreation
+
+**Where state lives.** In `R4` as `Coll[Long]`, one fact per element through
+`REGLONG`. One register type, one cell per element, no decoding choices. A
+32-byte value in state is a `Coll[Byte]` register read through `REGWORD`.
+
+**Self-recreation.** A rule that continues requires, of a chosen output:
+
+- `SCRIPT(OUT j)` equals `SCRIPT(SELF)`, eight equalities
+- the value relation it wants, for example `VALUE(SELF) = VALUE(OUT j) + paid`
+- each state element of `OUT j` as a function of the state of `SELF`
+
+All three are equalities over integers and cost nothing unusual. Storage rent
+preserves script, tokens and registers `[S]`, so a contract's state survives a
+rent collection; its value drops by the fee and its box id changes.
+
+**Amounts need limbs.** Because guards are 32-bit `[E]`, `a <= b` on amounts is
+written as `b = a + hi * 2^32 + lo` with `hi >= 0`, `lo >= 0`, `lo < 2^32`,
+where `hi` and `lo` are private arguments the prover supplies. This works today
+and is what the prototype does. It should become a library relation.
+
+**Two boxes, one output.** The standing hazard of this style of contract: two
+boxes under the same rule spent in one transaction, both satisfied by the same
+output, with the second box's value going to whoever built the transaction.
+Indexing outputs relative to the input does not fully prevent it across
+different rules. Two ways to close it:
+
+- *Tags (recommended for now).* An output a rule pays must carry the spent
+  box's id in a register (`REGWORD(OUT j, R5)` equals `BOXID(SELF)`). Box ids
+  are unique, so a tagged output answers to one input only. No new consensus
+  rule; 16 facts; the rule is safe on its own whatever other rules do. One
+  tagged output per branch is enough when outputs are addressed absolutely,
+  because two boxes of the rule then cannot both be satisfied.
+- *Exclusive claims.* A descriptor marks output references as claimed, and a
+  new transaction-level rule refuses a transaction in which two inputs claim
+  the same output. No facts spent and nothing for an author to forget, but it
+  is a new consensus rule that looks across inputs, which nothing in
+  `verifyInput` does today.
+
+Not protected by anything here: tokens in a contract box whose rule does not
+mention tokens. The first vesting contract is ERG only and says so.
+
+## 8. Vesting
+
+### 8.1 The rule in words
+
+A box holds ERG for a beneficiary. Its state is `next`, the earliest height of
+the next payment. A spend is valid in one of two ways:
+
+- **Continue.** Not before `next`. Pays between 1 nanoERG and `CAP` to the
+  beneficiary's script, tagged with this box's id. Puts exactly the remainder
+  back under this same script with `next` advanced by `PERIOD`.
+- **Close.** Not before `next`, and only when no more than `CAP` remains. Pays
+  everything to the beneficiary's script, tagged.
+
+Nobody signs. Anyone may build the transaction; the money can only go to the
+beneficiary or back into the box.
+
+### 8.2 The relation
+
+This is the relation that was compiled, proved and verified, verbatim apart
+from the elided repetitions `[E]` (`docs/probes/contracts/vest3.exs`). `^cap`
+and `^period` are constants fixed when the rule is built. `B1..B8` stand for
+the eight words of the beneficiary's script hash.
+
+```elixir
+rel :vest do
+  # continue
+  vest(h, v, nx, s1..s8, i1..i8, av, anx, a1..a8, t1..t8, bv, b1..b8, u1..u8,
+       hi, lo, ph, pl) do
+    h >= nx                                  # not before the next payment height
+    v = av + bv                              # remainder plus payment is the whole box
+    bv = 1 + ph * 4294967296 + pl            # payment is at least 1
+    ph >= 0
+    pl >= 0
+    pl < 4294967296
+    ^cap = bv + hi * 4294967296 + lo         # payment is at most the cap
+    hi >= 0
+    lo >= 0
+    lo < 4294967296
+    anx = nx + ^period                       # state advances by one period
+    a1 = s1  ...  a8 = s8                    # remainder is under this same script
+    b1 = B1  ...  b8 = B8                    # payment goes to the beneficiary
+    u1 = i1  ...  u8 = i8                    # payment is tagged with this box's id
+  end
+
+  # close
+  vest(h, v, nx, s1..s8, i1..i8, av, anx, a1..a8, t1..t8, bv, b1..b8, u1..u8,
+       hi, lo, ph, pl) do
+    h >= nx
+    ^cap = v + hi * 4294967296 + lo          # no more than the cap remains
+    hi >= 0
+    lo >= 0
+    lo < 4294967296
+    av = v                                   # all of it is paid
+    a1 = B1  ...  a8 = B8                    # to the beneficiary
+    t1 = i1  ...  t8 = i8                    # tagged with this box's id
+  end
+end
+```
+
+`hi`, `lo`, `ph`, `pl` are private. Every other parameter is a context fact:
+
+| Parameter | Descriptor entry | Columns |
+|---|---|---|
+| `h` | `CREATION(OUT 0)` | 1 |
+| presence | `ONE` | 1 |
+| `v` | `VALUE(SELF)` | 1 |
+| `nx` | `REGLONG(SELF, R4, 0)` | 1 |
+| `s1..s8` | `SCRIPT(SELF, 0..7)` | 8 |
+| `i1..i8` | `BOXID(SELF, 0..7)` | 8 |
+| `av` | `VALUE(OUT 0)` | 1 |
+| `anx` | `REGLONG(OUT 0, R4, 0)` | 1 |
+| `a1..a8` | `SCRIPT(OUT 0, 0..7)` | 8 |
+| `t1..t8` | `REGWORD(OUT 0, R5, 0..7)` | 8 |
+| `bv` | `VALUE(OUT 1)` | 1 |
+| `b1..b8` | `SCRIPT(OUT 1, 0..7)` | 8 |
+| `u1..u8` | `REGWORD(OUT 1, R5, 0..7)` | 8 |
+
+55 public columns, which is the `num_public` the compiler emitted.
+
+The binding of a parameter to a descriptor entry is new compiler surface and is
+not designed in detail here; in the prototype the binding was the order of the
+claims and a script standing in for the node.
+
+### 8.3 Transaction shapes
+
+**Fund.** Any transaction. One output: value `V`, proposition version 4 with
+the vesting commitment, `R4 = Coll[Long](start)`.
+
+**Continue.**
+
+| | Box | Must hold |
+|---|---|---|
+| input 0 | the vesting box | |
+| input 1.. | whatever pays the fee | |
+| output 0 | the vesting box again | same proposition, value `V - p`, `R4 = [next + PERIOD]`, creation height `h >= next` |
+| output 1 | the beneficiary's box | beneficiary script, value `p` with `1 <= p <= CAP`, `R5` = id of input 0 |
+| output 2.. | fee, change | unconstrained |
+
+**Close.** Input 0 the vesting box with `V <= CAP`; output 0 the beneficiary's
+box with value `V` and `R5` = id of input 0; fee and change after it.
+
+The rule pays its whole value to the two named outputs, so the fee comes from
+another input. Under rule 312 that input is a predicate box or, with section
+6.3 (a), an ordinary wallet box.
+
+### 8.4 What the rule does not do, deliberately or otherwise
+
+- `next` advances by `PERIOD` from its old value, not from the current height,
+  so missed periods can be collected one transaction after another. That is "at
+  most `CAP` per period" as an average, which is the usual meaning of vesting.
+- Because nobody signs and the payment may be as small as 1 nanoERG, anyone can
+  spend a period's allowance on a dust payment. No money is lost; the schedule
+  is delayed for as long as someone pays fees to do it. Two fixes: pay exactly
+  `CAP` on the continue path (one line), or require the beneficiary's signature
+  once `SIGNED` exists. This is decision 5.
+- Tokens in the box are not protected.
+- If `V - p` would fall under the minimum box value, Ergo's dust rule refuses
+  the transaction and the spender picks a smaller `p`.
+
+## 9. Prototype results
+
+Everything here ran against the unmodified testnet-line compiler and the
+release build of its verifier library, with a 60-line script standing in for
+the node (`node_sim.py`: cut the public cells off, rebuild them from a list of
+integers, call `zkfol_verify` through the C ABI). Machine and versions are at
+the top of this document.
+
+| Rule | Trace | Columns (public) | Program ops | Rule bytes | Proof raw | Proof deflated | Prove | Verify |
+|---|---|---|---|---|---|---|---|---|
+| vesting, 5 facts, 32-bit guards | 8 rows | 10 (6) | 99 | 969 | 63441 | 12666 | 8.4 ms | 1.8 ms |
+| vesting, one branch, 30 facts | 8 rows | 38 (31) | 315 | 2961 | 105817 | 16155 | 8.1 ms | 3.0 ms |
+| vesting as in section 8, continue | 8 rows | 62 (55) | 655 | 6021 | 106777 | 16204 | 11.3 ms | 2.3 ms |
+| same rule, second continue spend | 8 rows | 62 (55) | 655 | 6021 | 106393 | 14739 | 15.2 ms | 2.7 ms |
+| same rule, close | 8 rows | 62 (55) | 655 | 6021 | 106425 | 15088 | 10.5 ms | 3.5 ms |
+
+Every one fits the inline deflated field, with room. A spend carries about
+6 KB of rule and 16 KB of proof.
+
+What was checked, on the one-branch rule unless stated:
+
+- The statement the script assembled from the rule bytes and the integers is
+  byte-identical to the one the prover wrote, for both spends.
+- Each proof verifies against its own context.
+- Each proof is refused against the other spend's context.
+- Proof 1 is refused against its own context with any one of the 31 facts moved
+  by +1, by -1 or by 2^32: 0 of 91 accepted.
+- A prover that changes one context column of an honest trace and proves again
+  is rejected by the verifier for every fact the branch reads, and succeeds for
+  presence and for facts the branch does not read (section 5).
+- The compiler refuses to derive: too early, over the cap, remainder under
+  another script, remainder short, state not advanced, close with more than the
+  cap left.
+- Through the node's own JNA binding, `NativePredicateVerifierSpec` passes 7 of
+  7 against the release library and two of these statement and proof pairs.
+
+What was not checked: any of this inside the node; registers, box ids and
+script hashes as real bytes (the prototype used stand-in integers); recursion
+or a trace longer than one row; the public compiler line; a malicious prover
+beyond single-column edits of an honest trace. And every result above is on a
+backend whose soundness against a malicious prover is not claimed by its own
+README.
+
+## 10. Serialization and consensus changes this implies
+
+No Ergo serialization format changes. Proposed `DIVERGENCE.md` rows, for
+approval before any is written:
+
+| # | Area | Proposed divergence | Consensus-affecting |
+|---|---|---|---|
+| 62 | box format | Proposition versions `0x04` and `0x05`: the 32 bytes commit to rule bytes and a context descriptor under the domain tag `ZKFC`, with proof carriage as versions 3 and 2 respectively. Versions 1 to 3 unchanged | yes, new spend encodings |
+| 63 | reserved var | Context extension variable `1` carries the context descriptor on a version 4 or 5 spend. Variable 0 carries the rule bytes there, a statement elsewhere | yes |
+| 64 | statement format | The context descriptor, `ZKFC` version 1: entry kinds, totality rule (absent yields 0), canonical encoding, 32-bit big-endian words for 32-byte values, `Blake2b256(propositionBytes)` as the script fact | yes |
+| 65 | spend rule | For versions 4 and 5 the node assembles the statement: it checks the commitment, reads four header fields of the rule at fixed offsets, evaluates the descriptor against the spending transaction, writes each fact into every cell of its public column, and verifies the proof against the result. The spender supplies no public column | yes |
+| 66 | spend rule | The assembled statement's bytes are charged at the proof rate, and computed from the header before anything is allocated | yes |
+| 67 | consensus | Rule 312 admits the 36-byte pay-to-public-key proposition by shape. Narrows row 61 | yes, if decision 2 says so |
+| 68 | spend rule | Descriptor kind `SIGNED`, and a signature block in the proof field of the contract versions, verified by the stock sigma verifier over `messageToSign` | yes, if decision 2 says so |
+| 69 | chain setting | `predicateVerifierId` moves if the compiler line does. A regenesis or a height-gated switch on the testnet | yes, if decision 1 says so |
+| later | spend rule | A declared expiry for rules that need an upper bound on height, checked by the node and evicted by the mempool. Not needed by vesting | yes |
+| later | consensus | Exclusive output claims, if chosen over tags in decision 4 | yes |
+
+Not changed: the C entry point, the `PredicateVerifier` trait's signature, the proposition
+length, block and transaction serialization, the header.
+
+## 11. Which compiler line
+
+The node-facing pieces are small: `statement.rs` (C entry point and wire
+reader, 549 lines with tests), `wire.ex` (135) and `spend.ex` (99). The public
+line has none of them; it has a JSON statement and a command-line checker
+instead `[S]`. The backend moved 83 commits between the two pins `[S]`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| A. Stay on the testnet line | Build contracts on 0.5.0 and `66776a3` | Everything runs today, end to end, including the node binding | Fixed prime: nothing built on it may hold value. Compiler work lands on a private branch that is already behind |
+| B. Port the node-facing verifier to the public line | Carry `statement.rs`, `wire.ex`, `spend.ex` onto 0.7.0; new verifier id; testnet repins | Transcript-drawn prime, the backend's soundness fixes, one compiler line afterwards | Unknown effort until tried: the statement struct, the NIF surface and the lowering have all moved. Testnet needs a coordinated switch |
+| C. Move only the backend pin under the testnet line | Keep 0.5.0, bump Zinc+ | Gets the prime without adopting a newer compiler | 83 commits of backend API under an old compiler, and it still leaves two lines |
+
+Recommendation: **design for B, start on A.** The node side of this design
+depends on two things only, the position of the public cells at the end of the
+wire statement and the C signature, so the node work (phases 2 and 4 below) is
+the same on either line. Prototype the compiler side on the testnet line where
+it can be run against a node this week, and run the port as its own phase,
+which must finish before anything holds value. The first step of that phase is
+a one-day spike to find out what B really costs.
+
+I have not built or run the public line in this session.
+
+## 12. What must land first
+
+From `docs/verifier-boundary.md` section 6 and the brief, in the order they
+block:
+
+1. **Soundness of the backend** (fixed projecting prime). Blocks: any contract
+   holding value. Does not block: building and testing all of this on the
+   testnet. Resolved by compiler line option B or C.
+2. **The presence column** (section 2). Blocks: nothing in this design, which
+   closes it for contract boxes. It is a hazard for version 1 to 3 boxes and
+   should be assessed by whoever owns the compiler.
+3. **Verifier input hardening and a bound on work** (item 7). `statement.rs`
+   does bound `num_vars` to 1..32 `[S]`, which answers the question item 7
+   leaves open and is not a comfortable bound: 2^32 rows. For contract boxes
+   step 4 of section 4.3 prices the assembled statement before allocation,
+   which bounds `num_vars` whenever there is at least one fact. The program
+   length, lookup and selection counts remain bounded only by transaction
+   size. Blocks: exposing a node to others. A crafted-input measurement is
+   still owed.
+4. **Pricing by proof bytes** does not track work. This design adds statement
+   bytes to the price, which is a step, not a calibration. Blocks: mainnet
+   parameters, not testnet work.
+5. **Item 6**, the replay gap. Closed by this design for versions 4 and 5.
+   Remains open, permanently, for versions 1 to 3.
+
+## 13. Test strategy
+
+- **Descriptor codec** (node, property tests): round trip, every malformed
+  shape refused, trailing bytes refused, count mismatch refused.
+- **Fact evaluation** (node, property tests over generated transactions): each
+  kind against an independent reading of the transaction; totality (no input
+  throws); absent yields 0; 32-byte values reassemble from their eight words.
+- **Cross-language vectors**: the compiler writes rule, descriptor, commitment
+  and, for a described transaction, the expected facts and assembled statement.
+  The node reproduces the commitment and the statement byte for byte. Same
+  pattern as `ModulusStatementVectorsSpec`.
+- **Real proofs through JNA**: extend `NativePredicateVerifierSpec` so a
+  vesting proof is accepted for its transaction and refused for a transaction
+  differing in each fact in turn.
+- **Validation path**: `ModulusValidationSpec` cases for versions 4 and 5:
+  wrong commitment, descriptor swapped, rule swapped, proof from another
+  transaction, storage rent still collectable, cost charged on refusal.
+- **Compiler examples** (the compiler's primary verification): rule bytes equal
+  across context values and across branches; an unread fact is refused; the
+  forgery sweep as an example that asserts which facts each branch leaves free.
+- **Devnet, end to end**: fund, continue twice, close; then each refusal while
+  the box is still unspent: early, over the cap, wrong script, short remainder,
+  a proof replayed in a second transaction, and two identical vesting boxes in
+  one transaction sharing an output.
+- **Regression**: the existing 138 Modulus tests and the node suite, run whole.
+  A partial run is not evidence for the part that did not run.
+
+## 14. Implementation plan
+
+Each phase ends in a report and waits for approval. Sizes are my estimates.
+
+| Phase | Where | Content | Consensus | Size |
+|---|---|---|---|---|
+| 2 | node | Descriptor codec and fact evaluation as pure functions in `org.ergoplatform.modulus`, with tests. Not wired into validation | none | about 300 lines and tests |
+| 3 | compiler, testnet line | Context bindings on a relation; descriptor and rule bytes out of a new `Spend` variant; commitment under the `ZKFC` tag; unread-fact refusal; vectors for the node; a limb comparison in the library | none | about 300 lines and examples |
+| 4 | node | Proposition versions 4 and 5, the procedure of section 4.3 in `ModulusInterpreter`, cost, `DIVERGENCE.md` rows 62 to 66, validation tests, real-proof tests | yes | about 200 lines and tests |
+| 5 | both, devnet | Vesting end to end with the refusals of section 13. `ModulusTx` learns to build the shapes of section 8.3 | none new | tooling and a run document |
+| 6 | node | Signatures as decided: (a) the rule 312 shape, then (b) `SIGNED` | yes | (a) about 50 lines, (b) about 150 |
+| 7 | both | Escrow: two parties, an arbiter or a timeout; uses `SIGNED`, tokens if wanted | maybe expiry | to be designed after 5 |
+| P | compiler | Port to the public line (section 11), independent of 2 to 7, must land before value | verifier id | spike first |
+
+Phases 2 and 3 can be reviewed independently and neither changes what any node
+accepts. Phase 4 is the first consensus change and is small because 2 did the
+work. Commits will reference surgery map sections 1.1 (the evaluation point),
+2.5 (the context extension) and 2.6 (what the signed message covers), which are
+the three this design leans on.
+
+## 15. Decisions needed
+
+1. **Compiler line.** A, B or C of section 11. Recommended: start on A, port
+   to B as a separate phase before anything holds value.
+2. **Signatures.** Native (a), native (b), both, or wait for in-relation.
+   Recommended: both native forms, (a) first. (a) narrows row 61.
+3. **The format changes of section 10**, rows 62 to 66: new proposition
+   versions, variable 1, the descriptor, node-assembled statements, statement
+   bytes in the price.
+4. **Two boxes, one output.** Tags in the rule (recommended, no new consensus
+   rule) or an exclusive-claims rule.
+5. **Vesting semantics without a signature.** "At most `CAP`" as written, which
+   can be slowed by dust payments, or "exactly `CAP`" until `SIGNED` exists.
+6. **`AGENTS.md` in this repository** says to modify only `src/test/` and never
+   `src/main/`. It is inherited from Ergo and every Modulus phase so far has
+   edited `src/main/`. Phases 2, 4 and 6 need to as well. Confirm that the file
+   is stale for Modulus work, or say how you want that handled.
+7. **The presence-column finding.** Whether and to whom it is reported is
+   yours; I have contacted nobody.

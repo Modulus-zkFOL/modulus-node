@@ -1,0 +1,25 @@
+alias Zkfol.{Ast, Interpretation, Uair}
+alias Zkfol.Uair.Wire
+out = System.fetch_env!("OUT")
+# Row 1 is constrained (every cell equals 2). Row 2 is claimed public and nothing reads it.
+pred = Ast.eq(Ast.cell(1), 2)
+witness = Interpretation.new([[2, 2, 2, 2], [7, 8, 9, 10]])
+{:ok, uair} = Uair.emit(pred, witness, [{"ctx", 2, 1}], 4)
+IO.inspect(uair.program, label: "program (unread case)")
+IO.inspect(uair.rows, label: "rows")
+IO.inspect(uair.shifts, label: "shifts")
+IO.inspect(uair.num_public, label: "num_public")
+IO.inspect(uair.columns, label: "columns")
+{:ok, spend} = Zkfol.Spend.build(pred, witness, claims: [{"ctx", 2, 1}], len: 4)
+File.write!(Path.join(out, "unread.stmt"), spend.statement)
+File.write!(Path.join(out, "unread.proof"), spend.proof)
+IO.inspect({byte_size(spend.statement), byte_size(spend.proof), spend.num_vars, spend.num_cols, spend.backend}, label: "unread sizes")
+# Same shape, but now the public row is read: row 1 must equal row 2.
+pred2 = Ast.eq(Ast.cell(1), Ast.cell(2))
+witness2 = Interpretation.new([[7, 8, 9, 10], [7, 8, 9, 10]])
+{:ok, uair2} = Uair.emit(pred2, witness2, [{"ctx", 2, 1}], 4)
+IO.inspect(uair2.program, label: "program (read case)")
+IO.inspect(uair2.columns, label: "columns2")
+{:ok, spend2} = Zkfol.Spend.build(pred2, witness2, claims: [{"ctx", 2, 1}], len: 4)
+File.write!(Path.join(out, "read.stmt"), spend2.statement)
+File.write!(Path.join(out, "read.proof"), spend2.proof)
