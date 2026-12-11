@@ -1,0 +1,386 @@
+# Contracts on a devnet: vesting, end to end
+
+Phase 5 of `docs/contracts-design.md`. A vesting box was funded on a three node
+devnet, paid its beneficiary twice by continuing and once by closing, and
+refused every transaction its rule must not allow. The run also found a defect
+that is not in the contract code and that stops a chain: section 9.
+
+Run on 2026-12-11. Everything in sections 4 to 9 is `[E]`, from one execution of
+`devnet/vesting-e2e.sh` whose whole output is
+`docs/devnet-evidence/contracts-vesting-run.txt`. Where a line here is read from
+source or argued, it says so.
+
+## 1. Result
+
+- **The rule held, both ways.** Box A, 2.3 ERG, paid 1 ERG, then 1 ERG, then its
+  last 0.3 ERG, each to the beneficiary's script and tagged with the id of the
+  box it came from. The beneficiary's wallet holds the three boxes.
+- **Fifteen transactions were refused while their box was unspent.** Twelve
+  are ones the rule must never allow, and each was refused twice over: the
+  compiler has no proof to give at that transaction's facts, and the node
+  refuses the transaction when it carries the proof of the one the rule does
+  allow. Early, over the cap, under it, to another script, short remainder,
+  closed when it must continue, continued when it must close, two identical
+  boxes sharing one payment. Two are the right transaction sent before its
+  height, refused by Ergo's rule on creation heights and accepted unchanged
+  when the height came. One is the right transaction with another spend's
+  proof.
+- **The height gate.** With `contractsFromHeight = 800`, nodes 1 and 2 refused
+  the first spend below the height, node 1 refused it 38 more times as the
+  height came and admitted the same transaction when its best block was 799. It
+  is in block 801.
+- **A node that did not build the blocks agreed.** Node 2 took every block and
+  holds every box the spends made. Two of the spends were sent to node 2, which
+  does not mine, and reached the miner from there.
+- **A node not told the height split off**, as row 69 of `DIVERGENCE.md` says it
+  must: node 3 stopped at block 800 and refused block 801.
+- **Version 5 works for one block and then the chain stops.** A spend with its
+  113065 byte proof beside the transaction was admitted, relayed, mined in
+  block 1057 and accepted by node 2. Node 1 built no block after it. The cause
+  is in how any header that commits to a proofs section is handed to a script
+  context, it is on `main`, and version 2 reaches it the same way. A one line
+  fix is on a branch of its own. Section 9.
+
+81 checks, 80 as expected. The one that was not is the last: the chain going on
+after block 1057.
+
+## 2. What ran
+
+| | |
+|---|---|
+| Machine | Intel Xeon @ 2.30GHz, 4 cores, 15 GiB, Linux 6.18.44, a shared container |
+| Node | this branch, `claude/contracts-phase-5`. The jar is `modulus-node-0.0.0-601-ef953074-20261211-1824-SNAPSHOT.jar`, sha256 `60265c2b047a7d61...`, built by `sbt "++2.12.20" assembly` at `ef95307`, the tip of `claude/contracts-from-height`. Phase 5 changes no file under any `src/` |
+| JVM | OpenJDK 1.8.0_514, `-Xmx2G` a node |
+| Compiler | `Modulus-zkFOL/zkFOL` branch `claude/contract-spend` at `2b77026`, Elixir 1.18.4 on OTP 25 |
+| Verifier | `libzkfol_zinc_plus.so` built from that tree with rustc 1.91.0, release, sha256 `a26cc68d668501b7...`. It registers as `zkfol-native:zkfol-statement-v1/zinc-plus-66776a3`, and the chain names that id: this run does not use `unchecked` |
+| Network | three nodes on loopback from `devnet/`. Node 1 mines. Nodes 1 and 2 have `contractsFromHeight = 800`. Node 3 has no such line |
+
+Rule 312 is off on the devnet, so a box anyone may spend pays each fee. The
+vesting rule gives its own box's whole value to the outputs it names.
+
+## 3. Running it
+
+```sh
+. ./env8.sh
+sbt -batch "++2.12.20" assembly
+JAR=$(ls -t target/scala-2.12/modulus-node-*.jar | head -1)
+BASE=/home/user/devnet
+ZKFOL=/home/user/zkfol            # a checkout of claude/contract-spend, compiled under MIX_ENV=test
+LIB=$ZKFOL/native/zkfol_zinc_plus/target/release/libzkfol_zinc_plus.so
+
+VERIFIER_ID="zkfol-native:zkfol-statement-v1/zinc-plus-66776a3" CONTRACTS_FROM=800 \
+  bash devnet/make-configs.sh $BASE
+for N in 1 2 3; do ZKFOL_LIBRARY=$LIB bash devnet/start-node.sh $N $BASE; done
+curl -sS -X POST http://127.0.0.1:9052/wallet/init \
+  -H "Content-Type: application/json" -H "api_key: hello" \
+  -d '{"pass":"modulus-devnet","mnemonicPass":""}'
+
+# the tool, against the jar (scalac 2.12.20 and its two libraries from the sbt cache)
+mkdir -p $BASE/tool
+java -cp "$SCALAC:$SCALALIB:$SCALAREFL" scala.tools.nsc.Main -classpath "$JAR" -d $BASE/tool \
+  devnet/ModulusTx.scala
+
+# once node 1's wallet holds a matured reward, which is at height 721
+ZKFOL=$ZKFOL bash devnet/vesting-e2e.sh $BASE
+```
+
+The script must start early enough to try the first spend below the height the
+configs name: before about 780 here. Started later it skips the gate and says
+so. It prints one `CHECK` line for each expectation and exits with the number
+that did not match.
+
+Three pieces do the work, and none of them is in the node:
+
+- `devnet/vesting.exs` is the compiler's half. Given the cap, floor, period and
+  the beneficiary's script hash it writes the rule, the descriptor and the
+  commitment. Given a transaction's facts as well it writes the proof, or says
+  that nothing derives and exits 1.
+- `devnet/ModulusTx.scala`, command `vest`, is the transaction's half. It
+  builds the transaction of section 8.3 of the design, with overrides for the
+  wrong ones, and prints either the transaction or the facts the node will
+  derive for it. It gets those facts from the node's own `ContextFacts`, so the
+  proof is made at exactly what a node will compute.
+- `devnet/vesting-e2e.sh` drives both and asks the nodes.
+
+## 4. The contract and its boxes
+
+Cap 1 ERG a period, floor 0.01 ERG, period 150 blocks. The beneficiary is the
+first address of node 1's wallet, by the hash of its script:
+`28a6876f...793101c2`.
+
+| | |
+|---|---|
+| Rule | 6345 bytes |
+| Descriptor | 293 bytes, 55 facts |
+| Commitment | `85d7908f05b317bbd77134cdc1ece38a7f444bf5e66547905fb373cfcbe018f8` |
+| Address, version 4 | `8gc39XQaE4Wz8iRnm3K2CxS65TFqZDWrUmBonJHkP7Ub89rPeWeDGfkr` |
+| Address, version 5 | `8gc39XSWyEkSAZrTzB8bus1i5QaSL8dUCQtef5vpVMdH29WQ31HEARmy` |
+
+One wallet payment at height 726 made every box, each vesting box with
+`R4 = Coll[Long](726)`:
+
+| Box | Value | Proposition | For |
+|---|---|---|---|
+| A `d7773a72...` | 2.3 ERG | version 4 | the three payments |
+| B1 `b2f4fa93...`, B2 `e070f4fb...` | 1.5 ERG each | version 4 | two identical boxes in one transaction |
+| C `597e5aeb...` | 1.2 ERG | version 5 | the proof beside the transaction |
+| six boxes | 0.05 ERG each | anyone may spend | fees |
+
+## 5. The height gate
+
+The first spend of A was built at height 729 with a real proof and sent at once.
+
+```
+node 1 is at 729, below 800: a contract box is not read as one yet
+CHECK ok    below the height, node 2 refuses it: 400
+      node said: ... #0 => Failure(sigma.exceptions.InterpreterException: Script has not been recognized due to Validation
+CHECK ok    below the height, node 1 refuses it: 400
+```
+
+That is the answer a node gives to a proposition it does not know, which is what
+row 69 says a contract box is below the height. The same transaction was then
+sent again and again from height 792. A transaction is validated for the next
+block, so it should be refused while the best block is below 799:
+
+```
+  refused 2 times with node 1's best block between 792 and 792
+  ...
+  refused 1 times with node 1's best block between 797 and 798
+  refused 1 times with node 1's best block between 798 and 798
+  admitted with node 1's best block between 799 and 799
+first: in block 801
+```
+
+The height was read before and after each attempt, because a block can arrive
+during one. No refusal began at 799 or later, and the admission ended at 799.
+The miner had its candidate for block 800 before the transaction arrived, so
+the spend is in 801.
+
+## 6. The payments
+
+| Spend | Box, branch | Block | Transaction | Proof, raw | In the input | Proved in | Sent to |
+|---|---|---|---|---|---|---|---|
+| first | A, continue | 801 | 21655 B | 113033 B | 14681 B deflated | 6.9 ms | node 1 |
+| twin | B1, continue | 832 | 21848 B | 113033 B | 14874 B deflated | 12.1 ms | node 2 |
+| second | A, continue | 895 | 21047 B | 112873 B | 14073 B deflated | 10.2 ms | node 1 |
+| last | A, close | 1038 | 20627 B | 112873 B | 13702 B deflated | 8.1 ms | node 1 |
+| fifth | C, continue | 1057 | 7004 B | 113065 B | 32 B, its digest | 9.1 ms | node 2 |
+
+After each: the spent box is gone from node 2 and the box the spend made is
+there. The remainder of each continue is under the same proposition, holds
+exactly the old value less the cap, and carries the old height plus 150. Each
+payment's `R4` is the id of the box it came from.
+
+```
+in the beneficiary's wallet, first  payment: 1000000000 nanoERG, from box d7773a72...cdc78d5f
+in the beneficiary's wallet, second payment: 1000000000 nanoERG, from box 7a9e819c...b5c5de38
+in the beneficiary's wallet, last   payment: 300000000 nanoERG, from box b1a0bdff...345952c1
+```
+
+The first of those ids is A, the second is A after its first payment and the
+third is A after its second. The three payments are under one script, whose
+Blake2b256 is the hash in the rule, and they sum to the 2.3 ERG A was funded
+with.
+
+"Proved in" is the compiler's own timer around the prover, single runs. It is
+not the time to produce a spend, which is two JVM starts and one BEAM start
+around it: about four seconds here. That figure is the sum of its parts, each
+timed alone on the development devnet.
+
+## 7. The refusals
+
+Each row is a transaction built by `ModulusTx vest` with one thing wrong. Two
+questions were asked of each. The compiler, at the facts a node would derive
+for that transaction: is there a proof? And node 1, of the transaction carrying
+the proof of the right one: is it valid?
+
+| Box | What is wrong | Compiler | Node 1 |
+|---|---|---|---|
+| A, second payment | sent 59 blocks early, with the height it becomes valid at | (a proof exists) | 400, Ergo's own rule: `creationHeight not exceeding block height. 876 <= 817 is not true` |
+| A, second payment | early, with the current height | no derivation | 400 |
+| A, second payment | pays the cap plus one nanoERG | no derivation | 400 |
+| A, second payment | pays the cap less one nanoERG | no derivation | 400 |
+| A, second payment | pays another script | no derivation | 400 |
+| A, second payment | remainder 0.001 ERG short | no derivation | 400 |
+| A, second payment | closes a box that must continue | no derivation | 400 |
+| A, second payment | the right transaction, with the first payment's proof | (not asked) | 400 |
+| A, last payment | sent 121 blocks early, with the height it becomes valid at | (a proof exists) | 400, Ergo's own rule |
+| A, last payment | early, with the current height | no derivation | 400 |
+| A, last payment | pays another script | no derivation | 400 |
+| A, last payment | pays 0.001 ERG less than the box holds | no derivation | 400 |
+| A, last payment | continues a box that must close | no derivation | 400 |
+| B1 and B2 | one transaction, one payment output between them | none for B2 | 400, on input 1 |
+| C, version 5 | pays another script | no derivation | 400 |
+
+Except where Ergo's own rule answered, the node's words were
+`Scripts of all transaction inputs should pass verification. <id>: #0 => Success((false,40686))`:
+the verifier was asked and said no, and the spend was charged. 40686 is
+`10000 + ceil(112873 / 4) + ceil(9865 / 4)`, the base cost, the inflated proof
+and the 9865 byte statement the node assembled, which is what
+`ModulusInterpreter.contractVerificationCost` says. The other two figures seen,
+40726 and 40734, are the same sum for proofs of 113033 and 113065 bytes.
+
+Two rows are the time lock seen from both sides. The rule compares the box's
+height with the creation height of output 0, and Ergo refuses an output dated
+after its block. So a spender who dates the output honestly has no proof, and
+one who dates it late has a proof and a transaction no block accepts until
+then. Both transactions that were refused for their date were kept and sent
+again, unchanged, when the height came: they are the second and the last
+payment of section 6.
+
+The two identical boxes: B1's facts are the same whether B2 is beside it or
+not, so one proof serves B1 in both transactions. B2 beside B1 has no proof,
+because output 1 is tagged with B1's id. Node 1 refused the
+pair on input 1. B1 alone, with that same proof, was then accepted, and B2 was
+still unspent at the end.
+
+After each group of refusals the box they were aimed at was still in the UTXO
+set, so none of the 400s is a missing input.
+
+## 8. The three nodes
+
+```
+node1: full height 1049 headers 1049 best full block 6008d2369cc69ef2
+node2: full height 1040 headers 1040 best full block d909477d4593b4b0
+node3: full height 800 headers 800 best full block 793e7e043cc51d7b
+CHECK ok    node 2 has node 1's block at 801: 82aac633...
+CHECK ok    node 2 has node 1's block at 1038: b26ae167...
+CHECK ok    node 3, never told the height, stops below the first contract spend: 800
+```
+
+Node 2 runs about ten blocks behind node 1 throughout, at a little over one
+block a second. Node 3 has the same jar and the same verifier and was not told
+the height. Its log for block 801:
+
+```
+Error while applying full block with header 82aac633... reason: ... Scripts of all transaction
+inputs should pass verification. 96ae16f5...: #0 => Failure(sigma.exceptions.InterpreterException:
+Script has not been recognized due to ValidationException, and it cannot be accepted as soft-fork.)
+```
+
+That is a fork at the first contract spend, between nodes that disagree about
+the height. Every node of a chain has to be given the same one.
+
+## 9. Version 5, and the block after it
+
+What worked. C's spend named its proof by digest and carried the proof beside
+the transaction, 113065 bytes to the transaction's 7004. It was sent to node 2
+through `POST /transactions/withProofs`. Node 2 passed it to node 1 with its
+proof, node 1 mined it in block 1057 with a proofs section, and node 2 took the
+block: C is gone there and the remainder is held, under the same version 5
+proposition.
+
+What did not. Node 1 never built block 1058:
+
+```
+CandidateGenerator$ - Not included transaction ea4b3a86... due to requirement failed:
+  preHeader.parentId should be id of the best header
+  at org.ergoplatform.ErgoLikeContext.<init>(ErgoLikeContext.scala:89)
+  at org.ergoplatform.nodeView.ErgoContext.<init>(ErgoContext.scala:28)
+  at org.ergoplatform.modifiers.mempool.ErgoTransaction.verifyInput(ErgoTransaction.scala:137)
+CandidateGenerator - Candidate generation failed
+  Proofs for 0 txs cannot be generated : emissionTxs: 1, priorityTxs: 0, poolTxs: 0
+```
+
+The transaction it could not include is its own emission transaction. Sixty
+seconds later all three nodes were where they had been
+(`docs/devnet-evidence/contracts-proofs-header-stall.txt`), and an ordinary
+payment from node 1's wallet was refused with the same sentence (the last lines
+of the run's output).
+
+**Cause.** A block with a proofs section commits to it in its header's
+`unparsedBytes`, 33 bytes (`DIVERGENCE.md` row 16). `Header.toSigma`, which
+turns a header into the one a script context holds, passes
+`unparsedBytes = Colls.emptyColl[Byte]`. sigma computes a header's id from its
+bytes, so the header has another id in the context than on the chain:
+
+```
+height 1056 unparsedBytes 0 bytes
+  header id        1b87e30b...   script context's 1b87e30b...   same: true
+height 1057 unparsedBytes 33 bytes
+  header id        73bfe53e...   script context's c690567b...   same: false
+```
+
+`ErgoLikeContext` requires the newest header's id to be the parent the next
+block names. It is not, the constructor throws, and it is constructed for every
+input of every transaction (`docs/probes/contracts/HeaderId.scala` prints the
+two ids for any header a node serves).
+
+**Scope.** `[S]` unless marked.
+
+- It is not in the contract code. `Header.toSigma` is upstream's line, there
+  since before the fork, harmless on Ergo because Ergo never writes unparsed
+  bytes. Modulus began writing them with the proofs section.
+- It is on `main`, and version 2 reaches it the same way: a version 2 spend
+  puts the same 33 bytes in the same header, and the conversion is the same
+  line there. Not executed on `main`. `docs/testnet-run.md` section 8.7 records
+  a version 2 spend in block 995 of a testnet in September and a fresh node
+  syncing "all 996 blocks". Whether a block was mined after 995 that record
+  does not say, and this run says none could be on the code as it is now.
+- Every node is affected. The constructor that throws is in
+  `ErgoTransaction.verifyInput`, which block application runs as the miner
+  does. No validating node was seen to refuse a block for it here, because
+  there was no next block to offer one.
+- The context has a second requirement, that each older header is the parent of
+  the one before it. With the conversion as it is that one fails as well, for
+  as long as the header is among the last ten `[E]`, in a unit test on the
+  branch below.
+- Versions 1, 3 and 4 put no proofs section in a block and are untouched: the
+  chain here went on for 256 blocks after the first version 4 spend.
+
+**Not fixed in phase 5.** It is recorded as row 70 of `DIVERGENCE.md`. The fix
+is to pass the header's own bytes, one line. It changes what a script context
+holds, so it is not folded into this phase: it is on a branch of its own,
+`claude/header-proofs-id`, for the owner to take or leave, and what was run
+there is recorded there.
+
+## 10. Measured
+
+All on the machine of section 2, single runs, in a container shared with three
+JVMs. Order of magnitude only for the times.
+
+| | |
+|---|---|
+| Rule, descriptor, assembled statement | 6345 B, 293 B, 9865 B |
+| Proof as the prover writes it | 112873 to 113065 B over five spends |
+| The same under raw DEFLATE, as a version 4 input carries it | 13702 to 14874 B |
+| Transaction, version 4 | 20627 to 21848 B |
+| Transaction, version 5 | 7004 B, with the proof beside it |
+| Prover, by its own timer | 6.9 to 12.1 ms |
+| Cost charged for a contract spend | 40686 to 40734, by the formula of row 67 |
+| Chain | 1057 blocks in 16 minutes 19 seconds |
+
+Not measured: how long a node takes to verify one of these spends. The compiler
+reported 2.0 to 2.3 ms for its own verifier in phase 4. Nothing here timed the
+node's.
+
+## 11. What this run does not show
+
+- **A second block with a proofs section.** One was mined and the chain
+  stopped. Everything about version 5 after its first block is unseen on this
+  tree.
+- **A node built from `main` beside these.** Node 3 is this jar without the
+  setting. Row 69's claim about a node without the code rests on the unit tests
+  and on node 3 behaving as that claim predicts. No such node was run.
+- **Fees under rule 312.** The devnet has it off. On the testnet a contract
+  spend's fee has to come from a predicate box or, after phase 6 (a), from a
+  wallet box. No such spend has been built.
+- **Storage rent**, which needs four years of blocks, and **tokens**, which the
+  rule does not protect.
+- **A wallet.** Nothing in the node's wallet knows a vesting box. The spends
+  were built by a tool, and anyone can build them, which is the rule's design:
+  nobody signs.
+- **Adversarial proofs.** Every refused transaction carried an honest proof of
+  another statement. What a crafted proof can do to the verifier is still open
+  (`docs/verifier-boundary.md`), and the backend does not claim soundness
+  against a malicious prover.
+- **The test suites.** Not rerun in this phase: nothing under `src/` changed
+  since the run recorded with row 69.
+
+Three devnets were run to get here, and the first two are not evidence. The
+first was for building the script, and found the stopped chain. The second ran
+the whole script once: its checks came out as they do here, but node 2's
+refusal below the height was for an input it had not yet received, since it
+runs behind node 1. The script now waits until node 2 holds the box before
+asking, and the third run, with that script unchanged from start to end, is the
+one recorded.

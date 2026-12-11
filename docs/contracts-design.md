@@ -1,7 +1,7 @@
 # Box contracts on Modulus: design
 
 Status: approved on 2026-12-11 with the choices recorded in section 15. Phases 2
-to 4 of section 14 are built. Phase 2 is the descriptor codec and fact
+to 5 of section 14 are built. Phase 2 is the descriptor codec and fact
 evaluation of section 3.4 in the node. Phase 3 is the compiler's half:
 `Zkfol.Context` and `Zkfol.Contract` on the testnet line, branch
 `claude/contract-spend` (now at `2b77026`), with the vesting rule of section 8
@@ -9,9 +9,12 @@ as its example and vectors this tree checks. Phase 4 is the consensus change: a
 node built from this tree accepts proposition versions 4 and 5 and assembles
 their statements as section 4.3 says (`DIVERGENCE.md` rows 64 to 67), from the
 height a chain names in `contractsFromHeight` and not before (row 69, decision
-10). Nothing has run on a devnet yet; that is phase 5. Sections 9.1 to 9.5 are
-measured on the code as built, the rest of section 9 on prototypes that ran
-outside both trees. The scripts behind both are in `docs/probes/contracts/`.
+10). Phase 5 is the vesting rule end to end on a devnet, with its refusals
+(`docs/contracts-devnet-run.md`, section 9.6). It also found that a block which
+carries a proofs section stops the chain, which is not in the contract code and
+is decision 12. Sections 9.1 to 9.6 are measured on the code as built, the rest
+of section 9 on prototypes that ran outside both trees. The scripts behind both
+are in `docs/probes/contracts/`.
 
 Evidence labels, as everywhere in this repository: `[E]` executed in this
 session, `[S]` read from source at the pinned commits, `[A]` argued or inferred.
@@ -925,6 +928,33 @@ facts; what a crafted proof can make the verifier do; the public compiler line.
 The backend is still the one whose README does not claim soundness against a
 malicious prover.
 
+### 9.6 What was run in phase 5
+
+All `[E]`, one run of `devnet/vesting-e2e.sh` on three nodes with the release
+verifier library. The record is `docs/contracts-devnet-run.md`.
+
+- **The rule of section 8 through the node.** A box of 2.3 ERG paid 1, 1 and
+  0.3 ERG, in blocks 801, 895 and 1038, each payment under the beneficiary's
+  script and tagged. The facts every proof was made at came from the node's
+  own `ContextFacts` over the transaction, real hashes included, which is what
+  section 9.5 could not check.
+- **The refusals of section 13**, and a few more: twelve transactions the rule
+  must never allow, each with no derivation in the compiler and a 400 from the
+  node when it carried the right transaction's proof. The time lock from both
+  sides: an output dated honestly has no proof, and one dated late is refused
+  by Ergo until its height and was then accepted unchanged.
+- **Two identical boxes** cannot share a payment, as section 8.4 argued: the
+  second has no proof, and the node refused the pair on that input.
+- **The height gate** of decision 10 on a live chain, and the fork between
+  nodes that disagree about it.
+- **Version 5**, one spend, with a proof of 113065 bytes beside a transaction
+  of 7004.
+- **The cost of row 67 as charged**: 40686 units for a refused spend with a
+  112873 byte proof, which is the formula to the unit.
+
+What it found is decision 12. What it does not show is section 11 of the run
+document.
+
 ## 10. Serialization and consensus changes this implies
 
 No Ergo serialization format changes.
@@ -959,14 +989,21 @@ Written after phase 4 at the owner's request (decision 10):
 |---|---|---|---|
 | 69 | chain setting | `contractsFromHeight`: versions 4 and 5 are read as contracts only from the height a chain names, and never where it names none. Supersedes the last part of row 64 | yes, where a chain sets it |
 
+Found in phase 5, and not part of this design (decision 12):
+
+| # | Area | Divergence | Consensus-affecting |
+|---|---|---|---|
+| 70 | latent defect | A block that carries a proofs section stops the chain: its header reaches a script context without its `unparsedBytes`, so with another id. Recorded, not fixed | yes, liveness |
+| 71 | consensus fix | `Header.toSigma` passes the header's `unparsedBytes`. Proposed on a branch of its own, `claude/header-proofs-id` | yes |
+
 Approved and not yet written. Each is written in the phase that builds it, and
-the numbers moved up by two when rows 68 and 69 were taken:
+the numbers moved up by four when rows 68 to 71 were taken:
 
 | # | Area | Proposed divergence | Consensus-affecting |
 |---|---|---|---|
-| 70 | consensus | Rule 312 admits the 36-byte pay-to-public-key proposition by shape. Narrows row 61 | yes |
-| 71 | spend rule | Descriptor kind `SIGNED`, and a signature block in the proof field of the contract versions, verified by the stock sigma verifier over `messageToSign` | yes |
-| 72 | chain setting | `predicateVerifierId` moves when the compiler line does. A regenesis or a height-gated switch on the testnet | yes |
+| 72 | consensus | Rule 312 admits the 36-byte pay-to-public-key proposition by shape. Narrows row 61 | yes |
+| 73 | spend rule | Descriptor kind `SIGNED`, and a signature block in the proof field of the contract versions, verified by the stock sigma verifier over `messageToSign` | yes |
+| 74 | chain setting | `predicateVerifierId` moves when the compiler line does. A regenesis or a height-gated switch on the testnet | yes |
 | later | spend rule | A declared expiry for rules that need an upper bound on height, checked by the node and evicted by the mempool. Not needed by vesting | yes |
 
 Not changed: the C entry point, the `PredicateVerifier` trait's signature, the proposition
@@ -1051,7 +1088,9 @@ block:
 - **Devnet, end to end**: fund, continue twice, close; then each refusal while
   the box is still unspent: early, over the cap, wrong script, short remainder,
   a proof replayed in a second transaction, and two identical vesting boxes in
-  one transaction sharing an output.
+  one transaction sharing an output. Run in phase 5 as
+  `devnet/vesting-e2e.sh`, with the height gate, the close's own refusals and
+  one version 5 spend added.
 - **Regression**: the existing 138 Modulus tests and the node suite, run whole.
   A partial run is not evidence for the part that did not run.
 
@@ -1064,7 +1103,7 @@ Each phase ends in a report and waits for approval. Sizes are my estimates.
 | 2 | node | Descriptor codec and fact evaluation as pure functions in `org.ergoplatform.modulus`, with tests. Not wired into validation. **Built** | none | estimated at about 300 lines; came to 707 in two files, a third of them comment, and 1091 of tests |
 | 3 | compiler, testnet line | Context bindings on a relation; descriptor and rule bytes out of a new `Spend` variant; commitment under the `ZKFC` tag; unread-fact refusal; vectors for the node; a limb comparison in the library. **Built**, as `Zkfol.Context` and `Zkfol.Contract`. The comparison was already in the library as `mod/4` and none was added (sections 8.2 and 9.3) | none | estimated at about 300 lines and examples; came to 323 of library, 488 of examples and a 58 line vector script, and in this tree a 238 line test and its vectors |
 | 4 | node | Proposition versions 4 and 5, the procedure of section 4.3 in `ModulusInterpreter`, cost, `DIVERGENCE.md` rows 64 to 67, validation tests, real-proof tests. **Built**, and gated by height afterwards (decision 10, row 69) | yes | estimated at about 200 lines and tests; came to 184 lines of `ContractStatement` and about 150 added to three existing files, most of both comment, and about 940 of tests in four files |
-| 5 | both, devnet | Vesting end to end with the refusals of section 13. `ModulusTx` learns to build the shapes of section 8.3 | none new | tooling and a run document |
+| 5 | both, devnet | Vesting end to end with the refusals of section 13. `ModulusTx` learns to build the shapes of section 8.3. **Run**: 80 of 81 checks, the one that failed being the chain after a version 5 block (decision 12) | none new | tooling and a run document; came to a 392 line script, a 100 line compiler script, 130 lines added to `ModulusTx` and the document |
 | 6 | node | Signatures as decided: (a) the rule 312 shape, then (b) `SIGNED` | yes | (a) about 50 lines, (b) about 150 |
 | 7 | both | Escrow: two parties, an arbiter or a timeout; uses `SIGNED`, tokens if wanted | maybe expiry | to be designed after 5 |
 | P | compiler | Port to the public line (section 11), independent of 2 to 7, must land before value | verifier id | spike first |
@@ -1139,3 +1178,16 @@ Put to the project owner with the first draft and answered on 2026-12-11 with
     own after phase 4, `claude/verifier-statement-guard`, as `DIVERGENCE.md`
     row 68: one check in `NativePredicateVerifier`, no verdict changed. Whether
     to take it, and whether to fix the library as well, is the owner's.
+12. **A block that carries a proofs section stops the chain. Open, and not part
+    of this design.** Found in phase 5 by the first version 5 spend on a
+    devnet: it was mined, a second node accepted the block, and no block was
+    built after it (`docs/contracts-devnet-run.md` section 9, `DIVERGENCE.md`
+    row 70). The header of such a block reaches a script context without the
+    bytes that commit to the section, so with another id than the chain's, and
+    the context refuses to be built. The line is upstream's and is on `main`,
+    where version 2 reaches it the same way. Versions 1, 3 and 4 do not, so the
+    vesting run of phase 5 stands on version 4. Until it is fixed, version 5 is
+    usable for exactly one block, and so is version 2. The fix is one line,
+    built on a branch of its own after phase 5, `claude/header-proofs-id`, as
+    row 71. It changes what a script context holds for such a header, so
+    whether to take it is the owner's.

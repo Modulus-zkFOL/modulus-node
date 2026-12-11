@@ -84,3 +84,23 @@ the process down, which at zkFOL `1f71015` four of sixteen do. See
 ```sh
 python3 docs/probes/contracts/statement_shapes.py $LIB
 ```
+
+## Phase 5: the header a script context holds
+
+`HeaderId.scala` reads header JSON as a node serves it and prints, for each, the
+header's id and the id it has once `Header.toSigma` has turned it into the
+header a script context holds. They differ for a header that commits to a
+proofs section, which is `DIVERGENCE.md` row 70 and the reason a chain stops
+after such a block. Compile it against the node's jar, as `devnet/ModulusTx.scala`
+is compiled:
+
+```sh
+java -cp "$SCALAC:$SCALALIB:$SCALAREFL" scala.tools.nsc.Main -classpath "$JAR" -d /some/dir \
+  docs/probes/contracts/HeaderId.scala
+curl -sS http://127.0.0.1:9052/blocks/<header id>/header > header.json
+java -cp "/some/dir:$JAR" HeaderId header.json
+```
+
+The devnet run itself is `devnet/vesting-e2e.sh`, described in
+`docs/contracts-devnet-run.md`.
+

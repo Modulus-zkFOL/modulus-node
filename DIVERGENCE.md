@@ -86,6 +86,7 @@ as the binary artifact `org.scorexfoundation:sigma-state_2.12:6.0.6`.
 | 67 | C4 | spend rule | A contract spend is charged for the statement the node assembled as well as for the proof, at the proof's rate: `PredicateBaseCost` plus one unit per `BytesPerCostUnit` bytes of each (`ModulusInterpreter.contractVerificationCost`). The public cells are not in the transaction, so the block's size limit does not bound them and the box's author chooses `num_vars`. The statement's length is computed from the rule's header before any of it is allocated, and one longer than `(maxBlockCost - PredicateBaseCost) * BytesPerCostUnit` is refused unbuilt, the bound row 42 puts on an inflated proof: 3960000 bytes at the stock `maxBlockCost`. A rule can declare a cube of `2^32` rows in eighteen bytes. The rate is not a calibration: evaluating a descriptor is charged nothing of its own beyond the cells it fills. | yes | [E] |
 | 68 | C4a | hardening | `NativePredicateVerifier.verify` refuses a statement before the library sees it unless the bytes after its header could hold the public cells that header declares: `num_vars` from 1 to 32, and `num_public * 2^num_vars * 8` no more than what follows the eighteenth byte (`carriesItsCells`). The library reserves a statement's public columns before it reads them, from those two counts alone, so a statement of forty-two bytes that declares a cube of `2^31` rows or `2^32 - 1` columns asked it for 16 to 96 GiB, and the failed allocation aborted the process: with the check switched off, the node's own binding takes down the JVM on such a statement `[E]`. Any box of versions 1 to 3 can be locked to the digest of one, so this was reachable by anyone who could submit a transaction. **No verdict changes** `[A]`, read from `statement.rs` at zkFOL `1f71015`: the library refuses `num_vars` outside 1 to 32 before reserving, and answers 0 when the cells it reserved for run out, so every statement refused here is one it refuses when it survives. What is let through is bounded by the statement's own length, which the transaction's size bounds. The contract path of rows 66 and 67 could not reach the fault and is unaffected. The library is unchanged and so is `chain.predicateVerifierId`; the same fault is still there for any other caller of `zkfol_verify`, and what a crafted proof against a well-formed statement can ask for is still not measured. `docs/verifier-boundary.md` section 6.1. | no: the same statements were refused, by a library that did not always survive refusing them | [E] |
 | 69 | C4b | chain setting | `ChainSettings.contractsFromHeight`, optional and unset by default: a box of proposition version 4 or 5 is read as a contract only at or above the height a chain names, and never on a chain that names none. **Supersedes the last part of row 64**, which had the two versions active from genesis on any node with the code. Below the height such a proposition is exactly what it was to a node that did not know the versions, at both places on the consensus path that ask, through the one function `PredicateProposition.parseWhere`: `ModulusInterpreter.verify` leaves the box to the ErgoTree path, where it is an unparsable script that no proof opens and upstream's storage rent rule still collects, and rule 312 (row 61) counts it as locked by something that is not a predicate, so where that rule is on it refuses every spend of the box, a rent collection included. The height is read from the same pre-header at both. So a node with this code and a node without it agree about every block below the height, and a network can take the code first and name the height later. Naming a height is a fork of that network at that height: every node must have the same one. Set nowhere in this tree when the row was written: `testnet.conf` carries a comment and no value. Not gated: the mempool's question about a proof it does not hold (row 48) still asks after a version 5 reference below the height, which declines such a transaction where an older node would invalidate it; block validity is the same either way. | yes, where a chain sets it; no where it is unset, which restores the behaviour before row 64 | [E] |
+| 70 | C5 | latent defect | **A block that carries a proofs section stops the chain.** Found on a devnet, not fixed in this phase. Such a block's header commits to the section in `unparsedBytes` (row 16), and `Header.toSigma`, which is upstream's line and which no Modulus change had touched, hands a script context every header with `unparsedBytes` empty. sigma takes a header's id from its bytes, so that header has another id in the context than on the chain, and `ErgoLikeContext` requires the newest header's id to be the parent the next block names, and each older header to be the parent of the one before it. The constructor throws, and it is run for every input of every transaction (`ErgoTransaction.verifyInput`). So nothing validates in the block after one with a proofs section: the miner refuses its own emission transaction, has no transaction left, and builds no block. Reached by the first version 5 spend on the devnet: admitted, relayed with its proof, mined in block 1057 and taken by a second node, after which node 1 mined nothing for as long as it was watched and refused an ordinary wallet payment in the same words `[E]` (`docs/contracts-devnet-run.md` section 9). Not specific to contracts `[S]`: a version 2 spend writes the same header bytes, and `main` at `269376e` has the same conversion. Versions 1, 3 and 4 put no section in a block and do not reach it. The fix is one line and is row 71, on a branch of its own. | yes: liveness. A chain that mines one referenced proof stops at that block | [E] |
 
 ## Phase 0 notes
 
@@ -392,3 +393,29 @@ and a box of a version nobody knows are answered alike, with rule 312 on and
 off, and a verifier that would say yes is never asked `[E]`
 (`ContractValidationSpec`). That is a comparison inside one build. A node built
 from `269376e` was not run beside it.
+
+## Contracts phase 5 notes (2026-12-11)
+
+Phase 5 is a devnet run and its tooling: `devnet/vesting-e2e.sh`,
+`devnet/vesting.exs`, the `vest` command of `devnet/ModulusTx.scala`, and three
+switches on the devnet's own scripts. It changes no file under any `src/`, so
+it adds no deviation of its own. The run is `docs/contracts-devnet-run.md`.
+
+Row 69 said the setting was named nowhere in this tree. It still is not named
+by any network's configuration. `devnet/make-configs.sh` now writes
+`contractsFromHeight` into the configs of a devnet run when `CONTRACTS_FROM` is
+given, for the nodes `CONTRACTS_NODES` lists, and the run used 800 on two nodes
+of three. The third, left without it, refused the first block that spent a
+contract box `[E]`, which is the fork row 69 says a disagreement about the
+height is.
+
+Row 70 records a defect, as row 45 did, and adds no deviation: it is what an
+upstream line does once rows 16 and 17 give it something to drop. It was not
+found by any test. The specs that cover the proofs section build a block and
+stop; none builds the block after it. The devnet found it because a devnet
+mines the next block.
+
+What the earlier record shows about it: `docs/testnet-run.md` section 8.7 has a
+version 2 spend in block 995 of a testnet, on a jar with the same conversion
+and the same sigma `[S]`, and a fresh node syncing "all 996 blocks". It does not
+say whether a block followed 995. On the code as it is, none can `[E]`.
