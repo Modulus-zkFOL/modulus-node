@@ -15,6 +15,7 @@ SURVIVED and is a hole in the tests.
   M  MempoolProof.scala         phase 4: which versions name a proof by digest
   V  NativePredicateVerifier.scala  the check in front of the library
   G  the height gate: ChainSettings.scala, ErgoTransaction.scala and the two above
+  H  Header.scala               the header a script context holds (row 71)
 
 Run the V faults without ZKFOL_LIBRARY. With it, a fault that lets a crafted
 statement through does not fail a test: it aborts the JVM, which is the point of
@@ -48,6 +49,7 @@ V = os.path.join(main, "NativePredicateVerifier.scala")
 core = os.path.abspath(os.path.join(main, ".."))
 C = os.path.join(core, "settings", "ChainSettings.scala")
 T = os.path.join(core, "modifiers", "mempool", "ErgoTransaction.scala")
+H = os.path.join(core, "modifiers", "history", "header", "Header.scala")
 
 def specs(*names):
     return " ".join("org.ergoplatform.modulus." + n for n in names)
@@ -57,7 +59,8 @@ PHASE4 = specs("ContractStatementSpec", "ContractValidationSpec", "ContractVecto
                "ModulusPredicateSpec", "ModulusValidationSpec", "MempoolProofSpec",
                "BlockProofsSpec")
 SPECS = {F: PHASE2, D: PHASE2, S: PHASE4, I: PHASE4, P: PHASE4, M: PHASE4,
-         V: specs("NativePredicateVerifierSpec"), C: PHASE4, T: PHASE4}
+         V: specs("NativePredicateVerifierSpec"), C: PHASE4, T: PHASE4,
+         H: specs("ProofsHeaderContextSpec")}
 
 muts = [
  ("F1 word bytes little-endian", F, "value = (value << 8) | (bytes(4 * w + i) & 0xffL)", "value = (value << 8) | (bytes(4 * w + 3 - i) & 0xffL)"),
@@ -150,6 +153,9 @@ muts = [
  ("G8 contracts on unless a chain says otherwise", C, "contractsFromHeight: Option[Int] = None) {", "contractsFromHeight: Option[Int] = Some(0)) {"),
  ("G9 an interpreter reads contracts unless told otherwise", I, "val contractsFromHeight: Option[Int] = None)", "val contractsFromHeight: Option[Int] = Some(0))"),
  ("G10 rule 312 gated on the wrong setting", T, "stateContext.chainSettings.contractsAt(stateContext.currentHeight)", "predicateOnlyAt(stateContext)"),
+ ("H1 the header's unparsed bytes dropped on the way to a script context, as upstream has it", H, "unparsedBytes = header.unparsedBytes.toColl", "unparsedBytes = sigma.Colls.emptyColl[Byte]"),
+ ("H2 only the tag byte carried over", H, "unparsedBytes = header.unparsedBytes.toColl", "unparsedBytes = header.unparsedBytes.take(1).toColl"),
+ ("H3 the commitment carried over without its tag", H, "unparsedBytes = header.unparsedBytes.toColl", "unparsedBytes = header.unparsedBytes.drop(1).toColl"),
 ]
 
 only = sys.argv[1:]
