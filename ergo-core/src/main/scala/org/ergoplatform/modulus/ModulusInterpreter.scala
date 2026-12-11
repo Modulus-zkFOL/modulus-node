@@ -41,15 +41,26 @@ import scala.util.{Success, Try}
   */
 class ModulusInterpreter(params: BlockchainParameters,
                          val predicateVerifier: PredicateVerifier,
-                         val proofResolver: ProofResolver = ProofResolver.empty)
+                         val proofResolver: ProofResolver = ProofResolver.empty,
+                         val contractsFromHeight: Option[Int] = None)
   extends ErgoInterpreter(params) {
+
+  /**
+    * Whether a contract box is read as one at the height this spend is validated
+    * at: the chain's `contractsFromHeight`, as `ChainSettings.contractsAt` says it.
+    *
+    * `None` is never, and is the default, so an interpreter built without the
+    * setting knows contract boxes no better than a node before them did.
+    */
+  private def contractsAt(context: CTX): Boolean =
+    contractsFromHeight.exists(context.preHeader.height >= _)
 
   override def verify(env: ScriptEnv,
                       exp: ErgoTree,
                       context: CTX,
                       proof: Array[Byte],
                       message: Array[Byte]): Try[VerificationResult] =
-    PredicateProposition.parseVersioned(exp.bytes) match {
+    PredicateProposition.parseWhere(contractsAt(context))(exp.bytes) match {
       case Some(_) if isStorageRentSpend(context, proof) =>
         if (rentSpendIsAnswerable(context)) super.verify(env, exp, context, proof, message)
         else Success((false, ModulusInterpreter.PredicateBaseCost))
@@ -354,7 +365,7 @@ object ModulusInterpreter {
   def apply(params: BlockchainParameters,
             chain: ChainSettings,
             resolver: ProofResolver = ProofResolver.empty): ModulusInterpreter =
-    new ModulusInterpreter(params, ModulusVerifier.forChain(chain), resolver)
+    new ModulusInterpreter(params, ModulusVerifier.forChain(chain), resolver, chain.contractsFromHeight)
 
   /** Public inputs from a context extension, or empty if the spend declares none.
     *

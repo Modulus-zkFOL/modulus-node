@@ -160,6 +160,21 @@ object PredicateProposition {
         .map(c => (c, propositionBytes(3)))
     }
 
+  /**
+    * As [[parseVersioned]], on a chain where contract boxes may not be active.
+    *
+    * Where `contracts` is false a proposition of version 4 or 5 is `None`, as it
+    * was to a node that had never heard of them. This is the one place that
+    * decision is made, and both callers on the consensus path go through it:
+    * [[ModulusInterpreter.verify]], which must then leave such a box to the
+    * ErgoTree path, and rule 312 in `ErgoTransaction.verifyInput`, which must
+    * then refuse it as locked by something that is not a predicate. Were the
+    * two to disagree, a box would be a predicate to one and a script to the
+    * other.
+    */
+  def parseWhere(contracts: Boolean)(propositionBytes: Array[Byte]): Option[(PredicateCommitment, Byte)] =
+    parseVersioned(propositionBytes).filter { case (_, version) => contracts || !isContract(version) }
+
   /** Whether these proposition bytes lock a Modulus box. */
   def isPredicateProposition(propositionBytes: Array[Byte]): Boolean =
     parse(propositionBytes).isDefined

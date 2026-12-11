@@ -14,6 +14,7 @@ SURVIVED and is a hole in the tests.
   P  PredicateProposition.scala phase 4: versions 4 and 5
   M  MempoolProof.scala         phase 4: which versions name a proof by digest
   V  NativePredicateVerifier.scala  the check in front of the library
+  G  the height gate: ChainSettings.scala, ErgoTransaction.scala and the two above
 
 Run the V faults without ZKFOL_LIBRARY. With it, a fault that lets a crafted
 statement through does not fail a test: it aborts the JVM, which is the point of
@@ -44,6 +45,9 @@ I = os.path.join(main, "ModulusInterpreter.scala")
 P = os.path.join(main, "PredicateProposition.scala")
 M = os.path.join(main, "MempoolProof.scala")
 V = os.path.join(main, "NativePredicateVerifier.scala")
+core = os.path.abspath(os.path.join(main, ".."))
+C = os.path.join(core, "settings", "ChainSettings.scala")
+T = os.path.join(core, "modifiers", "mempool", "ErgoTransaction.scala")
 
 def specs(*names):
     return " ".join("org.ergoplatform.modulus." + n for n in names)
@@ -53,7 +57,7 @@ PHASE4 = specs("ContractStatementSpec", "ContractValidationSpec", "ContractVecto
                "ModulusPredicateSpec", "ModulusValidationSpec", "MempoolProofSpec",
                "BlockProofsSpec")
 SPECS = {F: PHASE2, D: PHASE2, S: PHASE4, I: PHASE4, P: PHASE4, M: PHASE4,
-         V: specs("NativePredicateVerifierSpec")}
+         V: specs("NativePredicateVerifierSpec"), C: PHASE4, T: PHASE4}
 
 muts = [
  ("F1 word bytes little-endian", F, "value = (value << 8) | (bytes(4 * w + i) & 0xffL)", "value = (value << 8) | (bytes(4 * w + 3 - i) & 0xffL)"),
@@ -136,6 +140,16 @@ muts = [
  ("V5 the cube's height ignored", V, "numPublic <= (((statement.length - HeaderLength) / CellBytes).toLong >> numVars)", "numPublic <= ((statement.length - HeaderLength) / CellBytes).toLong"),
  ("V6 the header taken as part of the cells", V, "numPublic <= (((statement.length - HeaderLength) / CellBytes).toLong >> numVars)", "numPublic <= ((statement.length / CellBytes).toLong >> numVars)"),
  ("V7 the column count read where the row count is", V, "private val NumPublicOffset: Int = 13", "private val NumPublicOffset: Int = 9"),
+ ("G1 contracts read at any height", P, "parseVersioned(propositionBytes).filter { case (_, version) => contracts || !isContract(version) }", "parseVersioned(propositionBytes).filter { case (_, version) => true }"),
+ ("G2 the chain's height one block late", C, "def contractsAt(height: Int): Boolean = contractsFromHeight.exists(height >= _)", "def contractsAt(height: Int): Boolean = contractsFromHeight.exists(height > _)"),
+ ("G3 the interpreter's height one block late", I, "contractsFromHeight.exists(context.preHeader.height >= _)", "contractsFromHeight.exists(context.preHeader.height > _)"),
+ ("G4 the interpreter's height one block early", I, "contractsFromHeight.exists(context.preHeader.height >= _)", "contractsFromHeight.exists(context.preHeader.height + 1 >= _)"),
+ ("G5 rule 312 not gated", T, "PredicateProposition.parseWhere(contractsAt(stateContext))(box.ergoTree.bytes).isDefined ||", "PredicateProposition.parseVersioned(box.ergoTree.bytes).isDefined ||"),
+ ("G6 the interpreter not gated", I, "PredicateProposition.parseWhere(contractsAt(context))(exp.bytes) match {", "PredicateProposition.parseVersioned(exp.bytes) match {"),
+ ("G7 the node's interpreter built without the height", I, "new ModulusInterpreter(params, ModulusVerifier.forChain(chain), resolver, chain.contractsFromHeight)", "new ModulusInterpreter(params, ModulusVerifier.forChain(chain), resolver)"),
+ ("G8 contracts on unless a chain says otherwise", C, "contractsFromHeight: Option[Int] = None) {", "contractsFromHeight: Option[Int] = Some(0)) {"),
+ ("G9 an interpreter reads contracts unless told otherwise", I, "val contractsFromHeight: Option[Int] = None)", "val contractsFromHeight: Option[Int] = Some(0))"),
+ ("G10 rule 312 gated on the wrong setting", T, "stateContext.chainSettings.contractsAt(stateContext.currentHeight)", "predicateOnlyAt(stateContext)"),
 ]
 
 only = sys.argv[1:]

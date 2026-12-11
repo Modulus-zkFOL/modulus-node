@@ -5,6 +5,7 @@ import org.ergoplatform.modifiers.mempool.{ErgoTransaction, UnsignedErgoTransact
 import org.ergoplatform.nodeView.ErgoContext
 import org.ergoplatform.nodeView.state.{ErgoStateContext, UpcomingStateContext}
 import org.ergoplatform.sdk.wallet.protocol.context.TransactionContext
+import org.ergoplatform.settings.{ChainSettings, ChainSettingsReader}
 import org.ergoplatform.settings.Constants.TrueTree
 import org.ergoplatform.utils.ErgoCorePropertyTest
 import org.ergoplatform.wallet.interpreter.ErgoInterpreter
@@ -49,6 +50,33 @@ class ContractValidationSpec extends ErgoCorePropertyTest {
 
   private val whole = ContractVectors.named("whole-value")
 
+  /** The height every spend here is validated at unless it says otherwise. */
+  private val Here: Int = emptyStateContext.currentHeight
+
+  /** The test chain, reading contract boxes from `contractsFrom` and switching rule
+    * 312 on from `predicateOnlyFrom`. Unset, each is as the test chain has it: off. */
+  private def chainWith(contractsFrom: Option[Int],
+                        predicateOnlyFrom: Option[Int] = None): ChainSettings =
+    chainSettings.copy(contractsFromHeight = contractsFrom, predicateOnlyFromHeight = predicateOnlyFrom)
+
+  /** The state a block at `height` on `chain` is validated against. */
+  private def stateAt(height: Int, chain: ChainSettings): UpcomingStateContext = {
+    val ph = emptyStateContext.predictedHeader
+    emptyStateContext.copy(predictedHeader = CPreHeader(
+      ph.version, ph.parentId, ph.timestamp, ph.nBits, height, ph.votes, ph.minerPk))(chain)
+  }
+
+  /** Contracts active from exactly this height, so every admission below is also
+    * an admission at the first block that allows one. */
+  private val active: UpcomingStateContext = stateAt(Here, chainWith(Some(Here)))
+
+  /** An interpreter as the node builds one for `context`: the chain's setting, not
+    * the test's. `ModulusInterpreter.apply` with a verifier of the test's choosing. */
+  private def interpreterFor(context: ErgoStateContext, verifier: PredicateVerifier,
+                             resolver: ProofResolver = ProofResolver.empty): ModulusInterpreter =
+    new ModulusInterpreter(context.currentParameters, verifier, resolver,
+      context.chainSettings.contractsFromHeight)
+
   /** What the box holds, which is what the proof was made at. */
   private val Held: Long = whole.facts(1)
 
@@ -89,7 +117,7 @@ class ContractValidationSpec extends ErgoCorePropertyTest {
 
   /** A transaction spending `boxes`, the first with `proof`, into outputs of `values`. */
   private def transaction(boxes: Seq[ErgoBox], proof: ProverResult, values: Seq[Long],
-                          height: Int = emptyStateContext.currentHeight): ErgoTransaction = {
+                          height: Int = Here): ErgoTransaction = {
     val proofs = (proof +: Seq.fill(boxes.length - 1)(nothing)).toIndexedSeq
     val inputs = boxes.zip(proofs).map { case (b, p) => Input(b.id, p) }.toIndexedSeq
     val outputs = values.map(new ErgoBoxCandidate(_, TrueTree, height)).toIndexedSeq
@@ -98,11 +126,10 @@ class ContractValidationSpec extends ErgoCorePropertyTest {
 
   private def validate(boxes: Seq[ErgoBox], proof: ProverResult, values: Seq[Long],
                        verifier: PredicateVerifier = stub,
-                       context: ErgoStateContext = emptyStateContext,
+                       context: ErgoStateContext = active,
                        resolver: ProofResolver = ProofResolver.empty): Try[Int] =
     withVersions {
-      val interpreter: ErgoInterpreter =
-        new ModulusInterpreter(context.currentParameters, verifier, resolver)
+      val interpreter: ErgoInterpreter = interpreterFor(context, verifier, resolver)
       transaction(boxes, proof, values, context.currentHeight)
         .statefulValidity(boxes.toIndexedSeq, IndexedSeq.empty, context)(interpreter)
     }
@@ -141,11 +168,11 @@ class ContractValidationSpec extends ErgoCorePropertyTest {
     val proofs = IndexedSeq(nothing, goodProof)
     val tx = ErgoTransaction(UnsignedErgoTransaction(
       IndexedSeq(Input(other.id, nothing), Input(locked.id, goodProof)),
-      IndexedSeq(Held, 700000000L).map(new ErgoBoxCandidate(_, TrueTree, emptyStateContext.currentHeight)))
+      IndexedSeq(Held, 700000000L).map(new ErgoBoxCandidate(_, TrueTree, Here)))
       .toSigned(proofs))
-    val interpreter: ErgoInterpreter = new ModulusInterpreter(emptyStateContext.currentParameters, stub)
+    val interpreter: ErgoInterpreter = interpreterFor(active, stub)
     withVersions {
-      tx.statefulValidity(IndexedSeq(other, locked), IndexedSeq.empty, emptyStateContext)(interpreter)
+      tx.statefulValidity(IndexedSeq(other, locked), IndexedSeq.empty, active)(interpreter)
     }.isSuccess shouldBe true
   }
 
@@ -290,11 +317,10 @@ class ContractValidationSpec extends ErgoCorePropertyTest {
       val spent = lockedTo(rule, descriptor)
       val result = ProverResult(ProofCompression.deflate(Array[Byte](1, 2, 3)), carrying(rule, descriptor))
       val tx = transaction(Seq(spent), result, Seq(spent.value))
-      val context = new ErgoContext(emptyStateContext,
+      val context = new ErgoContext(active,
         TransactionContext(IndexedSeq(spent), IndexedSeq.empty, tx),
         InputContext(0.toShort, result.extension), costLimit = 1000000L, initCost = 0L)
-      new ModulusInterpreter(emptyStateContext.currentParameters, verifier)
-        .verify(spent.ergoTree, context, result, tx.messageToSign)
+      interpreterFor(active, verifier).verify(spent.ergoTree, context, result, tx.messageToSign)
     }
 
   property("a statement of exactly what a block could pay for is assembled, and one byte more is not") {
@@ -398,9 +424,8 @@ class ContractValidationSpec extends ErgoCorePropertyTest {
   ///////////////////////////////////////////////////////////
 
   property("a contract box is a predicate, so rule 312 lets it be spent") {
-    val on = ErgoStateContext.empty(genesisStateDigest,
-      chainSettings.copy(predicateOnlyFromHeight = Some(1)), parameters)
-    validate(Seq(locked), goodProof, Seq(Held), context = on).isSuccess shouldBe true
+    val both = stateAt(Here, chainWith(Some(Here), predicateOnlyFrom = Some(1)))
+    validate(Seq(locked), goodProof, Seq(Held), context = both).isSuccess shouldBe true
   }
 
   property("a node with no verifier refuses every contract spend") {
@@ -408,27 +433,127 @@ class ContractValidationSpec extends ErgoCorePropertyTest {
       .isSuccess shouldBe false
   }
 
-  private implicit val chain: org.ergoplatform.settings.ChainSettings = chainSettings
-
-  property("an expired contract box is still collectable for storage rent") {
-    val ph = emptyStateContext.predictedHeader
-    val expired: UpcomingStateContext = emptyStateContext.copy(predictedHeader = CPreHeader(
-      ph.version, ph.parentId, ph.timestamp, ph.nBits, WalletConstants.StoragePeriod + 10, ph.votes, ph.minerPk))
+  /** A rent collection of `spent`: no proof, the recreated output named in variable 127. */
+  private def collected(spent: ErgoBox, context: UpcomingStateContext): Try[Int] = {
     val rent = ProverResult(Array.emptyByteArray,
       ContextExtension(Map(WalletConstants.StorageIndexVarId -> ShortConstant(0))))
-
-    Seq(locked, referenced).foreach { spent =>
-      val input = Input(spent.id, rent)
-      val out = new ErgoBoxCandidate(spent.value, spent.ergoTree, expired.currentHeight)
-      val tx = ErgoTransaction(
-        UnsignedErgoTransaction(IndexedSeq(input), IndexedSeq(out)).toSigned(IndexedSeq(rent)))
-      // The verifier rejects everything, so an admission is upstream's rent rule.
-      val collected = withVersions {
-        tx.statefulValidity(IndexedSeq(spent), IndexedSeq.empty, expired)(
-          new ModulusInterpreter(expired.currentParameters, TestVectorPredicateVerifier.rejectAll))
-      }
-      collected.isSuccess shouldBe true
+    val out = new ErgoBoxCandidate(spent.value, spent.ergoTree, context.currentHeight)
+    val tx = ErgoTransaction(
+      UnsignedErgoTransaction(IndexedSeq(Input(spent.id, rent)), IndexedSeq(out)).toSigned(IndexedSeq(rent)))
+    // The verifier rejects everything, so an admission is upstream's rent rule.
+    withVersions {
+      tx.statefulValidity(IndexedSeq(spent), IndexedSeq.empty, context)(
+        interpreterFor(context, TestVectorPredicateVerifier.rejectAll))
     }
+  }
+
+  private val Expired: Int = WalletConstants.StoragePeriod + 10
+
+  property("an expired contract box is still collectable for storage rent") {
+    val expired = stateAt(Expired, chainWith(Some(Here)))
+    Seq(locked, referenced).foreach { spent =>
+      collected(spent, expired).isSuccess shouldBe true
+    }
+  }
+
+  ///////////////////////////////////////////////////////////
+  //        The height a chain reads contracts from        //
+  ///////////////////////////////////////////////////////////
+
+  // `contractsFromHeight`, DIVERGENCE row 69. Below it, and on a chain that names
+  // none, a node with this code must answer every spend of such a box as a node
+  // without it does, or the two disagree about a block before the height.
+
+  /** A spend with a good proof for it, against a verifier that would say yes. */
+  private def opened(context: ErgoStateContext, spent: ErgoBox = locked,
+                     proof: ProverResult = goodProof): (Boolean, Int) = {
+    val yes = new Asked(true)
+    val resolver = ProofResolver.fromProofs(Seq(whole.proof))
+    (validate(Seq(spent), proof, Seq(Held), yes, context, resolver).isSuccess, yes.asked.length)
+  }
+
+  property("contract boxes open from the height the chain names, and not one block sooner") {
+    opened(stateAt(Here, chainWith(Some(Here)))) shouldBe ((true, 1))
+    opened(stateAt(Here, chainWith(Some(Here + 1)))) shouldBe ((false, 0))
+    opened(stateAt(Here + 1, chainWith(Some(Here + 1)))) shouldBe ((true, 1))
+    opened(stateAt(Here + 1000, chainWith(Some(Here + 1)))) shouldBe ((true, 1))
+    // Version 5 with them.
+    opened(stateAt(Here, chainWith(Some(Here))), referenced, byDigest) shouldBe ((true, 1))
+    opened(stateAt(Here, chainWith(Some(Here + 1))), referenced, byDigest) shouldBe ((false, 0))
+  }
+
+  property("a chain that names no height never reads a contract box") {
+    chainSettings.contractsFromHeight shouldBe None
+    opened(emptyStateContext) shouldBe ((false, 0))
+    opened(stateAt(Here + 1000000, chainWith(None))) shouldBe ((false, 0))
+    opened(emptyStateContext, referenced, byDigest) shouldBe ((false, 0))
+  }
+
+  property("the height is the chain's to name in its configuration, and unset is never") {
+    val file = java.io.File.createTempFile("contracts-from-height", ".conf")
+    try {
+      java.nio.file.Files.write(file.toPath, "ergo.chain.contractsFromHeight = 7".getBytes("UTF-8"))
+      val named = ChainSettingsReader.read(file.getPath).get
+      named.contractsFromHeight shouldBe Some(7)
+      named.contractsAt(6) shouldBe false
+      named.contractsAt(7) shouldBe true
+      named.contractsAt(8) shouldBe true
+    } finally file.delete()
+
+    chainSettings.contractsFromHeight shouldBe None
+    chainSettings.contractsAt(0) shouldBe false
+    chainSettings.contractsAt(Int.MaxValue) shouldBe false
+    chainSettings.copy(contractsFromHeight = Some(0)).contractsAt(0) shouldBe true
+  }
+
+  property("the node's interpreter is built with the chain's height") {
+    // `ModulusInterpreter.apply` is what block application, the mempool and the
+    // miner all call. An interpreter that forgot the setting would refuse every
+    // contract spend on a chain whose rule 312 had already let it through.
+    val named = chainWith(Some(123))
+    ModulusInterpreter(active.currentParameters, named).contractsFromHeight shouldBe Some(123)
+    ModulusInterpreter(active.currentParameters, chainSettings).contractsFromHeight shouldBe None
+  }
+
+  property("an interpreter built without the setting does not read one either") {
+    // The default of the constructor, which is what every other spec in this
+    // package builds: nothing that was written before contracts changes.
+    val yes = new Asked(true)
+    val unset: ErgoInterpreter = new ModulusInterpreter(active.currentParameters, yes)
+    withVersions {
+      transaction(Seq(locked), goodProof, Seq(Held))
+        .statefulValidity(IndexedSeq(locked), IndexedSeq.empty, active)(unset)
+    }.isSuccess shouldBe false
+    yes.asked shouldBe empty
+  }
+
+  property("below the height a contract box is answered as a version nobody knows is") {
+    // Version 6 is no version, so this is what a node without the code does with 4.
+    val unknown = {
+      val bytes = PredicateProposition.toBytes(whole.commitment)
+      bytes(3) = 6.toByte
+      box(withVersions(ErgoTreeSerializer.DefaultSerializer.deserializeErgoTree(bytes)))
+    }
+    val before = stateAt(Here, chainWith(Some(Here + 1)))
+    PredicateProposition.parseVersioned(unknown.ergoTree.bytes) shouldBe None
+    opened(before, unknown) shouldBe opened(before, locked)
+    opened(before, unknown) shouldBe ((false, 0))
+
+    // And under rule 312, where neither is a predicate.
+    val before312 = stateAt(Here, chainWith(Some(Here + 1), predicateOnlyFrom = Some(1)))
+    opened(before312, unknown) shouldBe opened(before312, locked)
+    opened(before312, locked) shouldBe ((false, 0))
+  }
+
+  property("below the height rule 312 treats a contract box as it did before, rent included") {
+    // Where the rule is on, a node without the code refuses every spend of such a
+    // box, a rent collection among them: it is locked by nothing the rule knows.
+    // Where the rule is off, upstream's rent rule collects it as any expired box.
+    val before = Some(Expired + 1)
+    collected(locked, stateAt(Expired, chainWith(before, predicateOnlyFrom = Some(1)))).isSuccess shouldBe false
+    collected(locked, stateAt(Expired, chainWith(before))).isSuccess shouldBe true
+    // From the height on it is a predicate, and collectable under the rule too.
+    collected(locked, stateAt(Expired + 1, chainWith(before, predicateOnlyFrom = Some(1)))).isSuccess shouldBe true
   }
 
   ///////////////////////////////////////////////////////////

@@ -34,9 +34,24 @@ case class ChainSettings(protocolVersion: Byte,
                          makeSnapshotEvery: Int,
                          genesisId: Option[ModifierId] = None,
                          predicateVerifierId: Option[String] = None,
-                         predicateOnlyFromHeight: Option[Int] = None) {
+                         predicateOnlyFromHeight: Option[Int] = None,
+                         contractsFromHeight: Option[Int] = None) {
 
   val isMainnet: Boolean = addressPrefix == ErgoAddressEncoder.MainnetNetworkPrefix
+
+  /**
+    * Whether a contract box, Modulus proposition version 4 or 5, is read as one
+    * at `height`.
+    *
+    * Off unless the chain sets `contractsFromHeight`, the activation pattern
+    * `predicateOnlyFromHeight` already follows. Below the height, and on a chain
+    * that names none, such a proposition is what it was before the node knew
+    * the versions: not a predicate at all. So a node that has this code and a
+    * node that does not agree about every block until the height the chain
+    * names, which is what lets a network take the code first and the rule
+    * later. `DIVERGENCE.md` row 69.
+    */
+  def contractsAt(height: Int): Boolean = contractsFromHeight.exists(height >= _)
 
   val genesisStateDigest: ADDigest = Base16.decode(genesisStateDigestHex)
     .fold(_ => throw new Error(s"Failed to parse genesisStateDigestHex = $genesisStateDigestHex"), ADDigest @@ _)

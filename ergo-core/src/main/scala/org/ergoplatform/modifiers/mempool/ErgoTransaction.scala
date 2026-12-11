@@ -159,7 +159,7 @@ case class ErgoTransaction(override val inputs: IndexedSeq[Input],
       // See ProtocolPropositions for why that list is not empty and how it is matched.
       .validate(txNonPredicateProposition,
         !predicateOnlyAt(stateContext) ||
-          PredicateProposition.parseVersioned(box.ergoTree.bytes).isDefined ||
+          PredicateProposition.parseWhere(contractsAt(stateContext))(box.ergoTree.bytes).isDefined ||
           ProtocolPropositions(stateContext.chainSettings).permits(box.ergoTree),
         InvalidModifier(s"$id: #$inputIndex is locked by ErgoScript", id, modifierTypeId))
       // Check whether input box script interpreter raised exception
@@ -178,6 +178,17 @@ case class ErgoTransaction(override val inputs: IndexedSeq[Input],
     */
   private def predicateOnlyAt(stateContext: ErgoStateContext): Boolean =
     stateContext.chainSettings.predicateOnlyFromHeight.exists(stateContext.currentHeight >= _)
+
+  /**
+    * Whether a contract box, proposition version 4 or 5, counts as a predicate
+    * for rule `txNonPredicateProposition` at this height.
+    *
+    * The same question `ModulusInterpreter.verify` asks, of the same height: the
+    * context it is handed carries this state context's pre-header. Below the
+    * chain's `contractsFromHeight` a contract box is not a predicate to either.
+    */
+  private def contractsAt(stateContext: ErgoStateContext): Boolean =
+    stateContext.chainSettings.contractsAt(stateContext.currentHeight)
 
   private def verifyOutput(validationBefore: ValidationState[Long],
                            out: ErgoBox,
