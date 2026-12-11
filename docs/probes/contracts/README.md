@@ -62,3 +62,25 @@ The same file is checked in as
 `ContractVectorsSpec` does these checks through the node's own code. Regenerate
 it with the command above when the compiler's emission changes; it came out
 byte for byte the same on two runs.
+
+## Phase 4: faults in the validation path, and a crafted statement
+
+`mutants.py` now carries the phase 4 faults as well: S for
+`ContractStatement.scala`, I for `ModulusInterpreter.scala`, P for
+`PredicateProposition.scala`, M for `MempoolProof.scala`. They run against the
+contract specs, with the real-proof properties included when `ZKFOL_LIBRARY`
+names the zkFOL shared object.
+
+```sh
+. ./env8.sh
+ZKFOL_LIBRARY=$LIB python3 docs/probes/contracts/mutants.py S I P M
+```
+
+`statement_shapes.py` hands the verifier library statements whose headers ask
+for more than they carry, each in a child process. It exits 1 if any case took
+the process down, which at zkFOL `1f71015` four of sixteen do. See
+`docs/verifier-boundary.md` section 6.1.
+
+```sh
+python3 docs/probes/contracts/statement_shapes.py $LIB
+```

@@ -622,6 +622,67 @@ closed; items 6 and 7 are the ones to read.
    168 ms per full block in `ModulusInterpreter`'s cost scaladoc is a statement
    about honest traffic.
 
+### 6.1 Items 6 and 7 on 2026-12-11
+
+Added with phase 4 of `docs/contracts-design.md`. The items above are left as
+they were written.
+
+**Item 6 is closed for proposition versions 4 and 5, and stays open for 1 to
+3.** A contract box commits to a rule and a context descriptor, and the node
+writes the statement's public columns from the spending transaction
+(`DIVERGENCE.md` rows 64 to 67). The comparison happens outside the proof, at
+the call site, as this item said it would have to, and the C entry point is
+unchanged. A proof for such a box is bound to every fact its descriptor names
+and to nothing else, so two transactions that agree on all of those share it:
+that is what lets a fee input or a change output differ. Executed through
+`statefulValidity` with the real verifier: a proof opens the box for the
+transaction it was made for, and for no transaction that moves one nanoERG
+less to the output the descriptor names `[E]` (`ContractValidationSpec`). A box
+of versions 1 to 3 is as replayable as it was.
+
+**Item 7, measured on a crafted input** `[E]`
+(`docs/probes/contracts/statement_shapes.py`, the release library at zkFOL
+`1f71015`, a 15 GiB machine). The pinned tree does bound `num_vars`, to 1 to
+32 `[S]` (`statement.rs`, `parse`). It then reserves the public columns before
+reading them: one vector of `num_public` columns, and for each a vector of
+`2^num_vars` cells. Neither count is held to the bytes that remain, as the
+counted sections are. So a statement of forty-two bytes that declares a cube
+and carries no cells asks for the whole allocation:
+
+| Header | Asked for | Outcome |
+|---|---|---|
+| `num_vars` 30, one public column, no cells | 8 GiB | verdict 0 |
+| `num_vars` 31, one public column, no cells | 16 GiB | the process aborts |
+| `num_vars` 32, one public column, no cells | 32 GiB | the process aborts |
+| `num_vars` 1, `2^32 - 1` public columns, no cells | 96 GiB | the process aborts |
+
+The abort is Rust's allocation failure, which is not a panic and is not caught
+by the handler `verify` installs. In a node the library runs inside the JVM, so
+the node dies with it. Reaching it needs no permission `[A]`: a version 1 or 3
+box can be created against any 32 bytes, among them the digest of such a
+statement, and its spend passes `ModulusStatement.pins` and goes to the
+library. The mempool validates what it is sent, so one transaction is enough
+for each node that receives it. Whether the first two rows abort depends on
+the machine's memory and overcommit setting; the last does not on any machine
+this is likely to run on.
+
+Statements that carry every cell they declare came back with verdict 0 in
+under 50 ms at every shape tried, including `2^32 - 1` columns declared and
+`2^20` rows present. That is a garbage proof against a well-formed statement,
+so it is a floor and not a worst case: the work a crafted proof can ask for is
+still not measured.
+
+The contract path does not reach this. For versions 4 and 5 the node computes
+the statement's length from the header, refuses one a block could not pay for
+before allocating it, and hands the library a statement with every declared
+cell present (row 67). Versions 1 to 3 do reach it, today, on `main`.
+
+Two fixes, neither made in phase 4 because neither is part of it. In the
+library, reserve nothing a remaining byte does not account for, which changes
+no verdict. Or in the node, in front of the library: refuse a statement shorter
+than the cells its own header declares, which the library would refuse anyway
+once it had survived asking.
+
 ## 7. The Phase 4 blocker is not the language boundary
 
 Measured 2026-09-13 against zkFOL 0.5.0 (`a99ce40`), zinc-plus pin `66776a3`.
