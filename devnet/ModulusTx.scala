@@ -3,7 +3,7 @@ import io.circe.syntax._
 import org.ergoplatform.http.api.ApiCodecs
 import org.ergoplatform.modifiers.mempool.ErgoTransaction
 import org.ergoplatform.modulus.{BlockProofs, BoxRef, ContextDescriptor, ContextFact, ContextFacts, ModulusInterpreter, ModulusNetworkEncoder, PredicateCommitment, PredicateProposition, ProofCompression, SpendView}
-import org.ergoplatform.modulus.PublicKeyProposition
+import org.ergoplatform.modulus.{ContractSignatures, PublicKeyProposition}
 import org.ergoplatform.settings.Constants.TrueTree
 import org.ergoplatform.wallet.crypto.ErgoSignature
 import org.ergoplatform.{ErgoBox, ErgoBoxCandidate, ErgoTreePredef, Input, P2PKAddress, Pay2SAddress}
@@ -11,7 +11,7 @@ import scorex.util.encode.Base16
 import sigma.VersionContext
 import sigma.ast.{ByteArrayConstant, ErgoTree, EvaluatedValue, LongArrayConstant, SType}
 import sigma.interpreter.{ContextExtension, ProverResult}
-import sigma.serialization.{ErgoTreeSerializer, ValueSerializer}
+import sigma.serialization.{ErgoTreeSerializer, GroupElementSerializer, ValueSerializer}
 import sigmastate.crypto.DLogProtocol.DLogProverInput
 
 /**
@@ -80,6 +80,25 @@ import sigmastate.crypto.DLogProtocol.DLogProverInput
  *   keygen [addressPrefix]
  *       print a fresh secret, as hex, and the pay-to-public-key address of its key.
  *       For a devnet's fee payer. The secret is printed, so it is worth nothing.
+ *
+ * A contract that asks who signed (DIVERGENCE row 73):
+ *
+ *   own <facts|tx> <boxJson> <feeBoxJson> <toAddress> <height> <descriptorHex>
+ *       [key=value ...]
+ *       the spend of a contract box that moves to output 0: the box first, a fee
+ *       box after it, then the fee and the change. `facts` prints what the node
+ *       will derive, a signature fact being 1 where a slot is signed; `tx` prints
+ *       the transaction, or for a version 5 box the withProofs body.
+ *
+ *       `sign=<secret>[,<secret>|-...]` is one entry for each signature the
+ *       descriptor asks about, in its order: a secret that signs the transaction,
+ *       or `-` for a slot left unsigned. Without it every slot is unsigned.
+ *       `over=@<transaction json>` signs that other transaction's bytes instead,
+ *       which is how to offer a signature made for something else. `value=` is
+ *       what output 0 holds where the box's whole value would be. `rule=` and
+ *       `proof=` are as for `vest`, the proof raw: this puts the slots in front of
+ *       it and deflates the whole, or names it by digest. `key=` signs the fee
+ *       box's input. `prefix=` is the network.
  */
 object ModulusTx extends ApiCodecs {
 
@@ -234,6 +253,69 @@ object ModulusTx extends ApiCodecs {
             if (referenced) {
               println(io.circe.Json.obj("transaction" -> tx.asJson,
                 "proofs" -> given.map(Base16.encode).distinct.asJson).noSpaces)
+            } else {
+              println(tx.asJson.noSpaces)
+            }
+        }
+
+      case "own" :: mode :: boxJson :: feeJson :: to :: height :: descriptor :: options
+        if Set("facts", "tx")(mode) =>
+        val option = options.map(_.split("=", 2)).collect { case Array(k, v) => k -> v }.toMap
+        val enc = new ModulusNetworkEncoder(option.get("prefix").map(_.toByte).getOrElse(ModulusNetworkEncoder.NetworkPrefix))
+        val owned = boxOf(boxJson)
+        val feeBox = boxOf(feeJson)
+        val at = height.toInt
+        val fee = 1000000L
+        val moved = option.get("value").map(_.toLong).getOrElse(owned.value)
+        val outputs = IndexedSeq(
+          new ErgoBoxCandidate(moved, enc.fromString(to).get.script, at),
+          new ErgoBoxCandidate(fee, ErgoTreePredef.feeProposition(720), at),
+          new ErgoBoxCandidate(owned.value + feeBox.value - moved - fee, feeBox.ergoTree, at))
+        val described = ContextDescriptor.parse(hex(descriptor))
+          .getOrElse(sys.error("that is not a context descriptor"))
+        // One entry for each signature the descriptor asks about; `-` is unsigned.
+        val signers: IndexedSeq[Option[BigInt]] = option.get("sign").map(_.split(",").toIndexedSeq)
+          .getOrElse(IndexedSeq.empty).map(s => if (s == "-") None else Some(BigInt(s, 16)))
+          .padTo(described.signatures, None)
+        require(signers.length == described.signatures,
+          s"the descriptor asks about ${described.signatures} signatures, sign= gives ${signers.length}")
+        val spent = IndexedSeq(owned, feeBox)
+        mode match {
+          case "facts" =>
+            println(ContextFacts.of(described, SpendView(0, spent, IndexedSeq.empty, outputs),
+              signers.map(_.isDefined)).mkString(","))
+          case _ =>
+            val carried = ContextExtension(Map[Byte, EvaluatedValue[_ <: SType]](
+              ModulusInterpreter.PublicInputsVarId -> ByteArrayConstant(hex(option("rule"))),
+              ModulusInterpreter.ContextDescriptorVarId -> ByteArrayConstant(hex(descriptor))))
+            // Nothing in a proof field is in the bytes to sign, so they are known
+            // before any signature is made.
+            val unsigned = IndexedSeq(
+              Input(owned.id, ProverResult(Array.emptyByteArray, carried)),
+              Input(feeBox.id, ProverResult(Array.emptyByteArray, ContextExtension.empty)))
+            val message = ErgoTransaction(unsigned, outputs).messageToSign
+            val signedBytes = option.get("over")
+              .map(other => parse(read(other.stripPrefix("@"))).flatMap(_.as[ErgoTransaction])
+                .fold(e => sys.error(s"cannot read the other transaction: $e"), _.messageToSign))
+              .getOrElse(message)
+            val slots = signers.map(_.map { secret =>
+              ContractSignatures.Slot(
+                GroupElementSerializer.toBytes(DLogProverInput(secret.bigInteger).publicImage.value),
+                ErgoSignature.sign(signedBytes, secret))
+            })
+            val bytes = ContractSignatures.join(ContractSignatures.Carried(slots, hex(option("proof"))))
+            val referenced = PredicateProposition.parseVersioned(owned.ergoTree.bytes)
+              .exists { case (_, v) => PredicateProposition.isReferenced(v) }
+            val field: Array[Byte] =
+              if (referenced) BlockProofs.proofDigest(bytes) else ProofCompression.deflate(bytes)
+            val feeProof = option.get("key")
+              .map(secret => ErgoSignature.sign(message, BigInt(secret, 16))).getOrElse(Array.emptyByteArray)
+            val tx = ErgoTransaction(IndexedSeq(
+              Input(owned.id, ProverResult(field, carried)),
+              Input(feeBox.id, ProverResult(feeProof, ContextExtension.empty))), outputs)
+            if (referenced) {
+              println(io.circe.Json.obj("transaction" -> tx.asJson,
+                "proofs" -> List(Base16.encode(bytes)).asJson).noSpaces)
             } else {
               println(tx.asJson.noSpaces)
             }
