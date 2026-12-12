@@ -49,6 +49,11 @@ import sigmastate.crypto.DLogProtocol.DLogProverInput
  *       print the register value `Coll[Long](n, ...)` as the wallet's payment API
  *       takes one, for a vesting box's `R4`.
  *
+ *   bytes <hex>
+ *       print the register value `Coll[Byte]` of those bytes, the same way. An
+ *       escrow box names each of its three keys so, by the 64 hex digits
+ *       `scripthash` prints for the key's address.
+ *
  *   true-address [addressPrefix]
  *       print the address of the script anyone may spend. A box there pays the fee
  *       of a contract spend, which the vesting rule does not let its own box pay.
@@ -99,6 +104,13 @@ import sigmastate.crypto.DLogProtocol.DLogProverInput
  *       `proof=` are as for `vest`, the proof raw: this puts the slots in front of
  *       it and deflates the whole, or names it by digest. `key=` signs the fee
  *       box's input. `prefix=` is the network.
+ *
+ *       `tag=self` writes the id of the box being spent in output 0's `R4`, which
+ *       is how a payment says which box it answers to, and `tag=<hex>` writes
+ *       those bytes there instead. An escrow's rule reads it
+ *       (docs/contracts-design.md section 16). Its three slots are the buyer's,
+ *       the seller's and the arbiter's, so `sign=-,-,<secret>` is the arbiter
+ *       signing alone.
  */
 object ModulusTx extends ApiCodecs {
 
@@ -175,6 +187,9 @@ object ModulusTx extends ApiCodecs {
 
       case "longs" :: numbers if numbers.nonEmpty =>
         println(Base16.encode(ValueSerializer.serialize(LongArrayConstant(numbers.map(_.toLong).toArray))))
+
+      case "bytes" :: bytesHex :: Nil =>
+        println(Base16.encode(ValueSerializer.serialize(ByteArrayConstant(hex(bytesHex)))))
 
       case "true-address" :: rest =>
         val enc = new ModulusNetworkEncoder(rest.headOption.map(_.toByte).getOrElse(ModulusNetworkEncoder.NetworkPrefix))
@@ -267,8 +282,13 @@ object ModulusTx extends ApiCodecs {
         val at = height.toInt
         val fee = 1000000L
         val moved = option.get("value").map(_.toLong).getOrElse(owned.value)
+        val tag: Map[ErgoBox.NonMandatoryRegisterId, EvaluatedValue[_ <: SType]] = option.get("tag") match {
+          case Some("self") => Map(ErgoBox.R4 -> ByteArrayConstant(owned.id))
+          case Some(other) => Map(ErgoBox.R4 -> ByteArrayConstant(hex(other)))
+          case None => Map.empty
+        }
         val outputs = IndexedSeq(
-          new ErgoBoxCandidate(moved, enc.fromString(to).get.script, at),
+          new ErgoBoxCandidate(moved, enc.fromString(to).get.script, at, additionalRegisters = tag),
           new ErgoBoxCandidate(fee, ErgoTreePredef.feeProposition(720), at),
           new ErgoBoxCandidate(owned.value + feeBox.value - moved - fee, feeBox.ergoTree, at))
         val described = ContextDescriptor.parse(hex(descriptor))
