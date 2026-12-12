@@ -1,7 +1,7 @@
 # Box contracts on Modulus: design
 
 Status: approved on 2026-12-11 with the choices recorded in section 15. Phases 2
-to 6 of section 14 are built. Phase 2 is the descriptor codec and fact
+to 7 of section 14 are built. Phase 2 is the descriptor codec and fact
 evaluation of section 3.4 in the node. Phase 3 is the compiler's half:
 `Zkfol.Context` and `Zkfol.Contract` on the testnet line, branch
 `claude/contract-spend` (now at `2b77026`), with the vesting rule of section 8
@@ -16,8 +16,10 @@ is decision 12, and its fix (row 71) is under this branch. Phase 6 (a) is
 ownership: where rule 312 is on, an input under a bare public key is admitted
 from the same height (row 72, section 9.7, decision 13). Phase 6 (b) is the
 `SIGNED` fact: a contract can ask whether a key signed the transaction (row 73,
-sections 3.4, 4.2, 6.4 and 9.8, decision 14). Sections 9.1 to 9.8 are measured
-on the code as built, the rest of section 9 on prototypes that ran outside both
+sections 3.4, 4.2, 6.4 and 9.8, decision 14). Phase 7 is the escrow of section
+16: a rule, its tests and a devnet run, with nothing changed that a node
+accepts (section 9.9, decision 15). Sections 9.1 to 9.9 are measured on the
+code as built, the rest of section 9 on prototypes that ran outside both
 trees. The scripts behind both are in `docs/probes/contracts/`.
 
 Evidence labels, as everywhere in this repository: `[E]` executed in this
@@ -1132,6 +1134,86 @@ Not checked: a rule with a clause that is signed for and one that is not, with
 a real proof at 0. The stand-in verifier is asked about such statements here;
 the first real one is the escrow's.
 
+### 9.9 What was checked in phase 7
+
+All `[E]`, on the machine at the top of this document, OpenJDK 1.8.0_514, the
+node at `c5ef8fb` and zkFOL `claude/contract-escrow` at `06663fe`.
+
+- **Who may send an escrow where, in full.** The compiler's
+  `an_escrow_pays_only_as_its_signers_may`: every set of the three signers,
+  three payees (the seller, the buyer, a key the box does not name) and two
+  heights (the block before the timeout and the block of it). Forty-eight
+  transactions. The twenty-five that have a derivation are exactly the ones
+  section 16.1 allows, and the other twenty-three have none: nothing unsigned,
+  nothing to the third key whoever signs.
+- **What a settlement leaves free.** The same sweep as vesting's: each fact
+  moved up by one on its own. What still holds is a signature more, the height
+  and the timeout where they are not read, and the key of whichever party is
+  not being paid. The amount in, the amount out, the box's id, the payee and
+  the id the payment carries are held in all three clauses.
+- **One box, built by the node's spec, spent all five ways with the compiler's
+  proofs.** The vectors are made at that box's facts, its id and the key ids
+  included, so `EscrowSpec` runs each settlement through
+  `ErgoTransaction.statefulValidity` with the real verifier: released by the
+  buyer, released by the arbiter, refunded by the seller, refunded by the
+  arbiter, taken back by the buyer at the timeout. For each, a stand-in
+  verifier is handed the statement whose SHA-256 the compiler recorded, which
+  needs no library.
+- **And not otherwise.** Not unsigned; not by the seller to the seller; not to
+  a third key whoever signs; not a nanoERG short; not without the id or with
+  another box's; not by the buyer a block before the timeout; not as one of two
+  escrows behind one payment. Each was tried with all five real proofs. Each
+  is shown to be the contract's refusal by a control: the same transaction
+  stands with a verifier that says yes to everything.
+- **A slot is its party's signature of this transaction, or the spend is
+  refused with no verifier asked.** Another party's good signature in the slot,
+  a stranger's in each slot, a good slot beside a bad one, the buyer's key over
+  a signature the buyer did not make, the buyer's signature of something else,
+  and an arbiter's slot on a box whose `R6` names no key.
+- **The clock.** A take-back dated at the timeout is not accepted in a block
+  before it whatever the verifier says, and is accepted at it and 500 blocks
+  after.
+- **A signature asked about and not needed.** Section 9.8 said the escrow
+  would be the first rule spent down a clause that needs no signature, and so
+  did the phase 6 (b) notes in `DIVERGENCE.md` and section 14 of the devnet
+  record. As built it has none: every settlement is signed. The case has a rule of its
+  own, `signed-or-late`, a box that moves when its key signs or for anyone once
+  its payment is dated at height 100. Its proof was made at "not signed", and
+  the node accepts it with an empty slot. The same spend dated a block earlier
+  is refused, and so is the same spend with the key's good signature added,
+  since the statement then says signed.
+- **Counts.** Every Modulus spec with the library, at Scala 2.12.20, 2.13.18
+  and 2.11.12: 306 passed, 0 failed, 5 cancelled. `ergoCore/test` whole, no
+  library, at each of the three: 397 passed, 0 failed, 22 cancelled, 2
+  ignored. That is the 12 properties of `EscrowSpec`, five of which want the
+  library. The node suite whole at 2.12.20: 819 passed, 0 failed, 2 ignored.
+  The compiler: `mix test` 211 tests, 0 failures, the same with
+  `ZKFOL_PROVE=1`, dialyzer clean. The thirteen vectors came out byte for byte
+  the same on a second run, the first seven as they were.
+- **Faults.** No consensus code changed, so none was added. Forty existing
+  ones that bear on an escrow were run against `EscrowSpec` alone, and it
+  caught 25; the rest are other specs' to catch
+  (`docs/probes/contracts/README.md`). One of them found a hole in the new
+  spec, a forged signature under the right key, which is closed. Three phase 4
+  faults had gone stale when phase 6 (b) rewrote their lines; they are
+  rewritten, and that group of thirteen was run again and all thirteen caught.
+- **A devnet**, rule 312 on and all three nodes reading contracts
+  (`docs/contracts-devnet-run.md` section 15): five boxes under the one escrow
+  address; a settlement of the first refused eleven ways, eight by the proof
+  and three before it; then released by the buyer, released by the arbiter,
+  refunded by the seller, refunded by the arbiter under version 5, and taken
+  back by the buyer after a timeout the chain had to reach. 76 checks, 76 as
+  expected.
+- **Sizes.** Rule 6441 bytes, descriptor 265, statement 9513, proof 62917 raw
+  and 6830 to 6840 deflated. A version 4 settlement was 14005 to 14015 bytes
+  on the devnet, and a version 5 one 7109 with 63009 beside it. Charged 28109
+  and 403 for each signature checked. Proving took 8 to 17 ms in that run and
+  is order of magnitude only.
+
+Not checked: a version 5 escrow with its real proof in a unit test, because the
+vectors are made at a version 4 box's id; the devnet run has one. Two escrows
+behind one payment on a devnet. A wallet. Tokens in an escrow box. The testnet.
+
 ## 10. Serialization and consensus changes this implies
 
 No Ergo serialization format changes.
@@ -1184,6 +1266,9 @@ Written with phase 6 (b):
 | # | Area | Divergence | Consensus-affecting |
 |---|---|---|---|
 | 73 | spend rule | Descriptor kinds `SIGNED` and `SIGNEDBY`, and a signature slot for each in front of the proof a contract spend carries, checked by the stock sigma verifier over `messageToSign`. Extends rows 63, 64 and 66 | yes, for contract boxes |
+
+Phase 7 writes no row. The escrow is a rule and a descriptor made of kinds
+rows 63 and 73 already hold, and nothing under `src/main` changed for it.
 
 Approved and not yet written. Each is written in the phase that builds it, and
 the numbers moved up by four when rows 68 to 71 were taken:
@@ -1278,6 +1363,12 @@ block:
   one transaction sharing an output. Run in phase 5 as
   `devnet/vesting-e2e.sh`, with the height gate, the close's own refusals and
   one version 5 spend added.
+- **A second contract, through validation with its real proofs**: the
+  compiler's vectors made at the facts of a box and transactions a node spec
+  builds, hashes included, so the spec spends that box each way it can be
+  spent and shows each refusal to be the contract's by a control. Built in
+  phase 7 as `EscrowSpec`, with the compiler's examples holding the whole of
+  who may send the money where, and `devnet/escrow-e2e.sh` for a devnet.
 - **Regression**: the existing 138 Modulus tests and the node suite, run whole.
   A partial run is not evidence for the part that did not run.
 
@@ -1292,7 +1383,7 @@ Each phase ends in a report and waits for approval. Sizes are my estimates.
 | 4 | node | Proposition versions 4 and 5, the procedure of section 4.3 in `ModulusInterpreter`, cost, `DIVERGENCE.md` rows 64 to 67, validation tests, real-proof tests. **Built**, and gated by height afterwards (decision 10, row 69) | yes | estimated at about 200 lines and tests; came to 184 lines of `ContractStatement` and about 150 added to three existing files, most of both comment, and about 940 of tests in four files |
 | 5 | both, devnet | Vesting end to end with the refusals of section 13. `ModulusTx` learns to build the shapes of section 8.3. **Run**: 80 of 81 checks, the one that failed being the chain after a version 5 block (decision 12) | none new | tooling and a run document; came to a 392 line script, a 100 line compiler script, 130 lines added to `ModulusTx` and the document |
 | 6 | node | Signatures as decided: (a) the rule 312 shape, then (b) `SIGNED`. **(a) built**, gated by the contract height (decision 13). **(b) built**, in both repositories (section 6.4, decision 14) | yes | (a) estimated at about 50 lines and came to 62 in a new file, most of it comment, and 27 in three existing ones, with a 345 line spec; (b) estimated at about 150 and came to 178 lines in a new file and about 190 added to three existing ones, much of both comment, with a 596 line spec, and in the compiler two clauses and an example |
-| 7 | both | Escrow: two parties, an arbiter or a timeout; uses `SIGNED`, tokens if wanted | maybe expiry | to be designed after 5 |
+| 7 | both | Escrow: a buyer, a seller, an arbiter and a timeout, all in a box's registers; uses `SIGNEDBY`. No tokens and no expiry. **Built**, as a rule and its tests (section 16, decision 15) | none: no row, nothing under `src/main` | estimated at 1 to 2 hours; came to about 280 lines of compiler examples, a 470 line spec, six vectors, a 75 line compiler script and a 242 line devnet script, with 20 lines added to `ModulusTx` |
 | P | compiler | Port to the public line (section 11), independent of 2 to 7, must land before value | verifier id | spike first |
 
 Phases 2 and 3 can be reviewed independently and neither changes what any node
@@ -1413,4 +1504,191 @@ Put to the project owner with the first draft and answered on 2026-12-11 with
     or the spend is refused before any proof is checked. The alternative, a
     bad signature reading 0, is equally sound and was not taken.
     Each is a format or a rule that freezes when the first contract box that
-    uses it exists. None is frozen yet: no network has named the height.
+    uses it exists. None is frozen yet: no network has named the height. The
+    owner said to continue to phase 7 on 2026-12-12 without changing these, and
+    they are taken as confirmed.
+15. **What the escrow is, where the approved shape left room. Chosen in phase
+    7, for the owner to see.** The shape put to the owner with the phase 6 (b)
+    report, and answered with "please continue" on 2026-12-12: the three as key
+    ids in registers with a timeout; release to the seller on the buyer's or
+    the arbiter's signature; refund to the buyer on the seller's or the
+    arbiter's, or on the buyer's own after the timeout; the payment tagged; no
+    tokens; no expiry. Chosen inside it:
+    (i) `R4` the buyer, `R5` the seller, `R6` the arbiter, `R7` the timeout,
+    and the slots in that order.
+    (ii) Three clauses, with either-of-two as a sum, over five clauses of
+    equalities, on the sizes of section 16.2.
+    (iii) The timeout adds the buyer's own way back and takes nothing away:
+    after it the buyer can still release and the arbiter can still decide.
+    (iv) Nothing checks a box's registers when it is made. The seller reads
+    them (section 16.4).
+    None of this is in the node and none of it freezes anything. Another
+    escrow is another rule under another commitment, and both can be on one
+    chain.
+
+## 16. Escrow
+
+Phase 7. The second contract, and the first whose signatures mean something. It
+is a rule and nothing else: no file under `src/main` changed, and there is no
+new row in `DIVERGENCE.md`. What it needs of the node was built in phases 4 to
+6: `SIGNEDBY` for keys a box names, `REGWORD` to hold where a payment goes
+against a register, the height an output is dated at, and the id a payment
+carries.
+
+### 16.1 The rule in words
+
+A box holds ERG a buyer has put aside for a seller. Its registers are its
+terms, written by whoever creates it:
+
+| Register | Holds | As |
+|---|---|---|
+| `R4` | the buyer's key | `Coll[Byte]` of 32, a key id (section 6.4) |
+| `R5` | the seller's key | the same |
+| `R6` | the arbiter's key | the same |
+| `R7` | the timeout, a height | `Coll[Long]` of one |
+
+A spend pays the box's whole value through output 0, which carries the box's
+id, and is valid in one of three ways:
+
+- **Release.** To the seller's key. Signed by the buyer or by the arbiter.
+- **Refund.** To the buyer's key. Signed by the seller or by the arbiter.
+- **Take back.** To the buyer's key. Signed by the buyer, in a transaction whose
+  payment is dated at the timeout or later.
+
+A signature chooses between the two payees and does nothing else. No set of
+signers, all three together included, sends the money to a third key, pays less
+than the whole, or pays without the id `[E]` (section 9.9). So the arbiter is
+trusted to decide between the parties and cannot take the money, a buyer who
+releases has paid the seller and nobody beside, and a seller who never answers
+holds the money only until the timeout.
+
+Who the three are is in the registers and not in the rule. Every escrow made
+under this rule has the same commitment, so one address is all of them, and
+what tells two apart is what their registers say.
+
+### 16.2 The relation
+
+As built in zkFOL's `Examples.EContract.escrow/0`, branch
+`claude/contract-escrow`, with a comment added here to each clause:
+
+```elixir
+rel :escrow do
+  escrow(sb, ss, sa, h, tm, v, av) do    # release
+    av = v
+    sb + sa > 0
+  end
+
+  escrow(sb, ss, sa, h, tm, v, av) do    # refund
+    av = v
+    ss + sa > 0
+  end
+
+  escrow(sb, ss, sa, h, tm, v, av) do    # take back
+    av = v
+    sb = 1
+    h >= tm
+  end
+end
+```
+
+with sixteen equations appended to each clause, since the surface has no word
+for two digests agreeing: output 0's script is the seller's key in the first
+clause and the buyer's in the other two, and in all three the id output 0
+carries is the box's own.
+
+The facts the node fills the parameters with, after the presence:
+
+| Parameter | Fact | What it is |
+|---|---|---|
+| `sb` | `SIGNEDBY self R4` | 1 if the buyer signed the transaction |
+| `ss` | `SIGNEDBY self R5` | 1 if the seller did |
+| `sa` | `SIGNEDBY self R6` | 1 if the arbiter did |
+| `h` | `CREATION output 0` | the height the payment says it was made at |
+| `tm` | `REGLONG self R7 [0]` | the timeout |
+| `v` | `VALUE self` | what the box holds |
+| `av` | `VALUE output 0` | what the payment holds |
+| `b1..b8` | `REGWORD self R4` | the buyer's key id |
+| `s1..s8` | `REGWORD self R5` | the seller's key id |
+| `i1..i8` | `BOXID self` | the box's id |
+| `a1..a8` | `SCRIPT output 0` | where the payment goes |
+| `t1..t8` | `REGWORD output 0 R4` | the id the payment carries |
+
+Forty-eight columns with the presence, a descriptor of 265 bytes, and three
+signature slots in front of the proof, the buyer's, the seller's and the
+arbiter's in that order. The arbiter is never paid, so its register is read
+for its signature and not as words.
+
+**Either of two is a sum.** A signature fact is 1 or 0 because the node writes
+it and writes nothing else there (section 6.4), so `sb + sa > 0` is "the buyer
+or the arbiter signed". The first shape tried had five clauses, one for each
+pair of signer and payee, each requiring its fact to equal 1. Both were built
+and measured `[E]`:
+
+| | Rule | Proof, raw | Proof, deflated | Statement | Charge before signatures |
+|---|---|---|---|---|---|
+| five clauses | 10161 B | 42155 B | 6632 to 6640 B | 13233 B | 23848 |
+| three clauses, as built | 6441 B | 62917 B | 6764 to 6772 B | 9513 B | 28109 |
+
+Both rows are the same five settlements at made-up digests. At the facts of the
+vectors the proofs of the rule as built deflate to 6830 to 6840 bytes.
+
+The rule travels whole in every spend and is not compressed, so three clauses
+make a transaction about 3.6 kB smaller. The charge goes the other way, since
+it is taken on the proof's raw bytes (row 67), and that rate is not a
+calibration of the work. Three clauses were kept: they are the three outcomes
+of section 16.1 one for one, and the smaller transaction.
+
+**The clock** is the one vesting uses (section 3.3): `h` is the height output 0
+is dated at, and Ergo does not accept an output dated past the block it is in
+`[E]`. So `h >= tm` holds only in a block at or past the timeout.
+
+### 16.3 Transaction shapes
+
+**Fund.** Any transaction. One output: the value, proposition version 4 or 5
+with the escrow commitment, and the four registers of section 16.1.
+
+**Settle.**
+
+| | Box | Must hold |
+|---|---|---|
+| an input | the escrow box | its proof field carries three slots and then the proof |
+| other inputs | whatever pays the fee | |
+| output 0 | the payment | the payee's pay-to-public-key script, exactly the box's value, `R4` = the id of the escrow box as `Coll[Byte]`; dated at the timeout or later if the buyer is taking it back |
+| output 1.. | fee, change | unconstrained |
+
+The rule pays the whole value through output 0, so the fee comes from another
+input, as for vesting. Whoever signs can own that input: a wallet's signature
+of the transaction for its own input is the signature the slot wants (section
+6.4).
+
+### 16.4 What a party checks, and what the rule does not do
+
+- **The seller checks the box before delivering.** No rule sees its own box
+  being made, so nothing holds a creator to honest terms. The seller reads the
+  script, the value, that `R5` is the seller's own key id, that `R6` is an
+  arbiter the seller accepts and is not the buyer's key, and that `R7` leaves
+  time. A box whose `R4` and `R6` name one key is a box its buyer can take back
+  at any time `[A]`.
+- **A register that does not hold 32 bytes names nobody.** Nobody can sign for
+  that party `[E]`. Its words read 0, so a payment to it would need a script
+  whose hash is all zeros `[A]`. A box with no seller can only be refunded.
+- **The payee need not be a key.** `R5` is compared with the hash of output 0's
+  script, so 32 bytes that are the hash of any script make that script the
+  payee of a release `[A]`. Such a seller cannot sign a refund, since no key has
+  that id.
+- **The timeout adds a way and removes none.** After it the buyer can still
+  release and the arbiter can still decide. A seller who has delivered and is
+  not paid needs the arbiter before the timeout.
+- **One escrow to a transaction.** Each reads output 0 as its own payment, and
+  a payment carries one id `[E]`.
+- **Tokens in the box are not protected**, as for vesting: whoever signs a
+  settlement sends them where the transaction says.
+- **A signature covers the whole transaction.** A seller who signs a
+  transaction somebody else built, to spend a box of the seller's own in it,
+  has signed a refund if the escrow is among its inputs and output 0 pays the
+  buyer `[A]`. That is section 6.4's warning with a price on it: a party to an
+  escrow reads every input and output of what it signs.
+- **No wallet builds these.** The node's wallet does not know the shape. On the
+  devnet the transactions were built by `devnet/ModulusTx.scala` and signed
+  from keys it made.
+- No expiry: nothing here needs an upper bound on height.

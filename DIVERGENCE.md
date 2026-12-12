@@ -539,6 +539,8 @@ interpreter supports and the tree's own version is too. A pay-to-public-key
 tree is version 0, so that path should not be reachable for a signature `[A]`:
 this is from memory of sigma's source, which was not read in this session, and
 it is the same exposure a pay-to-public-key input has under row 72.
+Read since, in phase 7: the path cannot be taken for a version 0 tree. See the
+phase 7 notes.
 
 **What was run.** `ContractSignatureSpec`, 26 properties, and the descriptor
 spec with the two kinds in its pinned vector. Every Modulus spec with the
@@ -556,3 +558,58 @@ signed and one nanoERG short was charged 10865, and the same spend unsigned
 10462 `[E]`. That is sigma's figure for a discrete log proof, returned by the
 call that checked it, and no constant of this tree.
 
+## Contracts phase 7 notes (2026-12-12)
+
+**No row.** Phase 7 is the escrow of `docs/contracts-design.md` section 16, and
+an escrow is a rule: a relation in the compiler's examples (zkFOL branch
+`claude/contract-escrow` at `06663fe`), a descriptor made of kinds rows 63 and
+73 already hold, six vectors, a spec and devnet tooling. From the phase 6 (b)
+code commit `c70d4b7` to this branch, `git diff` over every `src/main` tree is
+empty `[E]`. A node built here accepts and refuses what one built from
+`claude/contracts-phase-6b` does, and the devnet run of this phase used that
+phase's jar.
+
+**What the escrow leans on**, all of it under earlier rows: `SIGNEDBY`, the
+key id and the slot layout (row 73); `REGWORD`, `SCRIPT`, `BOXID`, `CREATION`,
+`REGLONG` and `VALUE` as row 63 reads them; and Ergo's own rule that an output
+is not dated past the block it is in, which is what makes the height output 0
+says it was made at a clock a rule can read. The first escrow box on a chain
+freezes those as much as the first vesting box would.
+
+**The sigma path the phase 6 (b) notes had not read.** `[S]`, from the
+published sources of `sigma-state_2.12` 6.0.6, the version `build.sbt` names:
+`sigmastate/interpreter/Interpreter.scala`, `sigma/ast/ErgoTree.scala` and
+`sigma/VersionContext.scala`. `Interpreter.verify` calls
+`checkSoftForkCondition` before anything else, and that answers "accepted,
+unchecked" only when the activated script version is past
+`MaxSupportedScriptVersion`, which is 3, and the tree's own version is past it
+as well. The tree a contract's signature is checked against is
+`ErgoTree.fromSigmaBoolean` of the key, whose header is `ZeroHeader`: version
+0. So that answer cannot be given for a signature whatever version is
+activated, and the condition's other branch, which throws for a tree newer
+than the activated version, cannot be met either. A pay-to-public-key input
+under row 72 is the same: `PublicKeyProposition` requires its header byte to
+be `0x00`. This replaces the `[A]` in the notes above.
+
+**What was run.** `EscrowSpec`, 12 properties, and the thirteen vectors
+through `ContractVectorsSpec`. Every Modulus spec with the native verifier at
+Scala 2.12.20, 2.13.18 and 2.11.12: 306 passed, 0 failed, 5 cancelled each.
+`ergoCore/test` without the library at the same three: 397 passed, 0 failed,
+22 cancelled, 2 ignored each. The node suite at 2.12.20: 819 passed, 0 failed,
+2 ignored. The compiler: 211 tests, 0 failures, with and without
+`ZKFOL_PROVE=1`. And a devnet with rule 312 on and three nodes reading
+contracts: an escrow box refused eleven ways and five boxes settled the five
+ways, one of them under version 5 and one after a timeout the chain had to
+reach, 76 checks and 76 as expected `[E]` (`docs/contracts-devnet-run.md`
+section 15).
+
+**Three fault entries had gone stale, and one spec had a hole.** Phase 6 (b)
+rewrote the lines that faults I6, I7 and I11 of `mutants.py` change, and ran
+only its own group, so those three would have been skipped and were not seen
+to be. They are rewritten for the code as it is and the group of thirteen was
+run again: thirteen caught `[E]`. Running the signature faults against
+`EscrowSpec` alone showed that it never tried a forged signature under the
+right key; it does now (`docs/probes/contracts/README.md`).
+
+**Not run:** the testnet, CI, the wallet suite, the container suites, a
+reorganisation, tokens in an escrow box.

@@ -157,3 +157,72 @@ the five before them unchanged. The devnet run is `devnet/signed-e2e.sh`, with
 `devnet/owned.exs` as the compiler's half, described in
 `docs/contracts-devnet-run.md` section 14.
 
+## Phase 7: an escrow
+
+Nothing under `src/main` changed, so there is no new group of faults. Three
+things about the runner did.
+
+**What one spec catches by itself.** `AGAINST` names the specs to run the
+chosen faults against, in place of the ones they were written for. Forty of
+the faults that bear on an escrow were run against `EscrowSpec` alone, with the
+library: every N, and the F, I and S faults about words, registers, which box
+is `self`, where a script hash comes from, the commitment, the variables and
+how a statement is laid out.
+
+```sh
+AGAINST="EscrowSpec" ZKFOL_LIBRARY=$LIB python3 docs/probes/contracts/mutants.py \
+  N "F1 " "F2 " "F3 " "F6 " "F7 " "F8 " "F9 " "F16 " "F19 " "F20 " \
+  "I2 " "I3 " "I7 " "I8 " "I9 " "I11 " "S16 " "S17 " "S18 "
+```
+
+A name is matched by how it starts, so `"F1 "` with its space is F1 alone and
+`F1` is F1 and F10 to F19. `EscrowSpec` alone caught 25 of the 40: 21 on the
+first run, and I7, I11, N8 and N18 on a second after what the next two
+paragraphs describe. The 15 it leaves are each caught by the spec written for
+them and are not an escrow's to catch: a register of another type or length
+(F6, F7), a descriptor entry that names a register no box has (N21), a script
+hash cached wrongly or read as spelled (F9, F19, F20), a commitment or a fact
+count not checked (I2, I3), the descriptor's variable moved in step with the
+test (I9), the slot's flags and lengths changed in step with the code that
+writes them (N1, N2, N3, N6), a signature charged nothing (N10), and an entry
+past the answers given (N14). Those 15 were not run again after the two cases
+below were added, which could only have caught more.
+
+**Three faults had stopped applying.** I6, I7 and I11 change lines that phase
+6 (b) rewrote, and a run of group I would have said `SKIPPED` for each. Phase
+6 (b) ran group N only and did not see it. They are rewritten for the code as
+it is, and group I was run again whole against its own specs with the library:
+13 caught of 13. To see whether any entry has gone stale without running one,
+count how often each entry's line occurs in its file; the runner refuses an
+entry whose line does not occur exactly once.
+
+**An aborted suite is a catch.** With N18 in, `EscrowSpec` cannot be built:
+its fixture parses the escrow's descriptor and throws. The runner read that as
+`SURVIVED (0 passed)`. It now reports a suite that aborted before a property
+ran as caught.
+
+**N8 found a hole in the new spec, which is closed.** A signature that is not
+checked at all survived the first run: the spec tried another party's good
+signature in a slot and never a forged one under the right key. Two cases were
+added, the buyer's key over a signature the buyer did not make and over the
+buyer's signature of something else, and N8 is caught.
+
+### The escrow's vectors are made at a box the node builds
+
+`escrow-release` to `escrow-reclaim` carry the facts of the box and the
+transactions `EscrowSpec` builds, the box's id among them, and zkFOL's
+`Examples.EContract` holds that id and the seller's key id as constants. A
+box's id is a hash over the box, and the box holds the commitment. So when the
+rule, the descriptor or the box `EscrowSpec` builds changes, redo it in this
+order:
+
+1. In zkFOL, write the vectors with `analysis/contract_vectors.exs`. The
+   commitment does not depend on any fact, so it is already the new one.
+2. Copy them here and run `EscrowSpec`. Its first property fails on the id of
+   the box it built under the new commitment, and the failure prints that id.
+3. Put the id in `@escrowed` in `Examples.EContract`, write the vectors again
+   and copy them here. The commitment has not moved, so the id has not, and
+   the spec passes.
+
+The devnet run is `devnet/escrow-e2e.sh`, with `devnet/escrow.exs` as the
+compiler's half, described in `docs/contracts-devnet-run.md` section 15.

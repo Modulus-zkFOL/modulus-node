@@ -543,3 +543,91 @@ Two runs on this devnet, and the first is not evidence: one check asked node 3
 for a box before node 3 had the block. The script was made to wait and run
 again from the start, on the same chain, and that run is the one recorded.
 
+## 15. An escrow
+
+Phase 7, on branch `claude/contracts-phase-7`. `[E]` throughout: one run of
+`devnet/escrow-e2e.sh`, whose output is
+`docs/devnet-evidence/contracts-escrow-run.txt`.
+
+Rule 312 on from height 1 and contracts read from height 1 on all three nodes,
+as in section 14. The jar is the one of section 14,
+`modulus-node-0.0.0-611-c70d4b7b-20261212-0043-SNAPSHOT.jar`, sha256
+`44556205698a0a9b...`, built at `c70d4b7`. Phase 7 changes nothing under
+`src/main`: `git diff c70d4b7` over the four `src/main` trees was empty at the
+commit this was run on. The compiler is zkFOL `claude/contract-escrow` at
+`06663fe`. Machine, JVM and verifier library as in section 2.
+
+The contract is `devnet/escrow.exs`, the rule of section 16 of the design: rule
+6441 bytes, descriptor 265, proof 62917. It takes no parameter, so its
+commitment, `0d108676...`, is the one the unit tests' vectors carry. A buyer, a
+seller, an arbiter and a stranger were made for the run, each a key the tool
+generated. One wallet payment locked five boxes of 1.0 to 1.4 ERG, every one
+naming the three by key id in `R4` to `R6`: four of version 4 and one of
+version 5. One of the four, E4, was given a timeout 240 blocks ahead, at height
+1268, and the rest a timeout far off. Each fee came from a box under a fifth
+key.
+
+| A settlement of E1, 1 ERG | Compiler | Node 1 |
+|---|---|---|
+| nobody signs | no derivation at its facts | 400, `Success((false,28109))` |
+| the seller signs a release to the seller | no derivation | 400, `(false,28512)` |
+| the buyer signs a payment to a key the box does not name | no derivation | 400, `(false,28512)` |
+| all three sign a payment to that key | no derivation | 400, `(false,29318)` |
+| the buyer signs a release one nanoERG short | no derivation | 400, `(false,28512)` |
+| the buyer signs a release that carries no id | no derivation | 400, `(false,28512)` |
+| the buyer signs a release that carries another box's id | no derivation | 400, `(false,28512)` |
+| the buyer signs a payment to the buyer, long before the timeout | no derivation | 400, `(false,28512)` |
+| a stranger's signature in the buyer's slot | the facts are the buyer's release, since they do not say who | 400, `(false,10000)` |
+| the buyer's signature in the arbiter's slot | proved: those facts say the arbiter signed | 400 carrying that proof, `(false,10000)` |
+| the buyer's signature of another transaction | (the release's facts) | 400, `(false,10000)` |
+
+After all of them E1 was still unspent.
+
+| Settled | Signed by | Paid to | Block | Transaction |
+|---|---|---|---|---|
+| E1, 1.0 ERG | the buyer | the seller | 1103 | 14011 bytes |
+| E2, 1.1 ERG | the arbiter | the seller | 1117 | 14015 bytes |
+| E3, 1.2 ERG | the seller | the buyer | 1136 | 14005 bytes |
+| E5, 1.4 ERG, version 5 | the arbiter | the buyer | 1152 | 7109 bytes, and 63009 beside it |
+| E4, 1.3 ERG, timeout 1268 | the buyer | the buyer | 1278 | 14005 bytes |
+
+Each was sent to node 2, which does not mine, and mined by node 1. Each payment
+was then read back from node 1: it holds the box's whole value, its script is
+the payee's public key, and its `R4` is the id of the escrow box.
+
+**The timeout.** E4's take-back was built once, at height 1034, dated at 1268.
+Node 1 refused it: `Transaction outputs should have creationHeight not
+exceeding block height. 1268 <= 1048 is not true`. The same take-back dated
+1034 has no derivation, and node 1 refused it for its proof, `(false,28512)`.
+When node 2 had reached 1268 the first transaction was sent again, byte for
+byte, admitted, and mined in block 1278.
+
+**Version 5.** The input is a 32 byte digest, and 63009 bytes travel beside the
+transaction: two empty slots, one of 90 bytes, and the proof. Unsigned it was
+refused, `(false,28109)`. Signed by the arbiter it was mined in block 1152,
+nodes 2 and 3 hold its payment, and node 1 went on building blocks.
+
+Nodes 2 and 3 have node 1's blocks at all five heights. 76 checks, 76 as
+expected.
+
+What the costs say. 28109 is this contract's proof and statement,
+`10000 + ceil(62917 / 4) + ceil(9513 / 4)`. 28512 is that and one signature at
+403, and 29318 that and three. 10000 alone is a spend refused before any of that
+work, for a slot that was not its party's signature of the transaction.
+
+What it adds to section 14. Keys named by a box's registers. Three slots, of
+which an accepted spend leaves two empty. A rule with more than one way to be
+signed for, and one signer, the arbiter, who settles either way.
+
+What it does not show. Two escrows behind one payment, which the unit tests
+refuse with the real proofs and this run does not try. The block of the timeout
+itself: the take-back was sent after node 2 was past it, and the unit tests
+hold the boundary to the block. A wallet: the keys and the signatures were the
+tool's. A reorganisation.
+
+Two runs on this devnet, and the first is not evidence. 68 of its 73 checks
+matched, and the five that did not were one event: the script waited for node 1
+to reach the timeout and then sent the take-back to node 2, which was six
+blocks behind and refused it, correctly, as dated past its next block. The
+script was made to wait for the node it sends to and run again from the start,
+with new keys and new boxes on the same chain. That run is the one recorded.
