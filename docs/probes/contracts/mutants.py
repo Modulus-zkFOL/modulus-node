@@ -31,6 +31,11 @@ Run from anywhere, with sbt and a JDK on the PATH (`. ./env8.sh` at the root):
     python3 docs/probes/contracts/mutants.py          # all of them, about a minute each
     python3 docs/probes/contracts/mutants.py F19 D1   # only those whose name starts so
 
+AGAINST names the specs to run the chosen faults against, in place of the ones
+they were written for. That is how to ask what one spec catches by itself:
+
+    AGAINST="EscrowSpec" python3 docs/probes/contracts/mutants.py N "F1 "
+
 It edits source files in place and restores each after its run. Do not
 interrupt it between the two, and check `git status` if you do.
 """
@@ -133,12 +138,12 @@ muts = [
  ("I3 fact count not held to the rule's columns", I, "if shape.numPublic == descriptor.facts.length", "if shape.numPublic >= 0"),
  ("I4 statement not held to what a block can pay for", I, "if ContractStatement.lengthOf(rule, shape) <= affordableProofBytes", "if ContractStatement.lengthOf(rule, shape) >= 0"),
  ("I5 limit off by one", I, "if ContractStatement.lengthOf(rule, shape) <= affordableProofBytes", "if ContractStatement.lengthOf(rule, shape) < affordableProofBytes"),
- ("I6 statement bytes not charged", I, "(ok, ModulusInterpreter.contractVerificationCost(proof.length, bytes.length))", "(ok, ModulusInterpreter.predicateVerificationCost(proof.length))"),
- ("I7 verifier handed the box's commitment", I, "predicateVerifier.verify(ModulusStatement.commitmentOf(bytes), bytes, proof)", "predicateVerifier.verify(commitment, bytes, proof)"),
+ ("I6 statement bytes not charged", I, "ModulusInterpreter.contractVerificationCost(proof.length, statement.length), signatureCost))", "ModulusInterpreter.predicateVerificationCost(proof.length), signatureCost))"),
+ ("I7 verifier handed the box's commitment", I, "predicateVerifier.verify(ModulusStatement.commitmentOf(statement), statement, proof)", "predicateVerifier.verify(commitment, statement, proof)"),
  ("I8 descriptor read from variable 0", I, "bytesOf(values, ContextDescriptorVarId)", "bytesOf(values, PublicInputsVarId)"),
  ("I9 descriptor variable moved", I, "val ContextDescriptorVarId: Byte = 1", "val ContextDescriptorVarId: Byte = 2"),
  ("I10 a contract takes a raw proof", I, "case PredicateProposition.VersionInlineDeflated | PredicateProposition.VersionContract =>", "case PredicateProposition.VersionContract => Some(proof)\n      case PredicateProposition.VersionInlineDeflated =>"),
- ("I11 self is always input 0", I, "ContextFacts.of(descriptor, SpendView.of(context)))", "ContextFacts.of(descriptor, SpendView.of(context).copy(selfIndex = 0)))"),
+ ("I11 self is always input 0", I, "spend = SpendView.of(context)\n", "spend = SpendView.of(context).copy(selfIndex = 0)\n"),
  ("I12 statement cost rounded down", I, "math.ceil(statementBytes.toDouble / BytesPerCostUnit).toLong", "statementBytes.toLong / BytesPerCostUnit"),
  ("I13 a referenced proof not checked against its digest", I, "java.util.Arrays.equals(BlockProofs.proofDigest(bytes), proof)", "bytes != null"),
  ("P1 version 4 renumbered", P, "val VersionContract: Byte = 0x04.toByte", "val VersionContract: Byte = 0x06.toByte"),
@@ -204,6 +209,7 @@ muts = [
 ]
 
 only = sys.argv[1:]
+against = os.environ.get("AGAINST")
 results = []
 for name, path, old, new in muts:
     if only and not any(name.startswith(o) for o in only):
@@ -219,7 +225,8 @@ for name, path, old, new in muts:
     try:
         run = subprocess.run(
             ["sbt", "-batch", "-Denv=test", "++2.12.20",
-             "ergoCore/testOnly " + (OWNED if name.startswith("K") else
+             "ergoCore/testOnly " + (specs(*against.split()) if against else
+                                     OWNED if name.startswith("K") else
                                      SIGNED if name.startswith("N") else SPECS[path])],
             cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
         out = run.stdout
@@ -228,8 +235,12 @@ for name, path, old, new in muts:
             f.write(src)
     failed = re.findall(r"\[info\] - (.*) \*\*\* FAILED \*\*\*", out)
     tally = re.search(r"Tests: succeeded (\d+), failed (\d+)", out)
+    aborted = re.search(r"Suites: completed \d+, aborted (\d+)", out)
     if tally and int(tally.group(2)) > 0:
         verdict = "KILLED by %d: %s" % (len(failed), "; ".join(failed[:4]))
+    elif aborted and int(aborted.group(1)) > 0:
+        # A spec that could not be built with the fault in: its fixture threw.
+        verdict = "KILLED: %s suite(s) aborted before a property ran" % aborted.group(1)
     elif tally:
         verdict = "SURVIVED (%s passed)" % tally.group(1)
     else:
