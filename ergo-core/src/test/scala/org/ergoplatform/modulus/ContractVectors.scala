@@ -24,6 +24,14 @@ import scala.util.{Failure, Success, Try}
   *  - `signed-register`: the same rule bytes, the key being whichever one the
   *    box's `R4` names. The proof in each is the proof alone: a test puts the
   *    signature slot in front of it ([[ContractSignatures]]).
+  *  - `signed-or-late`: a rule that asks about that key's signature and is spent
+  *    without it, down a clause a height opens. Its proof was made at "not
+  *    signed".
+  *  - `escrow-release`, `escrow-release-arbiter`, `escrow-refund`,
+  *    `escrow-refund-arbiter`, `escrow-reclaim`: one escrow box settled each way
+  *    it can be, `docs/contracts-design.md` section 16. Their facts are those of
+  *    the box and the transactions `EscrowSpec` builds, hashes included, so that
+  *    spec spends the box with these proofs.
   */
 object ContractVectors {
 
