@@ -17,6 +17,7 @@ SURVIVED and is a hole in the tests.
   G  the height gate: ChainSettings.scala, ErgoTransaction.scala and the two above
   H  Header.scala               the header a script context holds (row 71)
   K  PublicKeyProposition.scala, and where rule 312 asks it (row 72)
+  N  the SIGNED fact: ContractSignatures.scala and where it is read and written (row 73)
 
 Run the V faults without ZKFOL_LIBRARY. With it, a fault that lets a crafted
 statement through does not fail a test: it aborts the JVM, which is the point of
@@ -52,6 +53,7 @@ C = os.path.join(core, "settings", "ChainSettings.scala")
 T = os.path.join(core, "modifiers", "mempool", "ErgoTransaction.scala")
 H = os.path.join(core, "modifiers", "history", "header", "Header.scala")
 K = os.path.join(main, "PublicKeyProposition.scala")
+N = os.path.join(main, "ContractSignatures.scala")
 
 def specs(*names):
     return " ".join("org.ergoplatform.modulus." + n for n in names)
@@ -66,6 +68,9 @@ SPECS = {F: PHASE2, D: PHASE2, S: PHASE4, I: PHASE4, P: PHASE4, M: PHASE4,
 # The K faults sit in three files, two of which other groups share: they all run
 # against the one spec that is about public keys.
 OWNED = specs("PublicKeyInputSpec")
+# The N faults likewise, in four files: against the spec for signatures and the
+# one for the descriptor's bytes.
+SIGNED = specs("ContractSignatureSpec", "ContextDescriptorSpec")
 
 muts = [
  ("F1 word bytes little-endian", F, "value = (value << 8) | (bytes(4 * w + i) & 0xffL)", "value = (value << 8) | (bytes(4 * w + 3 - i) & 0xffL)"),
@@ -175,6 +180,27 @@ muts = [
  ("K12 public keys on unless a chain says otherwise", C, "def publicKeyInputsAt(height: Int): Boolean = contractsAt(height)", "def publicKeyInputsAt(height: Int): Boolean = true"),
  ("K13 public keys one block late", C, "def publicKeyInputsAt(height: Int): Boolean = contractsAt(height)", "def publicKeyInputsAt(height: Int): Boolean = contractsAt(height - 1)"),
  ("K14 public keys one block early", C, "def publicKeyInputsAt(height: Int): Boolean = contractsAt(height)", "def publicKeyInputsAt(height: Int): Boolean = contractsAt(height + 1)"),
+ ("N1 the absent flag another byte", N, "private val Absent: Byte = 0x00", "private val Absent: Byte = 0x02"),
+ ("N2 the present flag another byte", N, "private val Present: Byte = 0x01", "private val Present: Byte = 0x02"),
+ ("N3 a present slot one byte short is read, padded", N, "carried.length - at > KeyLength + SignatureLength", "carried.length - at >= KeyLength + SignatureLength"),
+ ("N4 the signature read from where the key is", N, "carried, at + 1 + KeyLength, at + 1 + KeyLength + SignatureLength)", "carried, at + 1, at + 1 + SignatureLength)"),
+ ("N5 a key id that is the digest of something else", N, "      proposition(2) = PublicKeyProposition.ProveDlogCode\n", ""),
+ ("N6 a key of another length has an id", N, "if (key != null && key.length == ContractSignatures.KeyLength) {", "if (key != null) {"),
+ ("N7 any key's signature will do", I, "            if KeyId.of(slot.key).contains(key)\n", ""),
+ ("N8 a signature is not checked", I, "            if answer._1\n", ""),
+ ("N9 a slot that is wrong is taken as unsigned", I, "            case None =>\n              sound = false\n", "            case None =>\n              signed(j) = false\n"),
+ ("N10 a signature is free", I, "              cost = Math.addExact(cost, units)\n", ""),
+ ("N11 the slots are not taken off the proof", I, "parts <- ContractSignatures.split(carried, descriptor.signatures)", "parts <- ContractSignatures.split(carried, 0)"),
+ ("N12 the verifier is handed the slots with the proof", I, "            parts.proof,\n", "            carried,\n"),
+ ("N13 every signature entry answered by the first slot", F, "          asked += 1\n", ""),
+ ("N14 an entry past the answers given is signed", F, "val is = asked < signed.length && signed(asked)", "val is = asked >= signed.length || signed(asked)"),
+ ("N15 a register is not asked who signs", F, "      case ContextFact.Signed(key) => Some(key)\n      case ContextFact.SignedBy(ref, register) =>", "      case ContextFact.Signed(key) => Some(key)\n      case ContextFact.SignedBy(ref, register) if false =>"),
+ ("N16 a key read from a register of any type", F, "box(spend, ref).flatMap(collection(_, register, SCollection.SByteArray)).flatMap(bytesOf)\n          .flatMap(KeyId.fromBytes)", "box(spend, ref).flatMap(collection(_, register, SCollection.SLongArray)).flatMap(bytesOf)\n          .flatMap(KeyId.fromBytes)"),
+ ("N17 the signature kind under another code", D, "val Signed: Int = 0x20", "val Signed: Int = 0x22"),
+ ("N18 the register kind one byte short", D, "case Kind.Script | Kind.BoxId | Kind.RegLen | Kind.TokenAmount | Kind.SignedBy => 5", "case Kind.Script | Kind.BoxId | Kind.RegLen | Kind.TokenAmount => 5\n    case Kind.SignedBy => 4"),
+ ("N19 a key id one byte short", D, "case Kind.Signed => 1 + KeyId.Length", "case Kind.Signed => KeyId.Length"),
+ ("N20 a descriptor counts only the keys it writes out", D, "    case _: ContextFact.Signed | _: ContextFact.SignedBy => true\n    case _ => false\n  }\n", "    case _: ContextFact.Signed => true\n    case _ => false\n  }\n"),
+ ("N21 the register entry takes any register", D, "case ContextFact.SignedBy(box, register) => validBox(box) && validRegister(register)", "case ContextFact.SignedBy(box, register) => validBox(box)"),
 ]
 
 only = sys.argv[1:]
@@ -193,7 +219,8 @@ for name, path, old, new in muts:
     try:
         run = subprocess.run(
             ["sbt", "-batch", "-Denv=test", "++2.12.20",
-             "ergoCore/testOnly " + (OWNED if name.startswith("K") else SPECS[path])],
+             "ergoCore/testOnly " + (OWNED if name.startswith("K") else
+                                     SIGNED if name.startswith("N") else SPECS[path])],
             cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
         out = run.stdout
     finally:

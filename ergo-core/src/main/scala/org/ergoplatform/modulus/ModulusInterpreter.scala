@@ -67,7 +67,7 @@ class ModulusInterpreter(params: BlockchainParameters,
       case Some((commitment, version)) =>
         spendingProof(version, proof) match {
           case Some(bytes) if PredicateProposition.isContract(version) =>
-            verifyContract(commitment, context, bytes)
+            verifyContract(env, commitment, context, bytes, message)
           case Some(bytes) => verifyPredicate(commitment, context, bytes)
           case None        => Success((false, ModulusInterpreter.PredicateBaseCost))
         }
@@ -116,7 +116,10 @@ class ModulusInterpreter(params: BlockchainParameters,
     * A contract box carries its proof one of the same two ways:
     * [[PredicateProposition.VersionContract]] deflated in the input, and
     * [[PredicateProposition.VersionContractReferenced]] by digest. What differs
-    * for a contract is the statement, not where the proof is found.
+    * for a contract is the statement, not where the proof is found. A contract
+    * that asks for signatures carries them in front of its proof in these same
+    * bytes ([[ContractSignatures]]), so they are deflated or named by digest
+    * with it, and this method does not know they are there.
     */
   private def spendingProof(version: Byte, proof: Array[Byte]): Option[Array[Byte]] =
     version match {
@@ -226,6 +229,9 @@ class ModulusInterpreter(params: BlockchainParameters,
     *     rule can declare a cube of `2^32` rows in the eighteen bytes it takes to
     *     say so.
     *
+    *  1. What the spend carried holds a slot for each signature the descriptor
+    *     asks about, and every slot that says signed is: [[signedFor]].
+    *
     * Then the facts are evaluated against this spend ([[ContextFacts]]), written
     * after the rule ([[ContractStatement.assemble]]), and the proof is verified
     * against the result. The spender has supplied no public cell, so a proof made
@@ -242,15 +248,22 @@ class ModulusInterpreter(params: BlockchainParameters,
     *
     * Priced by the proof and by the statement. The cells are not in the
     * transaction, so nothing else charges for them, and a rule's author chooses
-    * how many there are.
+    * how many there are. Each signature checked is charged what the sigma
+    * verifier says it cost, which is what it charges a pay-to-public-key input.
+    *
+    * @param carried what the input or the block's proofs section held for this
+    *                spend: its signature slots, if its descriptor asks for any,
+    *                and then its proof
     */
-  private def verifyContract(commitment: PredicateCommitment,
+  private def verifyContract(env: ScriptEnv,
+                             commitment: PredicateCommitment,
                              context: CTX,
-                             proof: Array[Byte]): Try[VerificationResult] =
+                             carried: Array[Byte],
+                             message: Array[Byte]): Try[VerificationResult] =
     Try {
       val rule = ModulusInterpreter.publicInputs(context.extension.values)
       val descriptorBytes = ModulusInterpreter.contextDescriptor(context.extension.values)
-      val statement =
+      val answerable =
         if (!ContractStatement.pins(commitment, rule, descriptorBytes)) {
           None
         } else {
@@ -259,17 +272,76 @@ class ModulusInterpreter(params: BlockchainParameters,
             shape <- ContractStatement.shapeOf(rule)
             if shape.numPublic == descriptor.facts.length
             if ContractStatement.lengthOf(rule, shape) <= affordableProofBytes
-          } yield ContractStatement.assemble(rule, shape,
-            ContextFacts.of(descriptor, SpendView.of(context)))
+            parts <- ContractSignatures.split(carried, descriptor.signatures)
+            spend = SpendView.of(context)
+            checked <- signedFor(env, context, message, ContextFacts.signers(descriptor, spend), parts.slots)
+          } yield (
+            ContractStatement.assemble(rule, shape, ContextFacts.of(descriptor, spend, checked._1)),
+            parts.proof,
+            checked._2)
         }
-      statement match {
-        case Some(bytes) =>
-          val ok = predicateVerifier.verify(ModulusStatement.commitmentOf(bytes), bytes, proof)
-          (ok, ModulusInterpreter.contractVerificationCost(proof.length, bytes.length))
+      answerable match {
+        case Some((statement, proof, signatureCost)) =>
+          val ok = predicateVerifier.verify(ModulusStatement.commitmentOf(statement), statement, proof)
+          (ok, Math.addExact(
+            ModulusInterpreter.contractVerificationCost(proof.length, statement.length), signatureCost))
         case None =>
           (false, ModulusInterpreter.PredicateBaseCost)
       }
     }
+
+  /**
+    * Which signature entries of a descriptor this spend is signed for, and what
+    * checking that cost. `named(j)` is the key entry `j` names and `slots(j)`
+    * what the spend carried for it.
+    *
+    * A slot that is absent is not signed, and costs nothing. A slot that is
+    * present has to be right, or the answer is `None` and the spend is refused:
+    * its entry names a key, the slot's key is that one ([[KeyId.of]]), the
+    * bytes are a point, and the signature is one the sigma verifier accepts for
+    * that key over `message`, the transaction's bytes to sign.
+    *
+    * The verifier is the one a pay-to-public-key input of this transaction
+    * would get, `ErgoInterpreter.verify` over the proposition such a box
+    * carries, and it is asked with this input's context. So a signature is
+    * good here exactly when it would be good there, costs what it would cost
+    * there, and a wallet that signs the transaction has made one. It is never
+    * the storage rent path: that is for an empty proof, and a signature is 56
+    * bytes.
+    */
+  private def signedFor(env: ScriptEnv,
+                        context: CTX,
+                        message: Array[Byte],
+                        named: IndexedSeq[Option[KeyId]],
+                        slots: IndexedSeq[Option[ContractSignatures.Slot]]): Option[(IndexedSeq[Boolean], Long)] = {
+    val signed = new Array[Boolean](slots.length)
+    var cost = 0L
+    var sound = true
+    var j = 0
+    while (sound && j < slots.length) {
+      slots(j) match {
+        case None =>
+          signed(j) = false
+        case Some(slot) =>
+          val spent = for {
+            key <- named(j)
+            if KeyId.of(slot.key).contains(key)
+            proposition <- ContractSignatures.propositionOf(slot.key)
+            answer <- super.verify(env, proposition, context, slot.signature, message).toOption
+            if answer._1
+          } yield answer._2
+          spent match {
+            case Some(units) =>
+              signed(j) = true
+              cost = Math.addExact(cost, units)
+            case None =>
+              sound = false
+          }
+      }
+      j += 1
+    }
+    if (sound) Some((signed.toIndexedSeq, cost)) else None
+  }
 }
 
 object ModulusInterpreter {

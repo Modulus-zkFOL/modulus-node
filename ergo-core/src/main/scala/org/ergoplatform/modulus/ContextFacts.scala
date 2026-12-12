@@ -69,6 +69,14 @@ object SpendView {
   * as a one-element collection and a collection is not read as its bytes, because
   * every such courtesy is a second box that yields the same facts.
   *
+  * '''One kind is not read from a box.''' Whether a key signed the transaction
+  * ([[ContextFact.Signed]], [[ContextFact.SignedBy]]) is in no box: a signature
+  * travels with the proof, and checking one is [[ModulusInterpreter]]'s. So that
+  * answer is handed to [[of]], one per such entry, and everything above still
+  * holds of it: it is a function of the transaction and of what the spend
+  * carried, and of nothing about the node. [[signers]] says which key each of
+  * those entries names, which for a register is read as strictly as any fact.
+  *
   * Not priced here. What an evaluation costs is the caller's to charge, and the
   * script hash a box's eight `Script` words share is computed once per box so that
   * a descriptor cannot buy eight hashes for the price of one.
@@ -79,18 +87,53 @@ object ContextFacts {
     * a register read through [[ContextFact.RegWord]]. */
   val DigestLength: Int = 4 * ContextDescriptor.WordsPerDigest
 
-  /** One integer per entry of `descriptor`, in entry order. Total. */
-  def of(descriptor: ContextDescriptor, spend: SpendView): Array[Long] = {
+  /** One integer per entry of `descriptor`, in entry order, for a spend that
+    * carries no signature: every [[ContextFact.Signed]] is 0. Total. */
+  def of(descriptor: ContextDescriptor, spend: SpendView): Array[Long] =
+    of(descriptor, spend, IndexedSeq.empty)
+
+  /**
+    * One integer per entry of `descriptor`, in entry order. Total.
+    *
+    * `signed(j)` says whether the `j`-th signature entry, counting
+    * [[ContextFact.Signed]] and [[ContextFact.SignedBy]] together in entry
+    * order, is signed for. That is the one thing a fact can be that the boxes of
+    * a spend do not say, so it is handed in by whoever checked the signatures
+    * ([[ModulusInterpreter]]), and an entry past the end of it is not signed.
+    */
+  def of(descriptor: ContextDescriptor, spend: SpendView, signed: IndexedSeq[Boolean]): Array[Long] = {
     val facts = descriptor.facts
     val values = new Array[Long](facts.length)
     val scripts = mutable.HashMap.empty[BoxRef, Array[Byte]]
+    var asked = 0
     var i = 0
     while (i < facts.length) {
-      values(i) = value(facts(i), spend, scripts)
+      values(i) = facts(i) match {
+        case _: ContextFact.Signed | _: ContextFact.SignedBy =>
+          val is = asked < signed.length && signed(asked)
+          asked += 1
+          if (is) 1L else 0L
+        case fact => value(fact, spend, scripts)
+      }
       i += 1
     }
     values
   }
+
+  /**
+    * The key each signature entry of `descriptor` names, in entry order: the one
+    * written in a [[ContextFact.Signed]], or the one a
+    * [[ContextFact.SignedBy]]'s register holds in this spend. `None` where the
+    * register holds no key id, which is a `Coll[Byte]` of exactly 32 bytes as
+    * [[ContextFact.RegWord]] reads one. Total.
+    */
+  def signers(descriptor: ContextDescriptor, spend: SpendView): IndexedSeq[Option[KeyId]] =
+    descriptor.facts.collect {
+      case ContextFact.Signed(key) => Some(key)
+      case ContextFact.SignedBy(ref, register) =>
+        box(spend, ref).flatMap(collection(_, register, SCollection.SByteArray)).flatMap(bytesOf)
+          .flatMap(KeyId.fromBytes)
+    }
 
   private def value(fact: ContextFact,
                     spend: SpendView,
@@ -122,6 +165,9 @@ object ContextFacts {
       box(spend, ref).flatMap(token(_, slot)).fold(0L)(t => wordOf(t._1, w))
     case ContextFact.TokenAmount(ref, slot) =>
       box(spend, ref).flatMap(token(_, slot)).fold(0L)(t => unsigned(t._2))
+    // Not a fact of the boxes. `of` answers these from what it was handed, and
+    // nothing reaches here with one.
+    case _: ContextFact.Signed | _: ContextFact.SignedBy => 0L
   }
 
   /**
@@ -221,6 +267,26 @@ object ContextFacts {
         i += 1
       }
       value
+    }
+
+  /** The bytes of a collection expected to hold [[DigestLength]] of them, read
+    * element by element as [[wordOf]] does: `None` for any other length or any
+    * element that is not a byte. */
+  private def bytesOf(coll: Coll[_]): Option[Array[Byte]] =
+    if (coll.length != DigestLength) {
+      None
+    } else {
+      val bytes = new Array[Byte](DigestLength)
+      var sound = true
+      var i = 0
+      while (sound && i < DigestLength) {
+        coll(i) match {
+          case b: Byte => bytes(i) = b
+          case _ => sound = false
+        }
+        i += 1
+      }
+      if (sound) Some(bytes) else None
     }
 
   /** As [[word]], over a collection that is expected to hold bytes. Read element

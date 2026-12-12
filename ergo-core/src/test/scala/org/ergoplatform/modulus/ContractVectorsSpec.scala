@@ -41,7 +41,8 @@ class ContractVectorsSpec extends ErgoCorePropertyTest {
 
   property("the vectors are there to be checked") {
     vectors.map(_.name) shouldBe
-      Seq("vest-continue", "vest-continue-later", "vest-close", "no-facts", "whole-value")
+      Seq("vest-continue", "vest-continue-later", "vest-close", "no-facts", "whole-value",
+        "signed-whole", "signed-register")
   }
 
   property("every descriptor is one the node reads, and writes back byte for byte") {

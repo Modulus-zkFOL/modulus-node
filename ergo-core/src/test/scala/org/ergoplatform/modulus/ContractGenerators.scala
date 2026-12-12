@@ -64,7 +64,9 @@ object ContractGenerators {
     for (b <- boxRefGen; r <- registerGen; w <- wordGen) yield ContextFact.RegWord(b, r, w),
     boxRefGen.map(ContextFact.Tokens),
     for (b <- boxRefGen; s <- slotGen; w <- wordGen) yield ContextFact.TokenId(b, s, w),
-    for (b <- boxRefGen; s <- slotGen) yield ContextFact.TokenAmount(b, s))
+    for (b <- boxRefGen; s <- slotGen) yield ContextFact.TokenAmount(b, s),
+    bytesGen(KeyId.Length).map(id => ContextFact.Signed(KeyId.fromBytes(id).get)),
+    for (b <- boxRefGen; r <- registerGen) yield ContextFact.SignedBy(b, r))
 
   val descriptorGen: Gen[ContextDescriptor] = for {
     n <- Gen.frequency(4 -> Gen.choose(1, 12), 1 -> Gen.choose(1, ContextDescriptor.MaxFacts))

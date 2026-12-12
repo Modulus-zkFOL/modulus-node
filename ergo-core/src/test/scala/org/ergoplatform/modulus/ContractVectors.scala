@@ -19,6 +19,11 @@ import scala.util.{Failure, Success, Try}
   *  - `no-facts`: the same relation bound to nothing, the presence alone.
   *  - `whole-value`: a box whose whole value moves to output 0. Its facts are two
   *    values, so a test can build the transaction they are true of.
+  *  - `signed-whole`: that rule with a signature asked for as well, of the key
+  *    whose secret is 1, named in the descriptor.
+  *  - `signed-register`: the same rule bytes, the key being whichever one the
+  *    box's `R4` names. The proof in each is the proof alone: a test puts the
+  *    signature slot in front of it ([[ContractSignatures]]).
   */
 object ContractVectors {
 

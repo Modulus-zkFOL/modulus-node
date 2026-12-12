@@ -39,10 +39,14 @@ class ContextDescriptorSpec extends ErgoCorePropertyTest {
   //                      The format                       //
   ///////////////////////////////////////////////////////////
 
+  /** Thirty-two bytes that count up, as a key id. */
+  private lazy val aKeyHex: String = (0 until 32).map(byte).mkString
+  private lazy val aKey: KeyId = KeyId.fromBytes(hex(aKeyHex)).get
+
   /** One entry of every kind, with the bytes the format says each is. Written out
     * by hand from the table in [[ContextDescriptor]], so a change to the writer
     * that the table does not describe fails here. */
-  private val everyKind: Seq[(ContextFact, String)] = Seq(
+  private lazy val everyKind: Seq[(ContextFact, String)] = Seq(
     One -> "00",
     Const(1000000000000L) -> "01000000e8d4a51000",
     Count(Counted.Outputs) -> "0201",
@@ -56,11 +60,13 @@ class ContextDescriptorSpec extends ErgoCorePropertyTest {
     RegWord(BoxRef.Output(1), 5, 3) -> "160200010503",
     Tokens(BoxRef.DataInput(0)) -> "17030000",
     TokenId(BoxRef.Self, 0, 0) -> "180000000000",
-    TokenAmount(BoxRef.Output(300), 254) -> "1902012cfe")
+    TokenAmount(BoxRef.Output(300), 254) -> "1902012cfe",
+    Signed(aKey) -> ("20" + aKeyHex),
+    SignedBy(BoxRef.Self, 5) -> "2100000005")
 
   property("every kind is written as the format says") {
     val descriptor = ContextDescriptor.of(everyKind.map(_._1)).get
-    val expected = header + "0e" + everyKind.map(_._2).mkString
+    val expected = header + "10" + everyKind.map(_._2).mkString
 
     Base16.encode(descriptor.toBytes) shouldBe expected
     parsed(expected) shouldBe Some(descriptor)
@@ -170,10 +176,10 @@ class ContextDescriptorSpec extends ErgoCorePropertyTest {
 
   property("a count that disagrees with the entries is refused") {
     val entries = everyKind.map(_._2).mkString
-    parsed(header + "0e" + entries) should not be None
+    parsed(header + "10" + entries) should not be None
     // One fewer than are there leaves a trailing entry, one more runs out of bytes.
-    parsed(header + "0d" + entries) shouldBe None
     parsed(header + "0f" + entries) shouldBe None
+    parsed(header + "11" + entries) shouldBe None
     // No entries is not a descriptor, with or without a body.
     parsed(header + "00") shouldBe None
     parsed(header + "00" + "00") shouldBe None
@@ -196,21 +202,40 @@ class ContextDescriptorSpec extends ErgoCorePropertyTest {
     parsed("5a4b4643" + "ff" + "01" + entries) shouldBe None
   }
 
-  private val kinds: Set[Int] = everyKind.map { case (_, entry) => hex(entry).head & 0xff }.toSet
+  private lazy val kinds: Set[Int] = everyKind.map { case (_, entry) => hex(entry).head & 0xff }.toSet
 
-  property("there are fourteen kinds and no other byte is one") {
-    kinds.size shouldBe 14
+  property("there are sixteen kinds and no other byte is one") {
+    kinds.size shouldBe 16
     (0 to 0xff).filterNot(kinds).foreach { kind =>
       // Whatever follows it, and however much: an unknown kind has no length to be right.
-      (0 to 9).foreach { padding =>
+      (0 to 40).foreach { padding =>
         one(byte(kind) + "00" * padding) shouldBe None
       }
     }
   }
 
-  property("the kind reserved for a signature fact is refused until there is one") {
-    (0 to 40).foreach { padding =>
-      one("20" + "00" * padding) shouldBe None
+  property("a signature entry is its kind and a key id of thirty-two bytes, no more and no fewer") {
+    (0 to 40).foreach { length =>
+      one("20" + "5a" * length).isDefined shouldBe (length == 32)
+    }
+    // Any thirty-two bytes are a key id here. Whether anyone can sign for them
+    // is not a descriptor's to say.
+    forAll(bytesGen(32)) { id =>
+      one("20" + Base16.encode(id)).map(_.facts) shouldBe Some(Seq(Signed(KeyId.fromBytes(id).get)))
+    }
+  }
+
+  property("a descriptor knows how many of its entries ask for a signature") {
+    ContextDescriptor.of(Seq(One)).get.signatures shouldBe 0
+    ContextDescriptor.of(everyKind.map(_._1)).get.signatures shouldBe 2
+    ContextDescriptor.of(Seq(Signed(aKey), One, SignedBy(BoxRef.Output(1), 9), Signed(aKey))).get
+      .signatures shouldBe 3
+    forAll(descriptorGen) { descriptor =>
+      descriptor.signatures shouldBe descriptor.facts.count {
+        case _: Signed | _: SignedBy => true
+        case _ => false
+      }
+      ContextDescriptor.parse(descriptor.toBytes).map(_.signatures) shouldBe Some(descriptor.signatures)
     }
   }
 
@@ -230,6 +255,7 @@ class ContextDescriptorSpec extends ErgoCorePropertyTest {
       one("14000000" + byte(register)).isDefined shouldBe expected
       one("15000000" + byte(register) + "0000").isDefined shouldBe expected
       one("16000000" + byte(register) + "00").isDefined shouldBe expected
+      one("21000000" + byte(register)).isDefined shouldBe expected
     }
   }
 
@@ -295,7 +321,12 @@ class ContextDescriptorSpec extends ErgoCorePropertyTest {
       TokenId(BoxRef.Self, 0x100, 0),
       TokenId(BoxRef.Self, 0, 8),
       TokenAmount(BoxRef.Self, -1),
-      TokenAmount(BoxRef.Self, 0x100))
+      TokenAmount(BoxRef.Self, 0x100),
+      Signed(null),
+      SignedBy(null, 4),
+      SignedBy(BoxRef.Self, 3),
+      SignedBy(BoxRef.Self, 10),
+      SignedBy(BoxRef.Input(0x10000), 4))
 
     refused.foreach { fact =>
       ContextDescriptor.valid(fact) shouldBe false

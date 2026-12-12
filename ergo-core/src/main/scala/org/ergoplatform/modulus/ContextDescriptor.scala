@@ -94,6 +94,19 @@ object ContextFact {
 
   /** The token amount in `slot`. */
   final case class TokenAmount(box: BoxRef, slot: Int) extends ContextFact
+
+  /** 1 if the key `key` names signed the spending transaction, else 0. The one
+    * fact that is not read from the transaction: the signature travels with the
+    * proof, since nothing inside the signed message can be a signature of it.
+    * See [[ContractSignatures]]. */
+  final case class Signed(key: KeyId) extends ContextFact
+
+  /** As [[Signed]], for the key that register `register` of `box` names: its
+    * [[KeyId]] as a `Coll[Byte]` of exactly 32 bytes, which is what
+    * [[RegWord]] reads, so a rule can compare the key that signed with the key
+    * anything else is paid to or held for. A register that holds no such thing
+    * names no key, and the fact is 0. */
+  final case class SignedBy(box: BoxRef, register: Int) extends ContextFact
 }
 
 /**
@@ -139,15 +152,23 @@ object ContextFact {
   *   0x17 TOKENS     box
   *   0x18 TOKENID    box, slot u8, word u8
   *   0x19 TOKENAMT   box, slot u8
+  *   0x20 SIGNED     key id, 32 bytes
+  *   0x21 SIGNEDBY   box, register u8
   * }}}
   *
-  * Integers are big-endian, as in the statement this sits beside. `0x20` is
-  * reserved for a signature fact and is refused until one exists.
+  * Integers are big-endian, as in the statement this sits beside.
   *
   * Built only through [[ContextDescriptor.of]] and [[ContextDescriptor.parse]], so
   * an instance is always one that has an encoding.
   */
 final class ContextDescriptor private (val facts: IndexedSeq[ContextFact]) {
+
+  /** How many entries ask whether a key signed. A spend carries one signature
+    * slot for each, in entry order, in front of its proof. */
+  val signatures: Int = facts.count {
+    case _: ContextFact.Signed | _: ContextFact.SignedBy => true
+    case _ => false
+  }
 
   /** The canonical encoding. A fresh array each call, so no caller can disturb it
     * for another. */
@@ -208,6 +229,8 @@ object ContextDescriptor {
     val Tokens: Int = 0x17
     val TokenId: Int = 0x18
     val TokenAmount: Int = 0x19
+    val Signed: Int = 0x20
+    val SignedBy: Int = 0x21
   }
 
   private object Ref {
@@ -253,6 +276,8 @@ object ContextDescriptor {
     case ContextFact.TokenId(box, slot, word) =>
       validBox(box) && within(slot, MaxU8) && validWord(word)
     case ContextFact.TokenAmount(box, slot) => validBox(box) && within(slot, MaxU8)
+    case ContextFact.Signed(key) => key != null
+    case ContextFact.SignedBy(box, register) => validBox(box) && validRegister(register)
   }
 
   private def within(n: Int, max: Int): Boolean = n >= 0 && n <= max
@@ -322,10 +347,11 @@ object ContextDescriptor {
     case Kind.One | Kind.SelfIndex => 1
     case Kind.Count => 2
     case Kind.Value | Kind.Creation | Kind.Tokens => 4
-    case Kind.Script | Kind.BoxId | Kind.RegLen | Kind.TokenAmount => 5
+    case Kind.Script | Kind.BoxId | Kind.RegLen | Kind.TokenAmount | Kind.SignedBy => 5
     case Kind.RegWord | Kind.TokenId => 6
     case Kind.RegLong => 7
     case Kind.Const => 9
+    case Kind.Signed => 1 + KeyId.Length
     case _ => 0
   }
 
@@ -364,6 +390,10 @@ object ContextDescriptor {
       case Kind.Tokens => box.map(ContextFact.Tokens)
       case Kind.TokenId => box.map(ContextFact.TokenId(_, u8(4), u8(5)))
       case Kind.TokenAmount => box.map(ContextFact.TokenAmount(_, u8(4)))
+      case Kind.Signed =>
+        KeyId.fromBytes(java.util.Arrays.copyOfRange(bytes, at + 1, at + 1 + KeyId.Length))
+          .map(ContextFact.Signed)
+      case Kind.SignedBy => box.map(ContextFact.SignedBy(_, u8(4)))
       case _ => None
     }
   }
@@ -458,6 +488,12 @@ object ContextDescriptor {
       case ContextFact.TokenAmount(ref, slot) =>
         boxed(Kind.TokenAmount, ref)
         out.write(slot)
+      case ContextFact.Signed(key) =>
+        out.write(Kind.Signed)
+        out.write(key.toBytes, 0, KeyId.Length)
+      case ContextFact.SignedBy(ref, register) =>
+        boxed(Kind.SignedBy, ref)
+        out.write(register)
     }
   }
 }
