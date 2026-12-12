@@ -1,7 +1,7 @@
 # Box contracts on Modulus: design
 
 Status: approved on 2026-12-11 with the choices recorded in section 15. Phases 2
-to 5 of section 14 and the first half of phase 6 are built. Phase 2 is the descriptor codec and fact
+to 6 of section 14 are built. Phase 2 is the descriptor codec and fact
 evaluation of section 3.4 in the node. Phase 3 is the compiler's half:
 `Zkfol.Context` and `Zkfol.Contract` on the testnet line, branch
 `claude/contract-spend` (now at `2b77026`), with the vesting rule of section 8
@@ -14,10 +14,11 @@ height a chain names in `contractsFromHeight` and not before (row 69, decision
 carries a proofs section stops the chain, which is not in the contract code and
 is decision 12, and its fix (row 71) is under this branch. Phase 6 (a) is
 ownership: where rule 312 is on, an input under a bare public key is admitted
-from the same height (row 72, section 9.7, decision 13). Phase 6 (b), the
-`SIGNED` fact, is not built. Sections 9.1 to 9.7 are measured on the code as
-built, the rest of section 9 on prototypes that ran outside both trees. The
-scripts behind both are in `docs/probes/contracts/`.
+from the same height (row 72, section 9.7, decision 13). Phase 6 (b) is the
+`SIGNED` fact: a contract can ask whether a key signed the transaction (row 73,
+sections 3.4, 4.2, 6.4 and 9.8, decision 14). Sections 9.1 to 9.8 are measured
+on the code as built, the rest of section 9 on prototypes that ran outside both
+trees. The scripts behind both are in `docs/probes/contracts/`.
 
 Evidence labels, as everywhere in this repository: `[E]` executed in this
 session, `[S]` read from source at the pinned commits, `[A]` argued or inferred.
@@ -201,17 +202,19 @@ box       ref u8 (0 self, 1 input, 2 output, 3 data input), index u16
 | `0x17` | `TOKENS` | box | 4 | number of token entries |
 | `0x18` | `TOKENID` | box, slot u8, word u8 | 6 | one word of the token id in that slot |
 | `0x19` | `TOKENAMT` | box, slot u8 | 5 | amount in that slot |
-| `0x20` | `SIGNED` | reserved | | refused until section 6 (b) is built |
+| `0x20` | `SIGNED` | key id, 32 bytes | 33 | 1 if that key signed the spending transaction, else 0 (section 6.4) |
+| `0x21` | `SIGNEDBY` | box, register u8 | 5 | the same, for the key id the register holds as a constant `Coll[Byte]` of exactly 32 bytes; 0 if it holds none |
 
 One entry of every kind, as a format vector the node's tests pin and the
 compiler's will have to reproduce: the facts `ONE`, `CONST(10^12)`,
 `COUNT(outputs)`, `SELFINDEX`, `VALUE(SELF)`, `CREATION(OUT 0)`,
 `SCRIPT(OUT 1, 7)`, `BOXID(SELF, 0)`, `REGLEN(IN 2, R4)`, `REGLONG(SELF, R4, 0)`,
 `REGWORD(OUT 1, R5, 3)`, `TOKENS(DATA 0)`, `TOKENID(SELF, 0, 0)`,
-`TOKENAMT(OUT 300, 254)` are
+`TOKENAMT(OUT 300, 254)`, `SIGNED` of the key id `00 01 .. 1f` and
+`SIGNEDBY(SELF, R5)` are
 
 ```
-5a4b4643 01 0e
+5a4b4643 01 10
 00
 01 000000e8d4a51000
 02 01
@@ -226,6 +229,8 @@ compiler's will have to reproduce: the facts `ONE`, `CONST(10^12)`,
 17 03 0000
 18 00 0000 00 00
 19 02 012c fe
+20 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
+21 00 0000 05
 ```
 
 Rules that make this safe to put on a consensus path. The first four are tested
@@ -256,6 +261,12 @@ of the vocabulary:
 - **No interpretation.** The descriptor is a list of lookups. It has no
   arithmetic, no branching and no reference from one entry to another. All
   logic lives in the relation.
+
+The two signature kinds are the one place a fact is not read from a box. A
+signature is not in the transaction it signs, so their answer comes from what
+the spend carries beside its proof (section 4.2), checked by the node before
+any fact is evaluated. They are still total: 0 where nothing is signed, and
+where a register names no key.
 
 Two limits are part of version 1 and would need a version 2 to move: at most
 255 facts, because the count is one byte, and a 32-byte quantity costs eight of
@@ -307,6 +318,10 @@ A spend of a version 4 or 5 box carries:
 - context extension variable 0: the rule bytes
 - context extension variable 1: the descriptor (new reservation)
 - the proof field: as version 3 or 2 respectively
+- where the descriptor has `SIGNED` or `SIGNEDBY` entries, one slot for each in
+  front of the proof, in the bytes that field deflates or names by digest:
+  `0x00`, or `0x01` then a 33 byte key and a 56 byte signature (phase 6 (b),
+  `ContractSignatures`)
 
 Both variables are inside `bytesToSign`, so they are covered by the transaction
 id. Neither depends on the transaction, so nothing is circular.
@@ -335,14 +350,20 @@ Built in phase 4 as `ModulusInterpreter.verifyContract` over
    one cost unit per 4 bytes. Refuse if it cannot fit under `maxBlockCost`:
    past `(maxBlockCost - PredicateBaseCost) * 4` bytes, 3960000 at the stock
    parameter, which is the bound an inflated proof already has.
-5. Evaluate each entry against the context: one integer per entry.
-6. Assemble `rule || cells`, column major, each fact repeated `2^num_vars`
+5. Take the signature slots off the front of what the spend carried, one for
+   each entry that asks who signed. Every slot that says signed must hold the
+   key its entry names and a signature of the transaction by it (section 6.4).
+   Added in phase 6 (b); for a descriptor with no such entry this step does
+   nothing.
+6. Evaluate each entry against the context: one integer per entry.
+7. Assemble `rule || cells`, column major, each fact repeated `2^num_vars`
    times as a big-endian i64.
-7. Call the verifier with the assembled statement and the proof. Charge
-   `PredicateBaseCost`, the proof bytes and the statement bytes.
+8. Call the verifier with the assembled statement and the proof. Charge
+   `PredicateBaseCost`, the proof bytes, the statement bytes and what each
+   signature cost to check.
 
-Steps 1 to 4 each refuse at `PredicateBaseCost` and before the verifier is
-consulted. Step 7 charges in full whichever way the verifier answers.
+Steps 1 to 5 each refuse at `PredicateBaseCost` and before the verifier is
+consulted. Step 8 charges in full whichever way the verifier answers.
 
 Storage rent keeps precedence exactly as today; nothing above runs for an
 empty-proof rent spend.
@@ -356,7 +377,7 @@ not to the trait or the library.
 
 ### 4.4 What a rule may be
 
-Three limits follow from step 6, and the compiler holds a rule to each `[E]`:
+Three limits follow from step 7, and the compiler holds a rule to each `[E]`:
 
 - **The trace is one row.** The node has one number per column and fills the
   column with it. A rule that recurses stands different values along the trace
@@ -525,6 +546,56 @@ admitted: one spelling, the one wallets and addresses write. And the 33 bytes
 need not be checked for being a point, because a script without a size field
 does not deserialize unless it parses, so no box holds one that is not. The
 key that is the group's identity does parse, and its box is anyone's.
+
+### 6.4 (b) as built
+
+Phase 6 (b) `[E]`, in both repositories. A descriptor entry asks whether a key
+signed the spending transaction and the answer is 1 or 0 in that entry's public
+column. The rule decides what it means: required, or required on one clause
+only, or any two of three by adding them.
+
+**How a key is named.** By 32 bytes: `Blake2b256` of its pay-to-public-key
+proposition, the 36 bytes of section 6.3 (a). `SIGNED` carries them in the
+descriptor. `SIGNEDBY` reads them from a register of a box, as a constant
+`Coll[Byte]` of exactly 32 bytes. This departs from the sketch in 6.1, which
+had the key's own 33 bytes, and is decision 14. A digest is what a `SCRIPT`
+fact yields for a box the key owns, so a rule says "paid to the key that
+signed" with one value, and it is what `REGWORD` reads, so a rule can hold a
+key in a register, compare it and carry it forward. Nothing reads 33 bytes.
+
+**Where the signature goes.** Not in the context extension, which is in the
+signed message. In front of the proof, inside the bytes the proof field
+deflates (version 4) or names by digest (version 5): one slot for each such
+entry, in entry order.
+
+```
+slot   0x00                          not signed
+       0x01, key 33, signature 56    a compressed key, and what sigma writes for
+                                     a proof of its discrete log over the
+                                     transaction's bytes to sign
+```
+
+So a version 5 input is still exactly a digest, and everything that finds a
+referenced proof by that shape is untouched. A descriptor that asks for no
+signature carries its proof alone, as before.
+
+**What the node checks.** For each slot that says signed: its entry names a
+key; the slot's key hashes to it; the 33 bytes are a point; and
+`ErgoInterpreter.verify` accepts the signature for that key's
+pay-to-public-key proposition over the transaction's bytes to sign. That is
+the call a pay-to-public-key input of the same transaction gets, so a
+signature a wallet makes for the transaction is one, and it costs what sigma
+says it costs. A slot that fails any of this refuses the spend before any
+proof is checked. A slot that is absent is 0 and costs nothing.
+
+**What a signature covers.** The whole transaction, as on Ergo, and so every
+contract input in it that names the key. There is no narrower message. A
+signer who signs a transaction others built has agreed to all of it.
+
+**The compiler's side.** `Zkfol.Context` writes the two kinds, `{:signed, key}`
+and `{:signed_by, box, register}`, and a rule binds one to a parameter like any
+other fact. `a_box_only_its_key_moves` is the smallest rule that wants one: 321
+bytes, a descriptor of 48 or 20, a proof of 1268.
 
 ## 7. State and self-recreation
 
@@ -1010,6 +1081,57 @@ Not checked: the wallet. Nothing was done to make the node's wallet aware of
 rule 312, and below the height it will pick its own change as an input and be
 refused `[A]`. Not checked on the testnet, whose configuration names no height.
 
+### 9.8 What was checked in phase 6 (b)
+
+All `[E]`, on the machine at the top of this document, OpenJDK 1.8.0_514.
+
+- **The key id**, against `ErgoTree.fromSigmaBoolean` and against the eight
+  words a `SCRIPT` fact yields for a box under that key; and the generator's,
+  which the compiler's vectors name, against the literal.
+- **The slot layout**, written out byte by byte and not only round-tripped;
+  every cut of one and of two refused; every flag but 0 and 1 refused.
+- **A stand-in verifier asked about exactly the right statement.** Through
+  `statefulValidity` with real signatures: 1 in the column for the named key's
+  signature of this transaction and 0 for none; two keys in two slots in all
+  four combinations; a key named by a register; one signature serving a key
+  asked for twice.
+- **Every slot that says signed and is not**, refused with the verifier never
+  asked: another key's good signature, the named key's bytes over another
+  key's signature, a signature of another transaction, one bit moved at each
+  of the 56 positions, bytes that are no point, a register that names no key,
+  two signatures each in the other's slot.
+- **A wallet's signature is one.** The 56 bytes a wallet writes to spend its
+  own input in the same transaction, copied into the slot, are accepted.
+- **Version 5**: the digest names slots and proof together, and the proof alone
+  does not answer it.
+- **Cost**: a signed spend costs the unsigned one plus exactly what the same
+  interpreter charges for that signature as a pay-to-public-key spend.
+- **The compiler's signed box, with its real proof.** Opens for the key's
+  signature as version 4 and as version 5; not unsigned; not for another key;
+  not one nanoERG short. And the register form: one proof serves whichever key
+  a box's `R4` names, with only that key's signature.
+- **Counts.** Every Modulus spec with the library, at Scala 2.12.20, 2.13.18
+  and 2.11.12: 294 passed, 0 failed, 5 cancelled. `ergoCore/test` whole, no
+  library, at each of the three: 390 passed, 0 failed, 17 cancelled, 2
+  ignored. That is 27 more than with row 72: the 26 properties of
+  `ContractSignatureSpec`, three of which want the library, and one more in
+  `ContextDescriptorSpec`. The node suite whole at 2.12.20: 819 passed, 0
+  failed, 2 ignored. The compiler: `mix test` 207 tests, 0 failures, the same
+  with `ZKFOL_PROVE=1`, dialyzer clean.
+- **Faults.** 21 single-line faults in the slots, the key id, the check, the
+  facts and the two kinds (`mutants.py N`). 21 made a property fail.
+- **A devnet**, rule 312 on and all three nodes reading contracts
+  (`docs/contracts-devnet-run.md` section 14): a box locked to a key made for
+  the run; refused unsigned, signed by another key, signed by its key for
+  another transaction, and signed but one nanoERG short; spent when signed, in
+  block 851; and the same under version 5, slot and proof beside the
+  transaction, in block 861, with the chain going on after. 27 checks, 27 as
+  expected.
+
+Not checked: a rule with a clause that is signed for and one that is not, with
+a real proof at 0. The stand-in verifier is asked about such statements here;
+the first real one is the escrow's.
+
 ## 10. Serialization and consensus changes this implies
 
 No Ergo serialization format changes.
@@ -1057,12 +1179,17 @@ Written with phase 6 (a):
 |---|---|---|---|
 | 72 | consensus | Rule 312 admits the 36-byte pay-to-public-key proposition by shape, from the height contracts are read from. Narrows row 61 | yes, where rule 312 is on and the height is named |
 
+Written with phase 6 (b):
+
+| # | Area | Divergence | Consensus-affecting |
+|---|---|---|---|
+| 73 | spend rule | Descriptor kinds `SIGNED` and `SIGNEDBY`, and a signature slot for each in front of the proof a contract spend carries, checked by the stock sigma verifier over `messageToSign`. Extends rows 63, 64 and 66 | yes, for contract boxes |
+
 Approved and not yet written. Each is written in the phase that builds it, and
 the numbers moved up by four when rows 68 to 71 were taken:
 
 | # | Area | Proposed divergence | Consensus-affecting |
 |---|---|---|---|
-| 73 | spend rule | Descriptor kind `SIGNED`, and a signature block in the proof field of the contract versions, verified by the stock sigma verifier over `messageToSign` | yes |
 | 74 | chain setting | `predicateVerifierId` moves when the compiler line does. A regenesis or a height-gated switch on the testnet | yes |
 | later | spend rule | A declared expiry for rules that need an upper bound on height, checked by the node and evicted by the mempool. Not needed by vesting | yes |
 
@@ -1164,7 +1291,7 @@ Each phase ends in a report and waits for approval. Sizes are my estimates.
 | 3 | compiler, testnet line | Context bindings on a relation; descriptor and rule bytes out of a new `Spend` variant; commitment under the `ZKFC` tag; unread-fact refusal; vectors for the node; a limb comparison in the library. **Built**, as `Zkfol.Context` and `Zkfol.Contract`. The comparison was already in the library as `mod/4` and none was added (sections 8.2 and 9.3) | none | estimated at about 300 lines and examples; came to 323 of library, 488 of examples and a 58 line vector script, and in this tree a 238 line test and its vectors |
 | 4 | node | Proposition versions 4 and 5, the procedure of section 4.3 in `ModulusInterpreter`, cost, `DIVERGENCE.md` rows 64 to 67, validation tests, real-proof tests. **Built**, and gated by height afterwards (decision 10, row 69) | yes | estimated at about 200 lines and tests; came to 184 lines of `ContractStatement` and about 150 added to three existing files, most of both comment, and about 940 of tests in four files |
 | 5 | both, devnet | Vesting end to end with the refusals of section 13. `ModulusTx` learns to build the shapes of section 8.3. **Run**: 80 of 81 checks, the one that failed being the chain after a version 5 block (decision 12) | none new | tooling and a run document; came to a 392 line script, a 100 line compiler script, 130 lines added to `ModulusTx` and the document |
-| 6 | node | Signatures as decided: (a) the rule 312 shape, then (b) `SIGNED`. **(a) built**, gated by the contract height (decision 13). (b) not started | yes | (a) estimated at about 50 lines and came to 62 in a new file, most of it comment, and 27 in three existing ones, with a 345 line spec; (b) about 150 |
+| 6 | node | Signatures as decided: (a) the rule 312 shape, then (b) `SIGNED`. **(a) built**, gated by the contract height (decision 13). **(b) built**, in both repositories (section 6.4, decision 14) | yes | (a) estimated at about 50 lines and came to 62 in a new file, most of it comment, and 27 in three existing ones, with a 345 line spec; (b) estimated at about 150 and came to 178 lines in a new file and about 190 added to three existing ones, much of both comment, with a 596 line spec, and in the compiler two clauses and an example |
 | 7 | both | Escrow: two parties, an arbiter or a timeout; uses `SIGNED`, tokens if wanted | maybe expiry | to be designed after 5 |
 | P | compiler | Port to the public line (section 11), independent of 2 to 7, must land before value | verifier id | spike first |
 
@@ -1268,4 +1395,22 @@ Put to the project owner with the first draft and answered on 2026-12-11 with
     the accessor already. The same question comes back with `SIGNED` in phase
     6 (b): while no network has named the height, everything the contract work
     changes about a verdict can wait behind it; once one has, each further
-    change needs a height of its own.
+    change needs a height of its own. The owner said to go on to phase 6 (b)
+    on 2026-12-12 without changing this, and it is taken as confirmed.
+14. **Three things about `SIGNED` that the approved sketch did not settle.
+    Chosen in phase 6 (b), for the owner to confirm.** Section 6.4 has each in
+    full.
+    (i) A key is named by the 32 byte digest of its pay-to-public-key
+    proposition, where the sketch had the key's own 33 bytes: so that it is
+    the value `SCRIPT` and `REGWORD` read, and a rule can relate who signed to
+    who is paid. The spender supplies the key itself with the signature.
+    (ii) The signature slots are carried with the proof, inside what a version
+    4 input deflates and what a version 5 input names by digest, where the
+    sketch had them "in the proof field, beside the proof": so that a version
+    5 input stays exactly a digest and nothing that finds a proof by that
+    shape has to change.
+    (iii) A slot that says signed must hold a good signature by the named key,
+    or the spend is refused before any proof is checked. The alternative, a
+    bad signature reading 0, is equally sound and was not taken.
+    Each is a format or a rule that freezes when the first contract box that
+    uses it exists. None is frozen yet: no network has named the height.

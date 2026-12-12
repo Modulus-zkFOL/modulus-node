@@ -89,6 +89,7 @@ as the binary artifact `org.scorexfoundation:sigma-state_2.12:6.0.6`.
 | 70 | C5 | latent defect | **A block that carries a proofs section stops the chain.** Found on a devnet, not fixed in this phase. Such a block's header commits to the section in `unparsedBytes` (row 16), and `Header.toSigma`, which is upstream's line and which no Modulus change had touched, hands a script context every header with `unparsedBytes` empty. sigma takes a header's id from its bytes, so that header has another id in the context than on the chain, and `ErgoLikeContext` requires the newest header's id to be the parent the next block names, and each older header to be the parent of the one before it. The constructor throws, and it is run for every input of every transaction (`ErgoTransaction.verifyInput`). So nothing validates in the block after one with a proofs section: the miner refuses its own emission transaction, has no transaction left, and builds no block. Reached by the first version 5 spend on the devnet: admitted, relayed with its proof, mined in block 1057 and taken by a second node, after which node 1 mined nothing for as long as it was watched and refused an ordinary wallet payment in the same words `[E]` (`docs/contracts-devnet-run.md` section 9). Not specific to contracts `[S]`: a version 2 spend writes the same header bytes, and `main` at `269376e` has the same conversion. Versions 1, 3 and 4 put no section in a block and do not reach it. The fix is one line and is row 71, on a branch of its own. | yes: liveness. A chain that mines one referenced proof stops at that block | [E] |
 | 71 | C5a | consensus fix | `Header.toSigma` hands a script context the header's own `unparsedBytes`, where upstream hands it none. **Closes row 70.** sigma takes a header's id from its bytes, so with them the header a context holds has the id the chain knows it by, `ErgoLikeContext`'s two requirements on the last headers hold again, and the block after one that carries a proofs section can be validated and built. One line. For a header with no unparsed bytes, which is every header of a chain that never mined a referenced proof, the call is byte for byte what it was. For a header that commits to a section, what a script reads from `CONTEXT.headers` changes: the id is the chain's and the unparsed bytes are there, where before the id was of a header nobody mined. No chain could have recorded the old reading, since no block followed such a header `[A]`. `ProofsHeaderContextSpec` holds it; on the line as it was, four of its five properties fail `[E]`. On the devnet that had stopped at block 1057, restarted with this jar: node 1 built 1058 at once; a node left on the old jar refused that block; a node emptied and restarted on this jar synced through 1057 and past it; a second proofs block was mined at 1134 and the chain went on, on both `[E]` (`docs/contracts-devnet-run.md` section 12). | yes: a chain that stopped at its first referenced proof now goes on. An unfixed node refuses the first block after one | [E] |
 | 72 | C6a | consensus | **Rule 312 admits a pay-to-public-key input, from the height a chain reads contracts from. Narrows row 61.** An input whose proposition is the 36 bytes a wallet writes for a public key, ErgoTree header `0x00`, then `0x08`, `0xcd` and a compressed group element (`PublicKeyProposition`), passes `txNonPredicateProposition` beside predicates and the protocol's own propositions. It is then spent as on Ergo: the sigma verifier, a Schnorr proof over the transaction, Ergo's cost. Matched by bytes, nothing parsed. sigma's two other spellings of the same proposition, with a size field or with the constant in the tree's table, stay refused, and so does every other script. Read from `ChainSettings.contractsFromHeight` through `publicKeyInputsAt`, **with no new setting**: unset is never, so merging this changes no verdict on any chain, and below the height such an input is refused in the words row 61 gave it. What changes where it is on: a box can be owned on a predicate-only chain. Before, a miner's reward could be spent only into boxes nobody could spend again, a wallet's own change among them, and a contract had nobody to pay. Row 61's "every user box is a predicate" no longer holds from the height; "zkFOL is the only language anything is written in" does, a key being a single sigma proposition with no script around it. It also takes these boxes out of row 61's unspendable class: an expired one is collectable for storage rent from the height. The group's identity is a key whose secret everybody knows, so its box is anyone's, which a predicate anyone can satisfy already was. Where it activates it is a fork from a node that lacks it or was not told the height: the first block that spends such a box splits them `[E]`. | yes, where a chain has rule 312 on and names the height | [E] |
+| 73 | C6b | spend rule | **A contract can ask who signed.** Descriptor kinds `0x20 SIGNED`, a key id of 32 bytes, and `0x21 SIGNEDBY`, a box and a register that holds one, evaluate to 1 if that key signed the spending transaction and to 0 if not. **Extends the format of row 63**, where `0x20` was reserved and refused; the other kinds are unchanged, and a descriptor without these two is byte for byte what it was. A key is known by `Blake2b256` of its pay-to-public-key proposition (`KeyId`), which is the value a `SCRIPT` fact yields for a box that key owns, so paying a key and requiring its signature name it alike, and a register can hold it where `REGWORD` reads it. **The signature travels with the proof**, because a context extension is inside the signed message and a signature of that message cannot be. What a version 4 spend deflates into its input, and what a version 5 spend names by digest in the proofs section, is one slot for each such entry, in entry order, and then the proof (`ContractSignatures`): `0x00` for unsigned, or `0x01`, a 33 byte key and a 56 byte signature. **Extends rows 64 and 66**: with n such entries the carried bytes have n slots in front, and with none nothing changes. Nothing that finds a referenced proof by its 32 byte digest changes (rows 44 and 48). In `ModulusInterpreter.verifyContract`, after the four checks of row 66 and before the facts are evaluated: the carried bytes must hold the slots, and every slot that says signed must be for the key its entry names, those bytes a group element, and the signature one `ErgoInterpreter.verify` accepts for that key's pay-to-public-key proposition over the transaction's bytes to sign. If not, the spend is refused at `PredicateBaseCost` and no proof is checked. An unsigned slot is no error and reads 0. Each signature checked adds what that verifier returns as its cost to the charge of row 67. Not gated on its own: the whole contract path is behind `contractsFromHeight` (row 69), which no network has named. | yes, for contract boxes, where a chain reads them | [E] |
 
 ## Phase 0 notes
 
@@ -486,4 +487,72 @@ the protocol's own.
 stays in row 61's unspendable class. Nothing in this tree writes one: the
 wallet, the address encoder and `ErgoTree.fromSigmaBoolean` all write the 36
 bytes `[E]`. A sender who built such a box by hand would lose it.
+
+## Contracts phase 6 (b) notes (2026-12-12)
+
+`C6b` is the second half of the design's phase 6. It is built in both
+repositories: the node here, and the compiler on zkFOL branch
+`claude/contract-signed` at `de5b78a`, which writes the two kinds and builds
+the vectors `signed-whole` and `signed-register`.
+
+**Where the build departs from the sketch that was approved.** The design said
+a descriptor entry names a key "33 bytes inline, or a register of a box", with
+the signature "in the proof field, beside the proof". Three things were settled
+in building it, each recorded as decision 14 of `docs/contracts-design.md` for
+the owner to confirm.
+
+- *A key is named by 32 bytes, the digest of its pay-to-public-key proposition.*
+  No fact can read 33 bytes, so a key held in a register as itself could be
+  signed for and never compared. As a digest it is what `SCRIPT` and `REGWORD`
+  already read, and the spender supplies the key itself in the slot.
+- *The slots are inside what carries the proof.* In the input's field as such,
+  a version 5 input would no longer be exactly its proof's digest, and four
+  places find a referenced proof by that shape alone (`BlockProofs.digestsNamedBy`
+  and its callers, `MempoolProof.unresolved`). Carried with the proof, none of
+  them changes.
+- *A slot that says signed must be, or the spend is refused.* The other reading,
+  that a bad signature is simply 0, would send a statement to the verifier for
+  every malformed slot and let one transaction carry many byte strings that all
+  mean "unsigned".
+
+**What a signature is.** Exactly what a wallet writes for a pay-to-public-key
+input of the same transaction, checked by the same code over the same message
+`[E]`. So existing signers work, and so a key holder who signs a transaction for
+any reason has signed for every entry of every contract input of it that names
+their key: there is no separate message for "I agree to this contract spend".
+That is Ergo's own meaning of a signature, which covers the whole transaction.
+A wallet that co-signs transactions built by others should show their inputs.
+
+**What a rule makes of it.** Nothing here says a signature is required. The fact
+is a 0 or a 1 in a public column and the rule decides: required on one clause
+and unread on another, or any two of three by a sum. Only the first of those is
+exercised, by the compiler's `a_box_only_its_key_moves`. The escrow of phase 7
+is the first rule with a clause that is signed for and one that is not.
+
+**Frozen once a contract box exists**, with the limits of the phase 4 notes: the
+slot's layout and the 56 byte signature, which is a discrete log proof and no
+other sigma proposition; the two kind codes; and the key id's definition.
+
+**Not read.** sigma's `Interpreter.verify` has a path that accepts a script
+without checking it when the activated script version is past what the
+interpreter supports and the tree's own version is too. A pay-to-public-key
+tree is version 0, so that path should not be reachable for a signature `[A]`:
+this is from memory of sigma's source, which was not read in this session, and
+it is the same exposure a pay-to-public-key input has under row 72.
+
+**What was run.** `ContractSignatureSpec`, 26 properties, and the descriptor
+spec with the two kinds in its pinned vector. Every Modulus spec with the
+native verifier at Scala 2.12.20, 2.13.18 and 2.11.12: 294 passed, 0 failed, 5
+cancelled each. `ergoCore/test` without the library at the same three: 390
+passed, 0 failed, 17 cancelled, 2 ignored each. The node suite at 2.12.20: 819
+passed, 0 failed, 2 ignored. Twenty-one faults, twenty-one caught. The
+compiler: 207 tests, 0 failures, with and without `ZKFOL_PROVE=1`. And a devnet
+with rule 312 on, three nodes all reading contracts: a box under a key refused
+four ways and spent when signed, as version 4 and as version 5, 27 checks and
+27 as expected `[E]` (`docs/contracts-devnet-run.md` section 14).
+
+**What a signature costs.** 403 units on that devnet: a refused spend that was
+signed and one nanoERG short was charged 10865, and the same spend unsigned
+10462 `[E]`. That is sigma's figure for a discrete log proof, returned by the
+call that checked it, and no constant of this tree.
 

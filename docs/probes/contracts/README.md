@@ -140,3 +140,20 @@ python3 docs/probes/contracts/mutants.py K
 The devnet run is `devnet/ownership-e2e.sh`, on configs made with
 `PREDICATE_ONLY_FROM=1`, described in `docs/contracts-devnet-run.md` section 13.
 
+## Phase 6 (b): who signed
+
+`mutants.py` carries group N: twenty-one faults in `ContractSignatures`, in
+where `ModulusInterpreter` checks a slot, in how `ContextFacts` answers a
+signature entry and in the two descriptor kinds. They run against
+`ContractSignatureSpec` and `ContextDescriptorSpec` and need no library:
+
+```sh
+python3 docs/probes/contracts/mutants.py N
+```
+
+The vectors `signed-whole` and `signed-register` come from
+`analysis/contract_vectors.exs` on zkFOL branch `claude/contract-signed`, with
+the five before them unchanged. The devnet run is `devnet/signed-e2e.sh`, with
+`devnet/owned.exs` as the compiler's half, described in
+`docs/contracts-devnet-run.md` section 14.
+

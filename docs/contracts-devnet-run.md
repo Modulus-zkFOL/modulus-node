@@ -485,3 +485,61 @@ fee, so the height was crossed with nothing to show for it. The rest of the
 script was tried on that devnet after the height and worked. The second run,
 with the script unchanged from start to end, is the one recorded.
 
+## 14. A box only its key moves
+
+Phase 6 (b), on branch `claude/contracts-phase-6b`. `[E]` throughout: one run of
+`devnet/signed-e2e.sh`, whose output is
+`docs/devnet-evidence/contracts-signed-run.txt`.
+
+Rule 312 on from height 1 and contracts read from height 1 on all three nodes
+(`PREDICATE_ONLY_FROM=1 CONTRACTS_FROM=1 CONTRACTS_NODES="1 2 3"`), so all three
+nodes agree about the height and none is left out to fork. The jar is
+`modulus-node-0.0.0-611-c70d4b7b-20261212-0043-SNAPSHOT.jar`, sha256
+`44556205698a0a9b...`, built at `c70d4b7`, the commit that adds the `SIGNED`
+fact (`DIVERGENCE.md` row 73). The compiler is zkFOL `claude/contract-signed` at
+`de5b78a`. Machine, JVM and verifier library as in section 2.
+
+The contract is `devnet/owned.exs`: the box's whole value to output 0, and the
+signature of one key. Rule 321 bytes, descriptor 48, proof 1268. The key was
+made for the run, and the descriptor names it by the 32 bytes
+`ModulusTx scripthash` prints for its address. Two boxes of 1 ERG were locked
+to it, one of version 4 and one of version 5, and each fee came from a box
+under another key.
+
+| The spend of the version 4 box | Compiler | Node 1 |
+|---|---|---|
+| unsigned, carrying the signed spend's proof | no derivation at its facts | 400, `Success((false,10462))`: the verifier was asked and said no |
+| signed by another key | the facts are the signed spend's, since they do not say who | 400, `Success((false,10000))`: refused before the proof was looked at |
+| signed by its key, the signature made for another transaction | (the same facts) | 400, `Success((false,10000))` |
+| signed by its key, one nanoERG short of the whole value | no derivation | 400, `Success((false,10865))` |
+| signed by its key | proved in 1.3 ms | admitted by node 2, in block 851; nodes 2 and 3 hold the box it made |
+
+| The spend of the version 5 box | Node |
+|---|---|
+| unsigned | 400, `Success((false,10462))` |
+| signed by another key | 400 |
+| signed by its key: the input is a 32 byte digest, and 1358 bytes travel beside the transaction, a slot of 90 and the proof | admitted by node 2, in block 861; nodes 2 and 3 hold the box it made; node 1 went on building blocks |
+
+27 checks, 27 as expected.
+
+What the costs say. 10462 is the charge for this contract's proof and
+statement, `10000 + ceil(1268 / 4) + ceil(577 / 4)`. 10000 alone is a spend
+refused before that work: a slot that said signed and was not. 10865 is 10462
+and 403, which is what sigma charged to check the one signature.
+
+The signed transaction is 1116 bytes. The spend that was signed and one
+nanoERG short is the one that shows both halves at once: the signature was
+good, so the node went on to the proof, and the proof was for another
+statement.
+
+What it does not show. A rule with a clause that needs no signature, spent
+down that clause with a real proof: the escrow of phase 7 is the first. A key
+named by a register, which the unit tests cover with the compiler's real proof
+and this run does not. A wallet: the signatures were made by the devnet tool
+from a secret it generated, and the node's wallet has no way to be asked for
+one except by signing an input of its own in the same transaction.
+
+Two runs on this devnet, and the first is not evidence: one check asked node 3
+for a box before node 3 had the block. The script was made to wait and run
+again from the start, on the same chain, and that run is the one recorded.
+
