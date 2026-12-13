@@ -91,13 +91,14 @@ object NativePredicateVerifier {
     * take bytes too, and are counted here as if they were room.
     *
     * The library reserves those columns before it reads them, from the two
-    * counts in the header and nothing else. A statement of forty-two bytes that
-    * declares a cube of `2^32` rows, or four billion columns, asks it for tens of
-    * gigabytes, and an allocation that fails in the library is not a refusal: it
-    * aborts the process, which here is the node. A box can be locked to the
-    * digest of any bytes, so whoever wants to can put such a statement in front
-    * of every node that validates their transaction. Measured, with the shapes
-    * that do it, in `docs/verifier-boundary.md` section 6.1.
+    * counts in the header and nothing else. A statement of forty-two bytes,
+    * forty-six at statement version 2, that declares a cube of `2^32` rows, or
+    * four billion columns, asks it for tens of gigabytes, and an allocation that
+    * fails in the library is not a refusal: it aborts the process, which here is
+    * the node. A box can be locked to the digest of any bytes, so whoever wants
+    * to can put such a statement in front of every node that validates their
+    * transaction. Measured, with the shapes that do it, in
+    * `docs/verifier-boundary.md` section 6.1.
     *
     * So the two counts are read here first, and a statement that does not carry
     * what it declares never reaches the library. '''No verdict changes.''' The

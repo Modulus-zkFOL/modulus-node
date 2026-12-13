@@ -38,7 +38,7 @@ import java.nio.charset.StandardCharsets
   * {{{
   *   offset  size  field
   *   0       4     "ZKFS"
-  *   4       1     0x01, the statement version
+  *   4       1     the statement version, 0x01 or 0x02
   *   5       4     num_vars: a public column has 2^num_vars cells
   *   9       4     num_cols
   *   13      4     num_public: how many public columns
@@ -50,6 +50,16 @@ import java.nio.charset.StandardCharsets
   * back needs `num_vars`, `num_public` and the width, and nothing between. What
   * lies between is the verifier's to parse, and it refuses a statement whose
   * sections do not end exactly where the cells begin.
+  *
+  * '''Two versions open with that header, and the node reads both alike.'''
+  * Version 1 is what zkFOL 0.5.0 writes and version 2 what zkFOL 0.7.0 writes.
+  * They differ between the header and the cells, where a lookup lost a field and
+  * permuted groups were added, and the node reads nothing there. Which of the
+  * two a chain's spends are written in is its verifier's to say: a verifier
+  * library reads one version, says which in the identity a chain names
+  * ([[PredicateVerifier.id]]), and answers no to a statement of the other. So a
+  * rule of the version the chain's verifier does not read gets as far as the
+  * verifier and is refused there. `DIVERGENCE.md` row 74.
   *
   * A fact fills its whole column because a contract's trace is one row: the
   * compiler declares it so and pads the column with the same value. A rule that
@@ -65,7 +75,9 @@ object ContractStatement {
 
   private val StatementMagic: Array[Byte] = "ZKFS".getBytes(StandardCharsets.US_ASCII)
 
-  private val StatementVersion: Byte = 1
+  /** The statement versions whose header is the one read here. */
+  private val FirstStatementVersion: Byte = 1
+  private val LastStatementVersion: Byte = 2
 
   private val WidthI64: Byte = 0
 
@@ -75,7 +87,7 @@ object ContractStatement {
   private val WidthOffset: Int = 17
   private val HeaderLength: Int = 18
 
-  /** Bytes one cell takes at the only width version 1 writes. */
+  /** Bytes one cell takes at the only width either version writes. */
   val CellBytes: Int = 8
 
   /** The widest cube the verifier reads. Read off `statement.rs`, which refuses
@@ -115,8 +127,8 @@ object ContractStatement {
 
   /**
     * The shape of `rule`, or `None` if these bytes do not open as a version 1
-    * statement of i64 cells, with a cube the verifier would read and as many
-    * public columns as some descriptor could fill. Total.
+    * or version 2 statement of i64 cells, with a cube the verifier would read
+    * and as many public columns as some descriptor could fill. Total.
     *
     * Both counts are unsigned on the wire and read here as signed, so one past
     * `Int.MaxValue` comes out negative and is refused with the rest. A rule with
@@ -125,7 +137,8 @@ object ContractStatement {
     */
   def shapeOf(rule: Array[Byte]): Option[Shape] =
     if (rule == null || rule.length < HeaderLength || !startsWithMagic(rule) ||
-        rule(StatementMagic.length) != StatementVersion || rule(WidthOffset) != WidthI64) {
+        rule(StatementMagic.length) < FirstStatementVersion ||
+        rule(StatementMagic.length) > LastStatementVersion || rule(WidthOffset) != WidthI64) {
       None
     } else {
       val numVars = ByteBuffer.wrap(rule, NumVarsOffset, 4).getInt

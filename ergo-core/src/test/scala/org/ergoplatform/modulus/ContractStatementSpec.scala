@@ -30,7 +30,7 @@ class ContractStatementSpec extends ErgoCorePropertyTest {
 
   /** The eighteen bytes a statement opens with, and `body` after them. */
   private def rule(numVars: Int, numPublic: Int, numCols: Int = 7, body: Array[Byte] = Array.emptyByteArray,
-                   magic: String = "ZKFS", version: Int = 1, width: Int = 0): Array[Byte] =
+                   magic: String = "ZKFS", version: Int = 2, width: Int = 0): Array[Byte] =
     magic.getBytes("US-ASCII") ++ Array(version.toByte) ++ u32(numVars) ++ u32(numCols) ++
       u32(numPublic) ++ Array(width.toByte) ++ body
 
@@ -103,31 +103,40 @@ class ContractStatementSpec extends ErgoCorePropertyTest {
   ///////////////////////////////////////////////////////////
 
   property("the shape is read at the header's fixed offsets, whatever follows") {
-    forAll(Gen.choose(1, 32), Gen.choose(1, 255), Gen.choose(Int.MinValue, Int.MaxValue), bytesGen) {
-      (numVars, numPublic, numCols, body) =>
-        ContractStatement.shapeOf(rule(numVars, numPublic, numCols, body)) shouldBe
-          Some(Shape(numVars, numPublic))
+    forAll(Gen.choose(1, 32), Gen.choose(1, 255), Gen.choose(Int.MinValue, Int.MaxValue), bytesGen,
+      Gen.oneOf(1, 2)) { (numVars, numPublic, numCols, body, version) =>
+      ContractStatement.shapeOf(rule(numVars, numPublic, numCols, body, version = version)) shouldBe
+        Some(Shape(numVars, numPublic))
     }
   }
 
-  property("the header is exactly these eighteen bytes") {
-    val bytes = Array[Byte]('Z', 'K', 'F', 'S', 1, 0, 0, 0, 3, 0, 0, 0, 61, 0, 0, 0, 55, 0)
-    ContractStatement.shapeOf(bytes) shouldBe Some(Shape(numVars = 3, numPublic = 55))
-    (0 until bytes.length).foreach { length =>
-      ContractStatement.shapeOf(bytes.take(length)) shouldBe None
+  property("the header is exactly these eighteen bytes, at either version") {
+    Seq[Byte](1, 2).foreach { version =>
+      val bytes = Array[Byte]('Z', 'K', 'F', 'S', version, 0, 0, 0, 3, 0, 0, 0, 61, 0, 0, 0, 55, 0)
+      ContractStatement.shapeOf(bytes) shouldBe Some(Shape(numVars = 3, numPublic = 55))
+      (0 until bytes.length).foreach { length =>
+        ContractStatement.shapeOf(bytes.take(length)) shouldBe None
+      }
     }
     ContractStatement.shapeOf(null) shouldBe None
   }
 
-  property("a rule that is not a version 1 statement of i64 cells has no shape") {
-    ContractStatement.shapeOf(rule(3, 1)) should not be None
+  property("a rule that is not a version 1 or version 2 statement of i64 cells has no shape") {
+    ContractStatement.shapeOf(rule(3, 1, version = 1)) shouldBe Some(Shape(3, 1))
+    ContractStatement.shapeOf(rule(3, 1, version = 2)) shouldBe Some(Shape(3, 1))
     ContractStatement.shapeOf(rule(3, 1, magic = "ZKFC")) shouldBe None // the descriptor's
     ContractStatement.shapeOf(rule(3, 1, magic = "zKFS")) shouldBe None
     ContractStatement.shapeOf(rule(3, 1, magic = "ZKFT")) shouldBe None
-    ContractStatement.shapeOf(rule(3, 1, version = 0)) shouldBe None
-    ContractStatement.shapeOf(rule(3, 1, version = 2)) shouldBe None
-    (1 to 255).foreach { width =>
-      ContractStatement.shapeOf(rule(3, 1, width = width)) shouldBe None
+    // Every other value of the version byte, the ones a signed read makes negative included.
+    (0 to 255).filterNot(v => v == 1 || v == 2).foreach { version =>
+      withClue(s"version $version: ") {
+        ContractStatement.shapeOf(rule(3, 1, version = version)) shouldBe None
+      }
+    }
+    Seq(1, 2).foreach { version =>
+      (1 to 255).foreach { width =>
+        ContractStatement.shapeOf(rule(3, 1, version = version, width = width)) shouldBe None
+      }
     }
   }
 
