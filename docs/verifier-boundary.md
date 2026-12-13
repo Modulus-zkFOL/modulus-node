@@ -692,6 +692,20 @@ test ends the JVM with `memory allocation of 17179869184 bytes failed` `[E]`
 still wanted. The library has other callers than this node, and the node's
 check is one more thing that must agree with the parser it stands in front of.
 
+**The same on the public line's library, 2026-12-13** `[E]`. Phase P of
+`docs/contracts-design.md` builds the library from zkFOL 0.7.0, which reads
+statement version 2 and says so in its id,
+`zkfol-statement-v2/zinc-plus-55bf115`. A version 2 statement has seven
+sections between the header and the cells where version 1 has six, so the
+crafted statements are forty-six bytes where they were forty-two. The probe
+now writes them in the version the library names. The result is the one above:
+of sixteen shapes the same four end the process, with the same allocation
+sizes, on that library and on the version 1 library run again beside it. The
+header is laid out alike in both versions, so `carriesItsCells` reads the same
+two counts at the same offsets and is unchanged, and
+`NativePredicateVerifierSpec` holds it to both. The library still wants the
+first fix on either line.
+
 ## 7. The Phase 4 blocker is not the language boundary
 
 Measured 2026-09-13 against zkFOL 0.5.0 (`a99ce40`), zinc-plus pin `66776a3`.

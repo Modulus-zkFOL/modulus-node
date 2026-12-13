@@ -90,6 +90,7 @@ as the binary artifact `org.scorexfoundation:sigma-state_2.12:6.0.6`.
 | 71 | C5a | consensus fix | `Header.toSigma` hands a script context the header's own `unparsedBytes`, where upstream hands it none. **Closes row 70.** sigma takes a header's id from its bytes, so with them the header a context holds has the id the chain knows it by, `ErgoLikeContext`'s two requirements on the last headers hold again, and the block after one that carries a proofs section can be validated and built. One line. For a header with no unparsed bytes, which is every header of a chain that never mined a referenced proof, the call is byte for byte what it was. For a header that commits to a section, what a script reads from `CONTEXT.headers` changes: the id is the chain's and the unparsed bytes are there, where before the id was of a header nobody mined. No chain could have recorded the old reading, since no block followed such a header `[A]`. `ProofsHeaderContextSpec` holds it; on the line as it was, four of its five properties fail `[E]`. On the devnet that had stopped at block 1057, restarted with this jar: node 1 built 1058 at once; a node left on the old jar refused that block; a node emptied and restarted on this jar synced through 1057 and past it; a second proofs block was mined at 1134 and the chain went on, on both `[E]` (`docs/contracts-devnet-run.md` section 12). | yes: a chain that stopped at its first referenced proof now goes on. An unfixed node refuses the first block after one | [E] |
 | 72 | C6a | consensus | **Rule 312 admits a pay-to-public-key input, from the height a chain reads contracts from. Narrows row 61.** An input whose proposition is the 36 bytes a wallet writes for a public key, ErgoTree header `0x00`, then `0x08`, `0xcd` and a compressed group element (`PublicKeyProposition`), passes `txNonPredicateProposition` beside predicates and the protocol's own propositions. It is then spent as on Ergo: the sigma verifier, a Schnorr proof over the transaction, Ergo's cost. Matched by bytes, nothing parsed. sigma's two other spellings of the same proposition, with a size field or with the constant in the tree's table, stay refused, and so does every other script. Read from `ChainSettings.contractsFromHeight` through `publicKeyInputsAt`, **with no new setting**: unset is never, so merging this changes no verdict on any chain, and below the height such an input is refused in the words row 61 gave it. What changes where it is on: a box can be owned on a predicate-only chain. Before, a miner's reward could be spent only into boxes nobody could spend again, a wallet's own change among them, and a contract had nobody to pay. Row 61's "every user box is a predicate" no longer holds from the height; "zkFOL is the only language anything is written in" does, a key being a single sigma proposition with no script around it. It also takes these boxes out of row 61's unspendable class: an expired one is collectable for storage rent from the height. The group's identity is a key whose secret everybody knows, so its box is anyone's, which a predicate anyone can satisfy already was. Where it activates it is a fork from a node that lacks it or was not told the height: the first block that spends such a box splits them `[E]`. | yes, where a chain has rule 312 on and names the height | [E] |
 | 73 | C6b | spend rule | **A contract can ask who signed.** Descriptor kinds `0x20 SIGNED`, a key id of 32 bytes, and `0x21 SIGNEDBY`, a box and a register that holds one, evaluate to 1 if that key signed the spending transaction and to 0 if not. **Extends the format of row 63**, where `0x20` was reserved and refused; the other kinds are unchanged, and a descriptor without these two is byte for byte what it was. A key is known by `Blake2b256` of its pay-to-public-key proposition (`KeyId`), which is the value a `SCRIPT` fact yields for a box that key owns, so paying a key and requiring its signature name it alike, and a register can hold it where `REGWORD` reads it. **The signature travels with the proof**, because a context extension is inside the signed message and a signature of that message cannot be. What a version 4 spend deflates into its input, and what a version 5 spend names by digest in the proofs section, is one slot for each such entry, in entry order, and then the proof (`ContractSignatures`): `0x00` for unsigned, or `0x01`, a 33 byte key and a 56 byte signature. **Extends rows 64 and 66**: with n such entries the carried bytes have n slots in front, and with none nothing changes. Nothing that finds a referenced proof by its 32 byte digest changes (rows 44 and 48). In `ModulusInterpreter.verifyContract`, after the four checks of row 66 and before the facts are evaluated: the carried bytes must hold the slots, and every slot that says signed must be for the key its entry names, those bytes a group element, and the signature one `ErgoInterpreter.verify` accepts for that key's pay-to-public-key proposition over the transaction's bytes to sign. If not, the spend is refused at `PredicateBaseCost` and no proof is checked. An unsigned slot is no error and reads 0. Each signature checked adds what that verifier returns as its cost to the charge of row 67. Not gated on its own: the whole contract path is behind `contractsFromHeight` (row 69), which no network has named. | yes, for contract boxes, where a chain reads them | [E] |
+| 74 | CP | spend rule | **A contract's rule may be a version 1 or a version 2 statement. Widens row 66.** `ContractStatement.shapeOf` took a rule only if the byte after `ZKFS` was 1. It takes 1 or 2 and refuses every other value. Version 2 is what zkFOL 0.7.0 writes, the public compiler line: between the header and the cells a lookup lost its chunk width and a section of permuted groups was added, and the eighteen bytes of header are laid out as they were `[S]` (`Zkfol.Uair.Wire` on both lines). Those eighteen bytes are all the node reads of a rule, so nothing else of rows 66 and 67 moves: the offsets, the bounds, the assembly, the charge. **Which version a chain's spends are written in is decided by the verifier it names.** A verifier library reads one version, checks it before anything else it parses, and writes it into its id from the same constant `[S]` (`statement.rs` on both lines: `zkfol-statement-v1/zinc-plus-66776a3` and `zkfol-statement-v2/zinc-plus-55bf115`). Rows 10 and 38 hold a node to the id its chain names. Run both ways: the version 1 library answered 0 to thirteen real version 2 statements with their proofs, and the version 2 library answered 0 to five real version 1 ones `[E]`. So on a chain whose verifier reads version 1, a version 2 rule was refused by the node at `PredicateBaseCost` and is now refused by the verifier at the charge of row 67, and the reverse on a chain whose verifier reads version 2. **No transaction changes from valid to invalid or back on any chain** `[A]`: that rests on each library refusing the other version, which was read and run and is the library's to keep. What the row makes possible is a chain that names the library built from zkFOL `claude/public-line`: there a version 2 contract spend opens, which no node could do before. Such a chain is another chain than one that names the version 1 library. Nothing here moves a chain from one to the other, and `testnet.conf` still names version 1. Boxes of versions 1 to 3 are untouched: the node never read their statement (`ModulusStatement`), so its version was always the verifier's alone. The guard of row 68 reads the same two counts at the same offsets in both versions and is unchanged; a crafted statement is forty-six bytes at version 2, and the same four shapes of sixteen abort the version 2 library `[E]`. | no, on any chain as it is configured. A chain that names a version 2 verifier is a different chain from one that names version 1 | [E] |
 
 ## Phase 0 notes
 
@@ -613,3 +614,77 @@ right key; it does now (`docs/probes/contracts/README.md`).
 
 **Not run:** the testnet, CI, the wallet suite, the container suites, a
 reorganisation, tokens in an escrow box.
+
+## Contracts phase P notes (2026-12-13)
+
+**Row 74, and why it is written the way it is.** The port of
+`docs/contracts-design.md` section 11 needed the node to read what the public
+compiler line writes. That is a statement whose fifth byte is 2 and whose first
+eighteen bytes are otherwise laid out as before. Two changes of one line each
+would do it: move the version the contract path accepts from 1 to 2, or let it
+accept both. The second is what is built (decision 16 there), because with the
+first a node built from this branch refuses every contract spend on a chain
+whose verifier reads version 1, which is the testnet as configured, and nothing
+says so until a contract height is named there. With both read, which version a
+chain uses is decided where it was already decided for boxes of versions 1 to
+3: by the verifier the chain names.
+
+**What the row leans on.** That each library refuses the other version. Read
+`[S]`: `parse` in `statement.rs` on both lines checks the magic and then the
+version, and returns nothing if either is wrong, before it reserves or reads
+anything else; the id each library reports is formatted from that same
+constant. Run `[E]`: thirteen real version 2 statements with their proofs put
+to the version 1 library, thirteen answers of 0; five real version 1 ones put
+to the version 2 library, five of 0; and through the node's own validation, a
+real version 1 spend refused by the version 2 library at the full charge of
+row 67 (`ContractValidationSpec`).
+
+**What did not change.** Under the four `src/main` trees, from `4eb0774`, the
+last commit of phase 7, to `85e362b`, the difference is two files: in
+`ContractStatement` two constants and a comparison of two lines, four lines
+that execute, and comment; in `NativePredicateVerifier` comment only `[E]`. At
+the commit that makes that change and no other, `f0061f9`, with the version 1
+library and the vectors phase 7 left: 306 passed, 0 failed, 5 cancelled, which
+is phase 7's count `[E]`. `testnet.conf` is untouched and names
+`zkfol-native:zkfol-statement-v1/zinc-plus-66776a3`.
+
+**What moved with the vectors.** The tests and vectors of this tree are the
+public line's from here on: zkFOL `claude/public-line` at `38cca7b`, library id
+`zkfol-statement-v2/zinc-plus-55bf115`. Every commitment is another one,
+because 0.7.0 compiles a rule to other bytes, so every contract address in the
+documents before this phase is an address of the version 1 line. One version 1
+vector is kept for the spec above.
+
+**Not a row: the compiler refuses a number of `2^62` or more.** Found by the
+port and fixed in the compiler, on both lines (zkFOL
+`claude/fix-statement-width`). The node writes any fact up to `2^63 - 1`; the
+released compiler proves at the cells a statement declares only under `2^62`,
+and until this phase it returned, for anything wider, a spend that no node
+accepts. It now refuses by the value. Nothing in the node changed for it, and
+no verdict did: the spends it used to return were refused then and would be
+refused now. What it means for a box is in the design, sections 3.2 and 16.4:
+an escrow whose timeout register holds `2^62` or more cannot be settled by
+anyone using the compiler as it is, the arbiter included, and can be by a
+prover that takes the trace at the narrow cells, which was shown `[E]`.
+
+**The backend the public line pins.** `[S]`, at `mariari/zinc-plus`
+`55bf115`: the projecting prime is drawn from the transcript, where `66776a3`
+fixed it. That is the reason the design gave for the port. The pin is the
+fork's: 51 commits there are on no branch of `NethermindEth/zinc-plus`, seven of
+them about soundness, and none was reviewed here. A chain gets that backend
+when it names that verifier, and no chain in this tree does.
+
+**What was run** `[E]`. Every Modulus spec with the public line's library and
+its thirteen real statements, at Scala 2.12.20, 2.13.18 and 2.11.12: 314
+passed, 0 failed, 0 cancelled each. `ergoCore/test` without a library at the
+same three: 399 passed, 0 failed, 23 cancelled, 2 ignored each. The node suite
+at 2.12.20: 819 passed, 0 failed, 2 ignored. All 133 faults of `mutants.py`,
+the six on the version check among them, five of those new: 133 caught. The compiler on the public
+line: 234 examples, 0 failures, with and without `ZKFOL_PROVE=1`; its Rust
+tests, 9 passed. And the four devnet runs of phases 5 to 7 again, on chains
+that name the version 2 verifier: 81, 34, 27 and 76 checks, every one as
+expected (`docs/contracts-devnet-run.md` section 16).
+
+**Not run:** the testnet, CI, the wallet suite, the container suites, a
+reorganisation, a chain moving from one verifier to the other. The backend's
+changes between the two pins were not reviewed.

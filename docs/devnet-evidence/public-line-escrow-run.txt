@@ -1,0 +1,153 @@
+started 2026-12-13 02:13:08 UTC
+
+=== 0. the three, and the contract ===
+commitment d576a0ffdd5457595e715cbb1726a9403e2f10048e59ac8008434fcee70cf386 rule 8569 B descriptor 265 B
+rule 312      : predicateOnlyFromHeight = 1
+contracts     : contractsFromHeight = 1;contractsFromHeight = 1;contractsFromHeight = 1;
+the buyer     : 5tGHN6soBotyDgMP4oFWJG578Sa24TmKiqiVBgo6KS1jrp8JNB37   known by c9dd1dcd7f617f418a77ee9f11407b4419039b66dc782d768fbab7767f322865
+the seller    : 5tF8ri5mC16d9Jd2p1E9BBHfGsKwrvNvLNHjA6KeqLUV86HU33YQ   known by aae68a4ed8caca2411622c56fbc3d0442a2b667faa0288dbe7d4436782d49c48
+the arbiter   : 5tCofEjdX32STmGqSTpkYGHSyX4p2BnQ7jqFaCJnZg6W6QQuVexe   known by cac25617a8423e8b062f7714df6b12c256612e7098ad679b8a0e362ea1378879
+every escrow  : 8gc39XRBHt6m7E2dUnX3fzCwLECchvNWWrkGYietBiWoaQG28ebR6yyB   (version 4)
+                8gc39XT834LD95TJhvLdNtnZLBXDUqV8EWT7RWHxHxfVUPv2X9CnRmTP   (version 5)
+
+=== 1. lock five boxes, from the miner's reward ===
+funding transaction: 4f4b63b5f590a1ee3b7a129da2e24ac5c8fc5fd071f40b9f1feffcc759c429be
+E1  19cd9eed5db657b723407a941b2747f5ad2025e10db5ddb2e6b452c9dd852a23  1000000000 nanoERG  0822bc04...  timeout 1101e2a70c
+E2  b0b9fb0f53c8762df8765698db3476d2ea68465d48f666fe9b96e7664a010293  1100000000 nanoERG  0822bc04...  timeout 1101e2a70c
+E3  0c878bf233ee26a6583b4138f69c04d70cde84b7fd455c7cc44b76e76dedb837  1200000000 nanoERG  0822bc04...  timeout 1101e2a70c
+E4  56ab78c2da1dd8fbf8d404d9edd3cbfb9a7a2a19b9fe06446eb42e4b11f13790  1300000000 nanoERG  0822bc04...  timeout 11018211
+E5  55a9e7a28ed35f5734bb354ce82ecb6fb8e5c1c6347716d0ca6c0051c0423de3  1400000000 nanoERG  0822bc05...  timeout 1101e2a70c
+CHECK ok    the five boxes are under one script but for the version byte: 1
+CHECK ok    a box's registers name the three by their key ids: 0e20c9dd1dcd7f617f418a77ee9f11407b4419039b66dc782d768fbab7767f322865 0e20aae68a4ed8caca2411622c56fbc3d0442a2b667faa0288dbe7d4436782d49c48 0e20cac25617a8423e8b062f7714df6b12c256612e7098ad679b8a0e362ea1378879
+
+=== 2. the buyer, before the timeout of E4, which is height 1089 ===
+commitment d576a0ffdd5457595e715cbb1726a9403e2f10048e59ac8008434fcee70cf386 rule 8569 B descriptor 265 B proof 59816 B, proved in 19.7 ms
+reclaimed: transaction of 18203 bytes
+CHECK ok    dated at the timeout and sent at height 855: node: 400
+      node said: Malformed transaction: Transaction outputs should have creationHeight not exceeding block height.  1089 <= 868 is not true, output id: bc10651af7718475a3d5da517ad043d6be91bae215c61614312039f398d22135: output ErgoBox(691647e4301f5a30fb6911989165b45dc9
+CHECK ok    the buyer alone to the buyer, dated 855: compiler: no derivation
+CHECK ok    the buyer alone to the buyer, dated 855: node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. fc089055a8484a0f3699dc67c6eed8f63a31b9b9c39db18f75522593028ba841: #0 => Success((false,28268))
+CHECK ok    E4 is still unspent: 200
+
+=== 3. the release the buyer signs ===
+commitment d576a0ffdd5457595e715cbb1726a9403e2f10048e59ac8008434fcee70cf386 rule 8569 B descriptor 265 B proof 59816 B, proved in 16.3 ms
+released: transaction of 18230 bytes
+its facts: 1,1,0,0,863,100849,1000000000,1000000000,3386711501,2137096001,2323115679,289438532,419666790,3698863478,2411378550,2133993573,2867235406,3637168676,291646550,4223914052,707487359,2852292827,3889447783,2194971720,432905965,1572231095,591428244,455559157,2904565217,230022578,3870577353,3716491811,2867235406,3637168676,291646550,4223914052,707487359,2852292827,3889447783,2194971720,432905965,1572231095,591428244,455559157,2904565217,230022578,3870577353,3716491811
+
+=== 4. what E1 is refused for, while it is unspent ===
+CHECK ok    nobody signs: compiler: no derivation
+CHECK ok    nobody signs: node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 6393b7fc1b10e081cb8f06b3d0b00f0e2ef1c898514d51ffce4b113d20c72106: #0 => Success((false,27865))
+CHECK ok    the seller signs a release to the seller: compiler: no derivation
+CHECK ok    the seller signs a release to the seller: node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 6393b7fc1b10e081cb8f06b3d0b00f0e2ef1c898514d51ffce4b113d20c72106: #0 => Success((false,28268))
+CHECK ok    the buyer signs a payment to a key the box does not name: compiler: no derivation
+CHECK ok    the buyer signs a payment to a key the box does not name: node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 311fbda73b4bdad3f14eea7a0395bcaed92fa83c98eafae3cbfacdf5f2c96ffe: #0 => Success((false,28268))
+CHECK ok    all three sign a payment to that key: compiler: no derivation
+CHECK ok    all three sign a payment to that key: node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 311fbda73b4bdad3f14eea7a0395bcaed92fa83c98eafae3cbfacdf5f2c96ffe: #0 => Success((false,29074))
+CHECK ok    the buyer signs a release one nanoERG short: compiler: no derivation
+CHECK ok    the buyer signs a release one nanoERG short: node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 774fa8f1fdb0c0df661590fc09008a207026cb2c8b5c0cf00b1db1b16f552ded: #0 => Success((false,28268))
+CHECK ok    the buyer signs a release that carries no id: compiler: no derivation
+CHECK ok    the buyer signs a release that carries no id: node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. c587e928ef17f6d843386da664fb3338b68027c72cc1eac4a9d28192e24f22b7: #0 => Success((false,28268))
+CHECK ok    the buyer signs a release that carries another box's id: compiler: no derivation
+CHECK ok    the buyer signs a release that carries another box's id: node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 79ef932f274ea078fe7c7cd5eec9aff7cc8ca9c9e6f8d1bdbfb30422ff62b94e: #0 => Success((false,28268))
+CHECK ok    the buyer signs a payment to the buyer, long before the timeout: compiler: no derivation
+CHECK ok    the buyer signs a payment to the buyer, long before the timeout: node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. fb45873f5023a6f489c33b590662dea822ccee8e4581ab8d2ea0b8ca9cf4a76a: #0 => Success((false,28268))
+CHECK ok    a stranger in the buyer's slot: the facts are the buyer's release, since they do not say who: 1,1,0,0,863,100849,1000000000,1000000000,3386711501,2137096001,2323115679,289438532,419666790,3698863478,2411378550,2133993573,2867235406,3637168676,291646550,4223914052,707487359,2852292827,3889447783,2194971720,432905965,1572231095,591428244,455559157,2904565217,230022578,3870577353,3716491811,2867235406,3637168676,291646550,4223914052,707487359,2852292827,3889447783,2194971720,432905965,1572231095,591428244,455559157,2904565217,230022578,3870577353,3716491811
+CHECK ok    a stranger in the buyer's slot: node: 400
+CHECK ok    refused before the proof was looked at: the base cost alone: yes
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 6393b7fc1b10e081cb8f06b3d0b00f0e2ef1c898514d51ffce4b113d20c72106: #0 => Success((false,10000))
+CHECK ok    the buyer's signature in the arbiter's slot: those facts say the arbiter signed, and the compiler: PROVED
+CHECK ok    the buyer's signature in the arbiter's slot, with that proof: node: 400
+CHECK ok    refused before the proof was looked at: the base cost alone: yes
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 6393b7fc1b10e081cb8f06b3d0b00f0e2ef1c898514d51ffce4b113d20c72106: #0 => Success((false,10000))
+CHECK ok    the buyer's signature of another transaction: node: 400
+CHECK ok    refused before the proof was looked at: the base cost alone: yes
+CHECK ok    after every refusal, E1 is still unspent: 200
+
+=== 5. released by the buyer ===
+sent to node 2, which does not mine:
+CHECK ok    released, admitted: 200
+CHECK ok    released, mined by node 1: 404
+released: in block 927
+CHECK ok    released, node 2 took the block: the spent box is gone there: 404
+CHECK ok    released, node 2 holds the box it made: 200
+CHECK ok    node 3 holds the payment as well: 200
+CHECK ok    released: the payment holds the whole value: 1000000000
+CHECK ok    released: it is under the payee's key: 0008cd03414b5264656e3d515abc35bbc122677a355bd67e6dfe81b8b6aaab32b86d551f
+CHECK ok    released: it carries the id of the box it answers to: 0e2019cd9eed5db657b723407a941b2747f5ad2025e10db5ddb2e6b452c9dd852a23
+
+=== 6. released by the arbiter ===
+commitment d576a0ffdd5457595e715cbb1726a9403e2f10048e59ac8008434fcee70cf386 rule 8569 B descriptor 265 B proof 59816 B, proved in 16.4 ms
+arbitrated: transaction of 18234 bytes
+CHECK ok    arbitrated, admitted: 200
+CHECK ok    arbitrated, mined by node 1: 404
+arbitrated: in block 948
+CHECK ok    arbitrated, node 2 took the block: the spent box is gone there: 404
+CHECK ok    arbitrated, node 2 holds the box it made: 200
+CHECK ok    released by the arbiter: the payment holds the whole value: 1100000000
+CHECK ok    released by the arbiter: it is under the payee's key: 0008cd03414b5264656e3d515abc35bbc122677a355bd67e6dfe81b8b6aaab32b86d551f
+CHECK ok    released by the arbiter: it carries the id of the box it answers to: 0e20b0b9fb0f53c8762df8765698db3476d2ea68465d48f666fe9b96e7664a010293
+
+=== 7. refunded by the seller ===
+commitment d576a0ffdd5457595e715cbb1726a9403e2f10048e59ac8008434fcee70cf386 rule 8569 B descriptor 265 B proof 59816 B, proved in 35.3 ms
+refunded: transaction of 18235 bytes
+CHECK ok    refunded, admitted: 200
+CHECK ok    refunded, mined by node 1: 404
+refunded: in block 962
+CHECK ok    refunded, node 2 took the block: the spent box is gone there: 404
+CHECK ok    refunded, node 2 holds the box it made: 200
+CHECK ok    refunded by the seller: the payment holds the whole value: 1200000000
+CHECK ok    refunded by the seller: it is under the payee's key: 0008cd03d84e55c65fd8f1804b8adb052e78451c3c5be258728ead58c72da9525be7cfe9
+CHECK ok    refunded by the seller: it carries the id of the box it answers to: 0e200c878bf233ee26a6583b4138f69c04d70cde84b7fd455c7cc44b76e76dedb837
+
+=== 8. under version 5, refunded by the arbiter: signature and proof beside the transaction ===
+commitment d576a0ffdd5457595e715cbb1726a9403e2f10048e59ac8008434fcee70cf386 rule 8569 B descriptor 265 B proof 59816 B, proved in 17.4 ms
+fifth: transaction of 9237 bytes
+the input carries 32 bytes, a digest; beside the transaction: [59908] bytes: two empty slots, one of 90, and the proof
+CHECK ok    version 5 unsigned, node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 29eaeaa63688f448c931e9ca48b22d73ceee80467335766fe77cc015a266a65f: #0 => Success((false,27865))
+CHECK ok    fifth, admitted: 200
+CHECK ok    fifth, mined by node 1: 404
+fifth: in block 984
+CHECK ok    fifth, node 2 took the block: the spent box is gone there: 404
+CHECK ok    fifth, node 2 holds the box it made: 200
+CHECK ok    node 3 holds the payment as well: 200
+CHECK ok    refunded by the arbiter: the payment holds the whole value: 1400000000
+CHECK ok    refunded by the arbiter: it is under the payee's key: 0008cd03d84e55c65fd8f1804b8adb052e78451c3c5be258728ead58c72da9525be7cfe9
+CHECK ok    refunded by the arbiter: it carries the id of the box it answers to: 0e2055a9e7a28ed35f5734bb354ce82ecb6fb8e5c1c6347716d0ca6c0051c0423de3
+CHECK ok    the chain goes on after that block's proofs section: yes
+
+=== 9. at the timeout, the buyer takes E4 back ===
+node 2 is at 1004; waiting for it to reach 1089
+the transaction refused in step 2, unchanged:
+CHECK ok    reclaimed, admitted: 200
+CHECK ok    reclaimed, mined by node 1: 404
+reclaimed: in block 1096
+CHECK ok    reclaimed, node 2 took the block: the spent box is gone there: 404
+CHECK ok    reclaimed, node 2 holds the box it made: 200
+CHECK ok    the block it is in is not before the timeout: yes
+CHECK ok    taken back: the payment holds the whole value: 1300000000
+CHECK ok    taken back: it is under the payee's key: 0008cd03d84e55c65fd8f1804b8adb052e78451c3c5be258728ead58c72da9525be7cfe9
+CHECK ok    taken back: it carries the id of the box it answers to: 0e2056ab78c2da1dd8fbf8d404d9edd3cbfb9a7a2a19b9fe06446eb42e4b11f13790
+
+=== 10. the three nodes ===
+node1: full height 1109 best full block bc0a91b0ab2c31ce
+node2: full height 1097 best full block 5f4cea1073421e9e
+node3: full height 1097 best full block 5f4cea1073421e9e
+CHECK ok    nodes 2 and 3 have node 1's block at 927: 1e61833f8430b61a3cdce99cf3ceebe928712165a5edf838e7050461a951e4ea 1e61833f8430b61a3cdce99cf3ceebe928712165a5edf838e7050461a951e4ea
+CHECK ok    nodes 2 and 3 have node 1's block at 948: 7197511a9d1a7c7b1af23be9afa7fae20e8f64ef87889c7b6d56f3e56f1185ae 7197511a9d1a7c7b1af23be9afa7fae20e8f64ef87889c7b6d56f3e56f1185ae
+CHECK ok    nodes 2 and 3 have node 1's block at 962: 46a21a623f2261405e58ec1d3fc9c9ac3954b3fbedd8a3cd249d86b045eb813b 46a21a623f2261405e58ec1d3fc9c9ac3954b3fbedd8a3cd249d86b045eb813b
+CHECK ok    nodes 2 and 3 have node 1's block at 984: 14622b94058ae3cb6b86ca424492fdf296f1d3cc7b0686c30dd7b4d608167271 14622b94058ae3cb6b86ca424492fdf296f1d3cc7b0686c30dd7b4d608167271
+CHECK ok    nodes 2 and 3 have node 1's block at 1096: e8fee3419250339e375807019ee887bcdbfd5075ef09609c5baa422d88a1612a e8fee3419250339e375807019ee887bcdbfd5075ef09609c5baa422d88a1612a
+
+=== SUMMARY ===
+blocks: released 927, by the arbiter 948, refunded 962, version 5 984, taken back 1096 (timeout 1089)
+checks that did not match: 0

@@ -631,3 +631,169 @@ to reach the timeout and then sent the take-back to node 2, which was six
 blocks behind and refused it, correctly, as dated past its next block. The
 script was made to wait for the node it sends to and run again from the start,
 with new keys and new boxes on the same chain. That run is the one recorded.
+
+## 16. The four runs again, on the public compiler line
+
+Phase P, on branch `claude/contracts-public-line`. `[E]` throughout: one run
+each of the four scripts of sections 3, 13, 14 and 15, unchanged but for
+`devnet/owned.exs` (below), on three fresh chains. Their outputs are
+`docs/devnet-evidence/public-line-vesting-run.txt`,
+`public-line-ownership-run.txt`, `public-line-signed-run.txt` and
+`public-line-escrow-run.txt`.
+
+| | |
+|---|---|
+| Machine | as section 2 |
+| Node | the jar is `modulus-node-0.0.0-619-85e362bf-SNAPSHOT.jar`, sha256 `39232b2da460d756...`, built by `sbt "++2.12.20" assembly` at `85e362b`, the commit that moves this tree's vectors to the public line. The commit before it, `f0061f9`, is the one that changes what the node reads (`DIVERGENCE.md` row 74). Later commits of the branch change no file under any `src/` |
+| JVM | OpenJDK 1.8.0_514, `-Xmx2G` a node |
+| Compiler | `Modulus-zkFOL/zkFOL` branch `claude/public-line` at `38cca7b`, which is zkFOL 0.7.0 with the testnet line's node-facing pieces and the contract work carried onto it. Elixir 1.18.4 on OTP 25 |
+| Verifier | `libzkfol_zinc_plus.so` built from that commit with rustc 1.91.0, release, sha256 `68a9d699fadf9aca...`. It registers as `zkfol-native:zkfol-statement-v2/zinc-plus-55bf115`, and every chain here names that id. Each node logged that the registered verifier matches `chainSettings.predicateVerifierId`. The compiler that made the proofs ran from a second checkout of the same commit, whose own build of the library has another sha256, as `bin/build-verifier.sh` says two builds do |
+
+What is different from the runs above is the line and nothing else: the rule
+bytes, and so every commitment and address, the sizes, and the charges. Every
+check is the check it was.
+
+### 16.1 Vesting
+
+Rule 312 off, `contractsFromHeight = 800` on nodes 1 and 2 and no such line on
+node 3, as in section 2. The contract is the one of section 4 for a
+beneficiary made for the run: rule 10585 bytes where it was 6345, descriptor
+293 as before, commitment `01926154...`.
+
+| Step | Seen |
+|---|---|
+| the first payment below height 800 | refused by nodes 1 and 2, twenty-one times over the last seven blocks before the gate |
+| the same transaction once the next block was 800 | admitted, mined in block 801 |
+| the second payment before its height | dated at the height it will be valid at, refused by Ergo's rule on creation heights; dated at the height it was built at, no derivation, and 400 with the other's proof, `(false,37568)` |
+| two identical boxes behind one payment | refused, `(false,37592)`; then the honest twin mined in block 844 |
+| the second payment got wrong five more ways at its height | each refused by the proof, `(false,37568)`; the proof of another transaction replayed, `(false,37592)` |
+| the second payment | block 909, the transaction refused before its height, unchanged |
+| the close before its height, and got wrong three ways at it | refused the same two ways before it, and by the proof at it, `(false,37568)` |
+| the close | block 1047 |
+| the version 5 box, to another script | no derivation; 400, `(false,37608)` |
+| the version 5 box, paying once | admitted by node 2 with 96321 bytes beside the transaction, mined in block 1075, and the chain went on |
+
+Node 2 has node 1's blocks at 801 and 1047. Node 3, never told the height,
+stopped at 800 and logged the refusal of block 801. The beneficiary's wallet
+holds the three payments, 2.3 ERG. 81 checks, 81 as expected. The run of
+section 1 had 80 of 81 on a tree without the header fix; this tree has it (row
+71), and the check that failed there, the chain going on after a block with a
+proofs section, is among the 81.
+
+| | Testnet line, section 10 | Public line, this run |
+|---|---|---|
+| rule | 6345 B | 10585 B |
+| proof, raw | 112873 to 113065 B | 96161 to 96321 B |
+| proof, deflated | 13702 to 14874 B | 19533 to 21083 B |
+| a version 4 transaction | 20627 to 21848 B | 30748 to 31013 B |
+| the version 5 transaction | 7004 B | 11244 B |
+| charge on a refusal by the proof | 40686 to 40734 | 37568 to 37608 |
+
+The charges are `10000 + ceil(proof / 4) + ceil(14105 / 4)`, the statement the
+node assembles being 14105 bytes on this line.
+
+### 16.2 A box somebody owns
+
+Rule 312 on from height 1 on every node, `contractsFromHeight = 800` on nodes 1
+and 2 and no such line on node 3, as in section 13. This run uses the compiler
+only for the vesting box whose fee a key pays.
+
+| Step | Seen |
+|---|---|
+| the wallet funds from the miner's reward | admitted: the reward's inputs are the protocol's own |
+| the wallet spends its own box below 800 | refused by nodes 1 and 2 as locked by ErgoScript, twenty-three times over the last eight blocks before the gate |
+| the same transaction once the next block was 800 | admitted, mined in block 801 |
+| a vesting payment whose fee input is unsigned, then signed by another key | each refused for the signature, `(false,403)` on input 1, and not by rule 312 |
+| the same with the fee input signed by its key | 31011 bytes, sent to node 2, mined in block 820; the payment is tagged and under the beneficiary's key, and the change is back under the fee key |
+| the beneficiary spends the payment | mined in block 833 |
+
+Node 2 has node 1's blocks at 801 and 833. Node 3, never told the height,
+stopped at 800 and logged the refusal of block 801. 34 checks, 34 as expected,
+the count of section 13.
+
+### 16.3 A box only its key moves
+
+Rule 312 on from height 1 and contracts read from height 1 on all three nodes,
+as in section 14. The contract is `devnet/owned.exs`, whose rule is written in
+the compiler's surface, and that surface changed between the lines: 0.5.0 opens
+a relation with `rel :owned do` and 0.7.0 with `rel do`. The script now puts the
+text together for the checkout it runs in. The rule is the same. On each line,
+run for the key whose secret is 1, the commitment it writes is the
+`signed-whole` vector's of that line `[E]`.
+
+For the owner made in this run: rule 325 bytes where it was 321, descriptor
+48, proof 1264, commitment `f5b04287...`.
+
+| A spend of the box | Compiler | Node 1 |
+|---|---|---|
+| unsigned | no derivation | 400 carrying the signed spend's proof, `(false,10462)` |
+| signed by another key | (the facts are the same, since they do not say who) | 400, `(false,10000)` |
+| signed by its key, for another transaction | | 400, `(false,10000)` |
+| signed, and one nanoERG short | no derivation | 400, `(false,10865)` |
+| signed by its key | proved | sent to node 2, mined in block 766: 1198 bytes |
+| version 5, unsigned, then signed by another key | | 400, `(false,10462)`; 400 |
+| version 5, signed by its key | proved | 32 bytes in the input and 1354 beside the transaction, a slot of 90 and the proof; mined in block 788, and the chain went on |
+
+Nodes 2 and 3 have node 1's blocks at 766 and 788. 27 checks, 27 as expected,
+the count of section 14. The charges are that section's: 10462 for this proof
+and statement, 403 more for a signature checked, 10000 for a slot that was not
+its party's.
+
+### 16.4 An escrow
+
+The same chain as 16.3, straight after it. The contract is
+`devnet/escrow.exs`: rule 8569 bytes where it was 6441, descriptor 265, proof
+59816 where it was 62917, commitment `d576a0ff...`, which is the one the unit
+tests' vectors carry on this line. Five boxes of 1.0 to 1.4 ERG as in section
+15, E4 with a timeout 240 blocks ahead, at height 1089.
+
+A settlement of E1 was refused the eleven ways of section 15's table, and by
+the same means: the compiler found no derivation for eight of them and node 1
+refused each for its proof, `(false,27865)` unsigned, `(false,28268)` with one
+good signature and `(false,29074)` with three; the three with a slot that was
+not its party's signature of the transaction were refused at `(false,10000)`,
+one of them carrying a proof the compiler did make for what its facts said.
+After all of them E1 was still unspent.
+
+| Settled | Signed by | Paid to | Block | Transaction |
+|---|---|---|---|---|
+| E1, 1.0 ERG | the buyer | the seller | 927 | 18230 bytes |
+| E2, 1.1 ERG | the arbiter | the seller | 948 | 18234 bytes |
+| E3, 1.2 ERG | the seller | the buyer | 962 | 18235 bytes |
+| E5, 1.4 ERG, version 5 | the arbiter | the buyer | 984 | 9237 bytes, and 59908 beside it |
+| E4, 1.3 ERG, timeout 1089 | the buyer | the buyer | 1096 | 18203 bytes |
+
+E4's take-back was built at height 855, dated at 1089, and node 1 refused it
+by Ergo's own rule: `Transaction outputs should have creationHeight not
+exceeding block height. 1089 <= 868 is not true`. Dated at the height it was
+built at it has no derivation, and node 1 refused it for its proof,
+`(false,28268)`. When node 2 had reached 1089 the first transaction was sent
+again unchanged, admitted, and mined in block 1096. Nodes 2 and 3 have node
+1's blocks at all five heights. 76 checks, 76 as expected, the count of
+section 15.
+
+| | Testnet line, section 15 | Public line, this run |
+|---|---|---|
+| rule | 6441 B | 8569 B |
+| proof, raw | 62917 B | 59816 B |
+| a version 4 settlement | 14005 to 14015 B | 18203 to 18235 B |
+| the version 5 settlement | 7109 B, and 63009 beside | 9237 B, and 59908 beside |
+| charge unsigned, and with one and three signatures | 28109, 28512, 29318 | 27865, 28268, 29074 |
+
+27865 is `10000 + ceil(59816 / 4) + ceil(11641 / 4)`.
+
+### 16.5 What these runs show, and what they do not
+
+They show the four scripts, as they were, passing every check they passed
+before, on a node that reads version 2 statements, with the library built from
+the public line named as each chain's verifier: 81, 34, 27 and 76 checks, and
+none that did not match.
+
+They do not show a chain moving from one line to the other, which nothing here
+does. They do not show a version 1 spend refused on a version 2 chain: the unit
+tests hold that with a real version 1 proof through the node's validation
+(`ContractValidationSpec`), and no devnet tried it. They do not show a number
+of `2^62` or more in a register, which the compiler refuses to build a spend
+for and the unit tests of both repositories cover (the design, sections 3.2
+and 16.4). And as before: no wallet built these, no reorganisation was tried,
+and the testnet was not touched.

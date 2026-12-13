@@ -1,0 +1,84 @@
+started 2026-12-13 01:58:08 UTC
+
+=== 0. the chain, the keys and the contract ===
+commitment 69f3dbba1182f546d59d962c6ae1dda29e036a096ab7a28db9e94e4fc06d99ff rule 10585 B descriptor 293 B
+rule 312           : predicateOnlyFromHeight = 1 on every node
+contracts and keys : from height 800 on nodes 1 and 2; node 3: contractsFromHeight is not set on this node
+the wallet, which is also the beneficiary : 5tFPCVyaLUXxJvTRWZeXBEXpkzfsDPtsbj5L88eRxQdktW7vpbuP
+a key for fees, made for this run         : 5tE2H1i7npXVDqLfWsEUuyTUSd83SQfjJiCuQTerLHVmqYKDhEeV
+vesting address                           : 8gc39XQMwfMnw8dPmsodMsYHAfBrH7UrEUFkb7i8xBB9aNCRhTMP2EDP
+
+=== 1. fund, from the miner's reward ===
+funding transaction: b8026271d39c91a656a686369eac3f22e5ee190a7f8be30b849d45831e34ec82
+X   4675fe3b770f43204e044eea03cf0d9f483b3f8579150f6397a4254c1305d096  1000000000 nanoERG, the wallet's own
+A   c251fa49ed51800100a100b08bd539d61f87cb1f937ebc20fd9c37d39cfe7ab1  1300000000 nanoERG, vesting from height 731
+F1  9183ebe1708d63a5bb04259bd014dfc63ffa9657c6cae6b27f85231d85800232  50000000 nanoERG, the fee key's
+CHECK ok    the reward's inputs were the protocol's own, so the rule let the wallet fund: 200
+CHECK ok    X is a pay-to-public-key box: 0008cd
+
+=== 2. the wallet spends its own box ===
+CHECK ok    the wallet signs a spend of X: 200
+node 1 is at 736, below 800: under rule 312 a public key is still ErgoScript
+CHECK ok    below the height, node 2 refuses it: 400
+CHECK ok    below the height, node 2 says it is locked by ErgoScript: yes
+CHECK ok    below the height, node 1 refuses it: 400
+CHECK ok    below the height, node 1 says it is locked by ErgoScript: yes
+      node said: Malformed transaction: Every input must be locked by a zkFOL predicate, except the propositions the protocol spends itself. 0665e41b4b55ac23186641380f43f9466d924d92a867b7dcac6c667a6e4576fc: #0 is locked by ErgoScript
+  refused 1 times with node 1's best block between 792 and 792
+  refused 2 times with node 1's best block between 793 and 793
+  refused 4 times with node 1's best block between 794 and 794
+  refused 3 times with node 1's best block between 795 and 795
+  refused 4 times with node 1's best block between 796 and 796
+  refused 3 times with node 1's best block between 797 and 797
+  refused 1 times with node 1's best block between 797 and 798
+  refused 5 times with node 1's best block between 798 and 798
+  admitted with node 1's best block between 799 and 799
+CHECK ok    never refused once the next block was 800: yes
+CHECK ok    not admitted before the next block was 800: yes
+CHECK ok    own, mined by node 1: 404
+own: in block 801
+CHECK ok    own, node 2 took the block: the spent box is gone there: 404
+CHECK ok    own, node 2 holds the box it made: 200
+CHECK ok    the first spend of an owned box is in a block at or after 800: yes
+
+=== 3. a contract spend whose fee a key pays ===
+commitment 69f3dbba1182f546d59d962c6ae1dda29e036a096ab7a28db9e94e4fc06d99ff rule 10585 B descriptor 293 B proof 96257 B raw, 19711 B deflated, proved in 12.3 ms
+CHECK ok    the fee input unsigned, node: 400
+CHECK ok    refused for the signature, not by the rule: no
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. bf0b024e5d33d6c8d490144d39eb2ed0233c3694cde36f5a3c595ab61d2aa4ad: #1 => Success((false,403))
+CHECK ok    the fee input signed by another key, node: 400
+CHECK ok    refused for the signature, not by the rule: no
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. bf0b024e5d33d6c8d490144d39eb2ed0233c3694cde36f5a3c595ab61d2aa4ad: #1 => Success((false,403))
+first: transaction of 31011 bytes, fee input signed by its key, sent to node 2
+CHECK ok    first, admitted: 200
+CHECK ok    first, mined by node 1: 404
+first: in block 820
+CHECK ok    first, node 2 took the block: the spent box is gone there: 404
+CHECK ok    first, node 2 holds the box it made: 200
+CHECK ok    remainder: 300000000
+CHECK ok    payment: 1000000000
+CHECK ok    payment is tagged with the box it came from: 0e20c251fa49ed51800100a100b08bd539d61f87cb1f937ebc20fd9c37d39cfe7ab1
+CHECK ok    payment is under the beneficiary's key: 0008cd0361db94db17805b25398abfdf85d7657c7b7b862ea10c11a9fa7c5070c758ce62
+CHECK ok    the change went back under the fee key: 0008cd02aea7bdccaf3052bd11c4e964937ee8200d7b54ac1587509f19db27eb9b200862
+
+=== 4. the beneficiary spends what the contract paid ===
+CHECK ok    the wallet signs a spend of the payment: 200
+CHECK ok    paid, admitted: 200
+CHECK ok    paid, mined by node 1: 404
+paid: in block 833
+CHECK ok    paid, node 2 took the block: the spent box is gone there: 404
+CHECK ok    paid, node 2 holds the box it made: 200
+
+=== 5. the three nodes ===
+node1: full height 841 headers 841 best full block 7f44d06391d7edaf
+node2: full height 833 headers 833 best full block e679777ac4fd9e0b
+node3: full height 800 headers 800 best full block fbabfa21471d7d91
+CHECK ok    node 2 has node 1's block at 801: d24190e9a84f2b0d15df009967c5efc17ac75566f780b790b80af685e6a6ada9
+CHECK ok    node 2 has node 1's block at 833: e679777ac4fd9e0b1ad3dc458137472d9b2a4ae8f13c223df76119dd0a2b02e7
+CHECK ok    node 3, never told the height, stops below the first spend of an owned box: 800
+the first spend of an owned box is in block 801. Node 3's log for that block:
+01:59:34.781 WARN  [ref-critical-dispatcher-7] o.e.n.state.UtxoState - Error while applying full block with header d24190e9a84f2b0d15df009967c5efc17ac75566f780b790b80af685e6a6ada9, reason: org.ergoplatform.validation.MalformedModifierError: Every input must be locked by a zkFOL predicate, except the propositions the protocol spends itself. 0665e41b4b55ac23186641380f43f9466d924d92a867b7dcac6c667a6e4576fc: #0 is locked
+
+=== SUMMARY ===
+blocks: the wallet's own box 801, the contract's payment 820, the beneficiary's spend of it 833
+checks that did not match: 0

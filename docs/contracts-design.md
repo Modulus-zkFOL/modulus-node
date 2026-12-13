@@ -18,9 +18,15 @@ from the same height (row 72, section 9.7, decision 13). Phase 6 (b) is the
 `SIGNED` fact: a contract can ask whether a key signed the transaction (row 73,
 sections 3.4, 4.2, 6.4 and 9.8, decision 14). Phase 7 is the escrow of section
 16: a rule, its tests and a devnet run, with nothing changed that a node
-accepts (section 9.9, decision 15). Sections 9.1 to 9.9 are measured on the
-code as built, the rest of section 9 on prototypes that ran outside both
-trees. The scripts behind both are in `docs/probes/contracts/`.
+accepts (section 9.9, decision 15). Phase P is the port to the public compiler
+line: zkFOL `claude/public-line` is 0.7.0 with the node-facing verifier and the
+contract work on it, and on branch `claude/contracts-public-line` the node
+reads the statement version that line writes beside the one it read before
+(row 74, sections 3.2, 9.10 and 11.1, decision 16). The tests and vectors of
+this tree are that line's from phase P on. No chain is moved by it: the
+testnet's configuration names the verifier it named. Sections 9.1 to 9.10 are
+measured on the code as built, the rest of section 9 on prototypes that ran
+outside both trees. The scripts behind both are in `docs/probes/contracts/`.
 
 Evidence labels, as everywhere in this repository: `[E]` executed in this
 session, `[S]` read from source at the pinned commits, `[A]` argued or inferred.
@@ -32,12 +38,15 @@ Pinned commits this was written against:
   node-facing verifier, Zinc+ `66776a3`)
 - compiler, public line: `zkFOL/zkfol` tag `v0.7.0` `b7800687` (Zinc+ `55bf115`)
 - backend: `mariari/zinc-plus`, both pins above
+- from phase P, the compiler the vectors here come from: `Modulus-zkFOL/zkFOL`
+  `claude/public-line` at `38cca7b`, which is that tag merged into the testnet
+  line, and the library it builds, `zkfol-statement-v2/zinc-plus-55bf115`
 
 Machine for every measured figure: Intel Xeon @ 2.30GHz, 4 cores, 15 GiB, Linux
 6.18.44, rustc 1.91.0 (cargo release), Elixir 1.18.4 on OTP 25, OpenJDK 21 for
 the prototypes and OpenJDK 1.8.0 for every node test from phase 2 on, backend
-`zinc-plus-66776a3`. Timings are single runs on a shared container and are
-order of magnitude only.
+`zinc-plus-66776a3` up to phase 7 and `zinc-plus-55bf115` in phase P. Timings
+are single runs on a shared container and are order of magnitude only.
 
 ## 1. What a contract is, in one page
 
@@ -154,6 +163,33 @@ read.
 Public columns are cheap. They are not committed, so publishing a column makes
 the proof smaller, and the 49 extra facts between the narrow and the full
 vesting prototype cost about 3.5 KB of deflated proof in total `[E]`.
+
+**What the compiler proves is narrower than what the node writes.** Found in
+phase P. The node writes any fact in `[0, 2^63)`, and a register that holds a
+negative number reads as 0 `[S]` (`ContextFacts.unsigned`). zkFOL's prover takes
+a trace at i64 cells only while every cell of it is under `2^62`, the facts and
+whatever the rule works out from them, and takes the whole trace at 768-bit
+cells otherwise `[S]` (`Zkfol.ZincPlus`, whose comment calls the bound one
+addition of headroom). A statement on the wire says i64, and the entry point a
+node calls verifies at the width the statement says. Until phase P the compiler
+built such a spend all the same, a proof made at the wide cells beside a
+statement that says i64, and the node's verifier answers no to it: the boundary
+is exact, a fact of `2^62 - 1` verifies and `2^62` does not `[E]`. The compiler
+now refuses to write the statement and names the value (zkFOL
+`claude/fix-statement-width`, based on the commit that introduced the statement
+format, and merged into both lines).
+
+The bound is the released compiler's, and it is lower than what the backend
+takes. With the bound raised to `2^63` in a scratch copy of the compiler, the
+escrow of section 16 was proved at i64 with its timeout register at `2^62` and
+at `2^63 - 1`, released and taken back, and the unmodified verifier library
+accepted every proof, on each compiler line with its own library `[E]`
+(section 9.10). So a box that hands its rule a number from `2^62` up can be
+spent by a prover built for it, and by nobody who has only the compiler as it
+is. Whether the bound can be raised for everyone is the compiler authors' to
+say: a rule that adds two such cells would overflow where the escrow does not
+`[A]`. Until they do, an author keeps every number a box can hand its rule
+under `2^62`. Section 16.4 says what that means for an escrow's timeout.
 
 ### 3.3 Height
 
@@ -1214,6 +1250,100 @@ Not checked: a version 5 escrow with its real proof in a unit test, because the
 vectors are made at a version 4 box's id; the devnet run has one. Two escrows
 behind one payment on a devnet. A wallet. Tokens in an escrow box. The testnet.
 
+### 9.10 What was checked in phase P
+
+All `[E]` unless marked, on the machine at the top of this document, OpenJDK
+1.8.0_514, the node at `85e362b` and zkFOL `claude/public-line` at `38cca7b`.
+The verifier library is the one built from that commit: sha256
+`68a9d699fadf9aca...`, id `zkfol-statement-v2/zinc-plus-55bf115`.
+
+- **The compiler on the public line.** `mix test`: 234 tests, 0 failures, and
+  the same with `ZKFOL_PROVE=1`. Dialyzer: 0 errors. `mix format`: clean. The
+  thirteen contract vectors, the three statement vectors and the thirteen real
+  statements of `analysis/dump_uairs.exs` came out byte for byte the same on a
+  second run, and the same as the spike made them.
+- **One rule whatever the spend, on 0.7.0.** The emission there is new code,
+  with limb columns and permuted lookups. Read `[S]`: `Zkfol.Uair.emit/4` and
+  the pointer lowering take nothing from the witness but its length, which is
+  held to the declared one, its row count and its cells. Run: every one of the
+  twenty-five settlements the escrow allows, built, gives one rule and one
+  descriptor; five more at a timeout of `2^62 - 1` give the same; three vesting
+  spends give one. What is not shown is a general argument that a rule's row
+  count cannot depend on the spend. A contract is one column and its rule does
+  not recurse, and the evidence stops there.
+- **The width, section 3.2.** At the commit that introduced the statement
+  format: `21!` was written as an i64 statement of 1525 bytes and proved at
+  768-bit cells; with the fix `20!` is written and proved at i64, `21!` is
+  refused by its value, and the bound is `2^62` to the cell. On both lines an
+  escrow whose timeout register holds `2^62 - 1` settles all five ways under
+  the one commitment, and at `2^62` all five are refused. The fix changes no
+  byte of any spend that was built before: the thirteen vectors of the testnet
+  line came out as this tree had them at `4eb0774`.
+- **What a prover with a higher bound can do.** In a scratch copy of each line
+  with the one constant raised from `2^62` to `2^63`, nothing else touched: the
+  arbiter's release with the timeout at `2^62 - 1`, `2^62` and `2^63 - 1`, and
+  the buyer's take-back at height and timeout `2^62` and `2^63 - 1`. All five
+  were proved at i64, and each line's unmodified library answered 1 to all
+  five through the entry point a node calls.
+- **Each library refuses the other's statements.** The version 1 library on
+  thirteen real version 2 statements with their proofs: thirteen times 0. The
+  version 2 library on five real version 1 ones: five times 0, and on the
+  thirteen of its own: thirteen times 1. Read `[S]`: the version byte is the
+  first thing either parser checks after the magic.
+- **The node reads both versions and nothing else.** `ContractStatementSpec`
+  holds the header byte for byte at versions 1 and 2 and gives no shape to any
+  of the other 254 values. `ContractValidationSpec` keeps one version 1 spend,
+  `whole-value` as zkFOL 0.5.0 wrote it, beside the version 2 one of the same
+  transaction: the node assembles for it the statement the version 1 compiler
+  proved, a verifier that says yes opens the box, and the real library, which
+  reads version 2, is asked and says no at the full charge.
+- **Before and after, on the old line.** At the commit that changes the code
+  and nothing else, `f0061f9`, with the version 1 library and the vectors as
+  phase 7 left them: 306 passed, 0 failed, 5 cancelled, which is phase 7's
+  count to the test.
+- **Counts on the new line.** Every Modulus spec with the library and the real
+  statements, at Scala 2.12.20, 2.13.18 and 2.11.12: 314 passed, 0 failed, 0
+  cancelled. `ergoCore/test` whole, no library, at each of the three: 399
+  passed, 0 failed, 23 cancelled, 2 ignored. The node suite whole at 2.12.20:
+  819 passed, 0 failed, 2 ignored. Under the `src/main` trees the difference
+  from phase 7 is two files: four lines of `ContractStatement` that execute,
+  and comment.
+- **Crafted statements.** Sixteen shapes against each library, written in the
+  version it reads: the same four end the process on both, and the node's
+  check stands in front of all four at both versions
+  (`docs/verifier-boundary.md` section 6.1).
+- **Faults.** The one fault on the version check became six, since the check
+  is now a range: no upper bound, no lower bound, version 3 read, version 0
+  read, version 1 not read, version 2 not read. All six are caught. Every
+  other fault was run again as well, because the vectors most specs hold the
+  code to are new: 133 faults in eleven groups, 126 with the library and the
+  seven on the allocation check without it, 133 caught and none skipped
+  (`docs/probes/contracts/README.md`).
+- **Four devnet runs, on three fresh chains that name the version 2 verifier**
+  (`docs/contracts-devnet-run.md` section 16): the scripts of phases 5, 6 (a),
+  6 (b) and 7 as they were, with the jar built at `85e362b`. Vesting, 81
+  checks; a box under a key with rule 312 on, 34; a box only its key moves,
+  27; the escrow, 76. Every check as expected. Each node logged that the
+  verifier it registered, `zkfol-native:zkfol-statement-v2/zinc-plus-55bf115`,
+  is the one its chain names.
+- **The compiler's Rust tests** at `38cca7b`: 9 passed, 0 failed. Thirteen real
+  statements each proved, then verified from wire bytes alone, and refused when
+  padded, truncated, mangled or with a shift changed; two statements verified
+  at once from four threads do not cross; all three cell widths verify at the
+  default shape; the encoder stops where it did. The release recipe's
+  `cargo build --release --locked` passes on that checkout.
+- **Sizes.** Section 11.1 for contracts, and the compiler's
+  `analysis/PROOF_SIZE.md` section 2d for the rest. The testnet line's figures
+  there were measured again on this machine and match what that file had.
+
+Not checked. A chain moving from one line to the other: nothing here does
+that, and decision 16 says what it would take. A version 1 spend put to a
+version 2 devnet: held in a unit test with a real proof, not on a chain. The
+diffs of the backend between the two pins: read for the projecting prime and
+the primality test only. A rule that adds two numbers near `2^62` under a
+raised bound. The wallet suite, the container suites, CI, a reorganisation,
+and the testnet.
+
 ## 10. Serialization and consensus changes this implies
 
 No Ergo serialization format changes.
@@ -1270,12 +1400,19 @@ Written with phase 6 (b):
 Phase 7 writes no row. The escrow is a rule and a descriptor made of kinds
 rows 63 and 73 already hold, and nothing under `src/main` changed for it.
 
-Approved and not yet written. Each is written in the phase that builds it, and
-the numbers moved up by four when rows 68 to 71 were taken:
+Written with phase P:
+
+| # | Area | Divergence | Consensus-affecting |
+|---|---|---|---|
+| 74 | spend rule | A contract's rule may be a version 1 or a version 2 statement: the node reads the same eighteen bytes of either, and the verifier a chain names decides which opens. Widens row 66 | not on any chain as configured today; yes where a chain names a version 2 verifier |
+
+Approved and not yet written. Each is written in the phase that builds it. The
+numbers moved up by four when rows 68 to 71 were taken, and by one more when
+phase P took 74 for the row above:
 
 | # | Area | Proposed divergence | Consensus-affecting |
 |---|---|---|---|
-| 74 | chain setting | `predicateVerifierId` moves when the compiler line does. A regenesis or a height-gated switch on the testnet | yes |
+| 75 | chain setting | `predicateVerifierId` moves when the compiler line does. A regenesis or a height-gated switch on the testnet. Not written in phase P: the testnet's configuration still names the version 1 library, and which of the two ways it moves is the owner's (decision 16) | yes |
 | later | spend rule | A declared expiry for rules that need an upper bound on height, checked by the node and evicted by the mempool. Not needed by vesting | yes |
 
 Not changed: the C entry point, the `PredicateVerifier` trait's signature, the proposition
@@ -1302,7 +1439,85 @@ it can be run against a node this week, and run the port as its own phase,
 which must finish before anything holds value. The first step of that phase is
 a one-day spike to find out what B really costs.
 
-I have not built or run the public line in this session.
+That last step was taken in phase P, and so was the port.
+
+### 11.1 What B turned out to be
+
+Built as zkFOL `claude/public-line`: tag `v0.7.0` merged into the testnet line
+as it stood after phase 7, the way 0.5.0 was merged before it. Nine files had
+changed on both sides. Git merged three, and six were merged by hand: the
+emission, the NIF's entry file, the backend configuration, two example files
+and the list of examples the tests run. Three commits after the merge, each
+naming it, carry the testnet line's own pieces onto 0.7.0's structures: the
+statement writer and reader, the entry point, and the examples. What they
+carry is what the testnet line had: the declared trace length, the proof
+handed back to Elixir, the lock that verifies one statement at a time, the
+measurements, and all of the contract work.
+
+What moved under the node-facing pieces:
+
+- **The statement format is version 2.** A lookup is a column and a width,
+  where it had a chunk width as well, and a section of permuted groups comes
+  after the selected ones. The first eighteen bytes are laid out as they were
+  `[S]` (`Zkfol.Uair.Wire` on both lines), and they are all the node reads of a
+  rule (section 4.3). That is why the node's change is one check, a version
+  of 1 or 2 where it wanted 1 (`DIVERGENCE.md` row 74).
+- **The verifier says which version it reads.** The library's id is
+  `zkfol-statement-v2/zinc-plus-55bf115`, from the same constant its parser
+  checks first `[S]`, so a chain that names
+  `zkfol-native:zkfol-statement-v2/zinc-plus-55bf115` has named the format with
+  the backend. Each library answers 0 to the other's statements `[E]`.
+- **Every rule is another rule.** 0.7.0 spells a bounded value in four 8-bit
+  limb columns, so a rule that compares numbers commits more columns and its
+  bytes grow. Every commitment moves, and with it every address and, for the
+  escrow, the id of the box its vectors are made at.
+- **The compiler's surface.** A relation is opened with `rel do` and named by
+  its clauses, where 0.5.0 had `rel :name do`; `mod` is a relation of three
+  arguments. The contract examples were carried over to it. The rules say what
+  they said.
+
+What a spend costs on each line, measured on one machine `[E]`:
+
+| | Rule | Statement | Proof, raw | Proof, deflated | Charge before signatures |
+|---|---|---|---|---|---|
+| vesting, 0.5.0 | 6345 B | 9865 B | 113225 B | 15729 B | 40774 |
+| vesting, 0.7.0 | 10585 B | 14105 B | 96417 B | 20925 B | 37632 |
+| escrow, 0.5.0 | 6441 B | 9513 B | 62917 B | 6834 B | 28109 |
+| escrow, 0.7.0 | 8569 B | 11641 B | 59816 B | 8942 B | 27865 |
+| whole value, 0.5.0 | 249 B | 441 B | 1236 B | 317 B | 10420 |
+| whole value, 0.7.0 | 253 B | 445 B | 1232 B | 392 B | 10420 |
+
+A version 4 transaction carries the rule and the deflated proof, so it is
+larger on 0.7.0: an escrow settlement went from about 14.0 kB to about 18.2 kB
+on the devnet. The charge is taken on raw bytes and is a little lower. The
+compiler's own note has the same comparison for statements that are not
+contracts (`analysis/PROOF_SIZE.md` section 2d on that branch).
+
+**The backend, which is the reason for the port.** `[S]`, read in
+`mariari/zinc-plus` at the two pins: at `66776a3` the prover builds its field
+from the fixed secp256k1 prime; at `55bf115` the prime of step 1 is drawn from
+the transcript after the witness commitments, 256 bits wide, unless a type
+bundle pins one, and zkFOL's does not. The type the configuration still calls
+Miller-Rabin runs Baillie-PSW there. Nine commits in the new pin that are about
+soundness have no equivalent in the old one `[E]` (`git cherry` between the
+pins): two are on branches of `NethermindEth/zinc-plus`, the transcript-drawn
+prime among them, and seven are the fork's own, six of those titled as
+soundness fixes to the verifier. The spike's report said ten; the tenth is the
+old pin's own head commit under another hash. The fork carries 51 commits no
+upstream branch has at this pin `[E]` (counted against upstream's branches on
+2026-12-13). None of those diffs was reviewed here. The port moves the node
+onto a backend without the fixed prime, and that backend is no more audited
+than it was.
+
+**Not part of the library.** `mix deps.get` on the public line lists
+advisories for five packages of the compiler's web tooling (cowboy, cowlib,
+plug, plug_cowboy, plug_crypto) and none on the testnet line `[E]`. They are
+Elixir dependencies of the compiler and are not in the shared object a node
+loads.
+
+**What the port does not do.** It does not move the testnet. A chain is on
+one line or the other by the verifier it names, and `testnet.conf` still names
+the version 1 library (decision 16).
 
 ## 12. What must land first
 
@@ -1311,7 +1526,10 @@ block:
 
 1. **Soundness of the backend** (fixed projecting prime). Blocks: any contract
    holding value. Does not block: building and testing all of this on the
-   testnet. Resolved by compiler line option B or C.
+   testnet. Resolved by compiler line option B or C. Option B is built (section
+   11.1): the public line's backend draws the prime from the transcript `[S]`.
+   A chain has it once it names that verifier, which the testnet does not yet.
+   The backend at that pin is the fork's and is not reviewed here.
 2. **The presence column** (section 2). Blocks: nothing in this design, which
    closes it for contract boxes. It is a hazard for version 1 to 3 boxes and
    should be assessed by whoever owns the compiler.
@@ -1322,7 +1540,10 @@ block:
    which bounds `num_vars` whenever there is at least one fact. The program
    length, lookup and selection counts remain bounded only by transaction
    size. Blocks: exposing a node to others. A crafted-input measurement is
-   still owed.
+   still owed. The one that exists, statements whose header asks for more than
+   they carry, gives the same result on the public line's library: four of
+   sixteen shapes abort the process, and the node's check (row 68) stands in
+   front of all four `[E]`.
 4. **Pricing by proof bytes** does not track work. This design adds statement
    bytes to the price, which is a step, not a calibration. Blocks: mainnet
    parameters, not testnet work.
@@ -1384,7 +1605,7 @@ Each phase ends in a report and waits for approval. Sizes are my estimates.
 | 5 | both, devnet | Vesting end to end with the refusals of section 13. `ModulusTx` learns to build the shapes of section 8.3. **Run**: 80 of 81 checks, the one that failed being the chain after a version 5 block (decision 12) | none new | tooling and a run document; came to a 392 line script, a 100 line compiler script, 130 lines added to `ModulusTx` and the document |
 | 6 | node | Signatures as decided: (a) the rule 312 shape, then (b) `SIGNED`. **(a) built**, gated by the contract height (decision 13). **(b) built**, in both repositories (section 6.4, decision 14) | yes | (a) estimated at about 50 lines and came to 62 in a new file, most of it comment, and 27 in three existing ones, with a 345 line spec; (b) estimated at about 150 and came to 178 lines in a new file and about 190 added to three existing ones, much of both comment, with a 596 line spec, and in the compiler two clauses and an example |
 | 7 | both | Escrow: a buyer, a seller, an arbiter and a timeout, all in a box's registers; uses `SIGNEDBY`. No tokens and no expiry. **Built**, as a rule and its tests (section 16, decision 15) | none: no row, nothing under `src/main` | estimated at 1 to 2 hours; came to about 280 lines of compiler examples, a 470 line spec, six vectors, a 75 line compiler script and a 242 line devnet script, with 20 lines added to `ModulusTx` |
-| P | compiler | Port to the public line (section 11), independent of 2 to 7, must land before value | verifier id | spike first |
+| P | both | Port to the public line (section 11), independent of 2 to 7, must land before value. **Built**: zkFOL `claude/public-line`, and the node reading statement version 2 beside version 1 (row 74, decision 16). The testnet is not moved | row 74; the verifier id is a chain's to name, row 75 unwritten | a spike first, then the port. In the compiler one merge of 0.7.0 with six files merged by hand, three commits carrying the testnet line's pieces onto it, a fix for a defect the port found (section 3.2) and its examples. In the node four lines that execute, 154 lines of tests added and 48 removed in seven files, one kept version 1 vector, and the vectors remade |
 
 Phases 2 and 3 can be reviewed independently and neither changes what any node
 accepts. Phase 4 is the first consensus change and is small because 2 did the
@@ -1520,11 +1741,41 @@ Put to the project owner with the first draft and answered on 2026-12-11 with
     equalities, on the sizes of section 16.2.
     (iii) The timeout adds the buyer's own way back and takes nothing away:
     after it the buyer can still release and the arbiter can still decide.
+    That holds for a timeout under `2^62` and is corrected for the rest in
+    section 16.4.
     (iv) Nothing checks a box's registers when it is made. The seller reads
     them (section 16.4).
     None of this is in the node and none of it freezes anything. Another
     escrow is another rule under another commitment, and both can be on one
     chain.
+
+16. **How the node reads the two statement versions, and how the testnet
+    moves. The first chosen in phase P for the owner to confirm; the second
+    not decided, and the owner's.** The owner approved the port on 2026-12-13:
+    finish the compiler branch, and on a new node branch read version 2
+    statements under the new verifier id, with a row, new vectors and the
+    devnet runs repeated. Chosen inside that:
+    (i) The node reads a version 1 rule and a version 2 rule alike. The other
+    way was to move the one constant from 1 to 2. With the constant moved, a
+    node built from this branch refuses every contract spend on a chain whose
+    verifier reads version 1, which is the testnet as configured, and nothing
+    says so until someone names a contract height there. Reading both, merging
+    this branch changes no verdict on any chain, and the version is settled
+    where it already was for boxes of versions 1 to 3: by the verifier a chain
+    names. What is given up is the node's own narrowing to one version; the
+    verifier refuses the other on the first byte it checks `[S]`, and did so
+    both ways when run `[E]`.
+    (ii) `testnet.conf` is not touched. It names the version 1 library.
+    (iii) Not decided: how the testnet moves to the public line. Restarting it
+    from genesis with the new verifier id is the smaller change and loses the
+    chain. Keeping the chain means carrying both libraries and switching at a
+    height, which needs a consensus setting, a rule for which library reads
+    which spend, and both libraries on every node for as long as an old box is
+    unspent. A box of versions 1 to 3 is locked to the digest of a version 1
+    statement, so under a version 2 verifier alone it can never be opened
+    `[A]`. Neither way is built or designed here (section 10, row 75).
+    (iv) The compiler refuses a cell of `2^62` or more, as approved with the
+    port. Raising that bound was not asked and is not done (section 3.2).
 
 ## 16. Escrow
 
@@ -1642,6 +1893,13 @@ of section 16.1 one for one, and the smaller transaction.
 is dated at, and Ergo does not accept an output dated past the block it is in
 `[E]`. So `h >= tm` holds only in a block at or past the timeout.
 
+**On the public line** the relation opens with `rel do` and is otherwise the
+text above. The rule it compiles to is another one: 8569 bytes and 63 columns
+where it had 6441 and 51, a statement of 11641 bytes, a proof of 59816 raw and
+about 8940 deflated, charged 27865 before signatures `[E]` (section 11.1). The
+commitment is `d576a0ff...` where it was `0d108676...`, so the escrow address
+is another address on a chain that names the version 2 verifier.
+
 ### 16.3 Transaction shapes
 
 **Fund.** Any transaction. One output: the value, proposition version 4 or 5
@@ -1676,9 +1934,22 @@ of the transaction for its own input is the signature the slot wants (section
   script, so 32 bytes that are the hash of any script make that script the
   payee of a release `[A]`. Such a seller cannot sign a refund, since no key has
   that id.
-- **The timeout adds a way and removes none.** After it the buyer can still
-  release and the arbiter can still decide. A seller who has delivered and is
-  not paid needs the arbiter before the timeout.
+- **The timeout adds a way and removes none, while it is under `2^62`.** After
+  it the buyer can still release and the arbiter can still decide. A seller who
+  has delivered and is not paid needs the arbiter before the timeout.
+- **A timeout of `2^62` or more locks the box for everyone who has only the
+  compiler as it is.** Corrected in phase P: this section said the timeout takes
+  nothing away, and for such a box that was wrong. The timeout's column is in
+  the statement of every settlement, read by the clause or not, and the
+  compiler writes no statement with a cell that wide (section 3.2). All five
+  settlements are refused by that value, the arbiter's among them `[E]`. Before
+  phase P the compiler returned a spend for each, and no node accepts one of
+  those `[E]`. The money is not burnt. A prover that takes the trace at i64
+  opens the box: shown for a release and for a take-back, with the register at
+  `2^62` and at `2^63 - 1` `[E]`. Nobody holding only the released compiler can
+  do that. A negative `R7` reads as 0, a timeout already past `[S]`. So the
+  seller's check of `R7` has a ceiling as well as a floor: a height the chain
+  will reach, and in any case under `2^62`.
 - **One escrow to a transaction.** Each reads output 0 as its own payment, and
   a payment carries one id `[E]`.
 - **Tokens in the box are not protected**, as for vesting: whoever signs a

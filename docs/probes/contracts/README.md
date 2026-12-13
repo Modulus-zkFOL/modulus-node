@@ -226,3 +226,71 @@ order:
 
 The devnet run is `devnet/escrow-e2e.sh`, with `devnet/escrow.exs` as the
 compiler's half, described in `docs/contracts-devnet-run.md` section 15.
+
+## Phase P: the public compiler line
+
+From this phase the vectors in this tree are written by zkFOL
+`claude/public-line`, which is 0.7.0, and the library is the one that branch
+builds: `LIB` below is its `libzkfol_zinc_plus.so`, id
+`zkfol-statement-v2/zinc-plus-55bf115`. Sections above that name the testnet
+line's checkout ran there. The scripts that take a checkout run on either line.
+
+**The version check has six faults where it had one.**
+`ContractStatement.shapeOf` takes a version of 1 or 2, so the fault that
+removed its one comparison is now S10, no upper bound, and five beside it: no
+lower bound (S20), version 3 read (S21), version 0 read (S22), version 1 not
+read (S23), version 2 not read (S24). All six are caught, by
+`ContractStatementSpec` and by the case in `ContractValidationSpec` that spends
+one transaction under a rule of each version.
+
+**Every group, against the new vectors.** The vectors are what most specs hold
+the code to, so every fault was run again: 133 in eleven groups, 126 with the
+library and the seven of group V without it. 133 caught, none skipped, none
+without a result.
+
+```sh
+. ./env8.sh
+ZKFOL_LIBRARY=$LIB python3 docs/probes/contracts/mutants.py S M P I G H F D K N
+python3 docs/probes/contracts/mutants.py V       # without the library, as its header says
+```
+
+**Crafted statements in the library's own version.** `statement_shapes.py`
+reads the statement version out of the library's id and writes its sixteen
+shapes in it, forty-two bytes at version 1 and forty-six at version 2. On the
+public line's library and on the testnet line's, run one after the other, the
+same four end the process.
+
+**What each library says to the other's statements, and to a wide number.**
+Two scripts of this phase:
+
+```sh
+# every name.stmt and name.proof in a directory, put to a library's entry point
+python3 docs/probes/contracts/pairs.py $LIB /some/dir
+
+# in a zkFOL checkout: five settlements of an escrow whose timeout is at 2^62 and around it
+OUT=/some/dir MIX_ENV=test mix run <node>/docs/probes/contracts/wide_escrow.exs
+```
+
+`pairs.py` on the directory `analysis/dump_uairs.exs` fills and the crate's
+tests add proofs to, with the other line's library: every answer is 0, thirteen
+on one side and five on the other. With the line's own library: every answer is
+1.
+
+`wide_escrow.exs` on the compiler as it is builds the settlement whose timeout
+is `2^62 - 1` and is refused the other four by the value. In a scratch copy
+with `@i64_bound` in `lib/zkfol/zinc_plus.ex` raised to `Integer.pow(2, 63)` it
+builds all five at the plain backend, and `pairs.py` with the unmodified
+library answers 1 to each. That was done on both lines. It shows that a box
+with such a register can be opened by a prover built for it. It does not show
+that the bound is safe to raise: no rule that adds two such numbers was tried.
+
+**The escrow's vectors were remade in the order the phase 7 section gives.**
+The commitment moved with the compiler line, so the box `EscrowSpec` builds has
+another id, `360a1606...` where it was `d615c30d...`, and
+`Examples.EContract` holds it on that branch.
+
+**`devnet/owned.exs` writes its rule for the line it runs on.** The surface
+changed between the lines, `rel :owned do` to `rel do`, so the script puts the
+rule's text together for whichever the checkout has. On each line the
+commitment it writes for the key whose secret is 1 is the `signed-whole`
+vector's commitment of that line.
