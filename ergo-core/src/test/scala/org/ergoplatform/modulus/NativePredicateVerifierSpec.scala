@@ -85,28 +85,39 @@ class NativePredicateVerifierSpec extends ErgoCorePropertyTest {
   // allocate, and one the process does not survive being refused. These hold the
   // check that stands in front of it. docs/verifier-boundary.md section 6.1.
 
-  /** A statement of empty sections: the header, six zero counts, and `cells`. */
-  private def shaped(numVars: Long, numPublic: Long, numCols: Long, cells: Int): Array[Byte] =
-    "ZKFS".getBytes("US-ASCII") ++ Array[Byte](1) ++
-      ByteBuffer.allocate(12).putInt(numVars.toInt).putInt(numCols.toInt).putInt(numPublic.toInt).array() ++
-      Array[Byte](0) ++ new Array[Byte](24) ++ new Array[Byte](8 * cells)
+  /** Sections between the header and the cells: six at statement version 1, and
+    * seven at version 2, which added the permuted groups. */
+  private def sections(version: Int): Int = if (version == 1) 6 else 7
 
-  /** The four shapes that took the process down, each forty-two bytes. */
-  private val asksForMoreThanItCarries: Seq[Array[Byte]] = Seq(
-    shaped(numVars = 31, numPublic = 1, numCols = 1, cells = 0),
-    shaped(numVars = 32, numPublic = 1, numCols = 1, cells = 0),
-    shaped(numVars = 32, numPublic = 255, numCols = 255, cells = 0),
-    shaped(numVars = 1, numPublic = 0xffffffffL, numCols = 0xffffffffL, cells = 0))
+  /** A statement of empty sections: the header, a zero count for each section the
+    * version has, and `cells`. The check reads the header alone, so both versions
+    * are held to it. */
+  private def shaped(numVars: Long, numPublic: Long, numCols: Long, cells: Int,
+                     version: Int = 2): Array[Byte] =
+    "ZKFS".getBytes("US-ASCII") ++ Array[Byte](version.toByte) ++
+      ByteBuffer.allocate(12).putInt(numVars.toInt).putInt(numCols.toInt).putInt(numPublic.toInt).array() ++
+      Array[Byte](0) ++ new Array[Byte](4 * sections(version)) ++ new Array[Byte](8 * cells)
+
+  /** The four shapes that took the process down: forty-two bytes each at version
+    * 1 and forty-six at version 2. */
+  private def asksForMoreThanItCarries(version: Int): Seq[Array[Byte]] = Seq(
+    shaped(numVars = 31, numPublic = 1, numCols = 1, cells = 0, version = version),
+    shaped(numVars = 32, numPublic = 1, numCols = 1, cells = 0, version = version),
+    shaped(numVars = 32, numPublic = 255, numCols = 255, cells = 0, version = version),
+    shaped(numVars = 1, numPublic = 0xffffffffL, numCols = 0xffffffffL, cells = 0, version = version))
 
   property("a statement that declares more cells than it carries does not reach the library") {
-    asksForMoreThanItCarries.foreach { statement =>
-      statement.length shouldBe 42
-      NativePredicateVerifier.carriesItsCells(statement) shouldBe false
+    Seq(1 -> 42, 2 -> 46).foreach { case (version, length) =>
+      asksForMoreThanItCarries(version).foreach { statement =>
+        statement.length shouldBe length
+        NativePredicateVerifier.carriesItsCells(statement) shouldBe false
+      }
+      // A column of eight cells is sixty-four bytes. The check counts every byte
+      // after the header, the section counts among them: at version 1 fifty-six and
+      // then sixty-four, at version 2 sixty and then sixty-eight.
+      NativePredicateVerifier.carriesItsCells(shaped(3, 1, 1, cells = 4, version = version)) shouldBe false
+      NativePredicateVerifier.carriesItsCells(shaped(3, 1, 1, cells = 5, version = version)) shouldBe true
     }
-    // A column of eight cells is sixty-four bytes. The check counts every byte
-    // after the header, the six section counts among them: fifty-six, then sixty-four.
-    NativePredicateVerifier.carriesItsCells(shaped(3, 1, 1, cells = 4)) shouldBe false
-    NativePredicateVerifier.carriesItsCells(shaped(3, 1, 1, cells = 5)) shouldBe true
     // A cube the library would not read at all, and bytes too short to say.
     NativePredicateVerifier.carriesItsCells(shaped(0, 0, 1, cells = 0)) shouldBe false
     NativePredicateVerifier.carriesItsCells(shaped(33, 0, 1, cells = 0)) shouldBe false
@@ -126,8 +137,8 @@ class NativePredicateVerifierSpec extends ErgoCorePropertyTest {
       cells <- Gen.choose(0, 80)
     } yield (numVars, numPublic, cells)
 
-    forAll(shapes, minSuccessful(2000)) { case (numVars, numPublic, cells) =>
-      val statement = shaped(numVars, numPublic, numPublic, cells)
+    forAll(shapes, Gen.oneOf(1, 2), minSuccessful(2000)) { case ((numVars, numPublic, cells), version) =>
+      val statement = shaped(numVars, numPublic, numPublic, cells, version)
       val declared = BigInt(numPublic) * (BigInt(1) << numVars.max(0).toInt) * 8
       val expected = numVars >= 1 && numVars <= 32 && declared <= BigInt(statement.length - 18)
       NativePredicateVerifier.carriesItsCells(statement) shouldBe expected
@@ -148,15 +159,19 @@ class NativePredicateVerifierSpec extends ErgoCorePropertyTest {
   property("the library is not asked, so the node is still here to answer") {
     // Without the check each of these aborts the process, and with it this suite.
     val v = verifier
-    asksForMoreThanItCarries.foreach { statement =>
+    (asksForMoreThanItCarries(1) ++ asksForMoreThanItCarries(2)).foreach { statement =>
       v.verify(ModulusStatement.commitmentOf(statement), statement, Array.fill[Byte](64)(1)) shouldBe false
     }
   }
 
-  property("the library names the rules it applies") {
+  property("the library names the rules it applies, and the statement version it reads") {
+    // The vectors in this tree are version 2 statements, so this is the library for them.
     val id = verifier.id
-    id should startWith("zkfol-native:zkfol-statement-v1/")
+    id should startWith("zkfol-native:zkfol-statement-v2/")
     id should include("zinc-plus")
+    ContractVectors.all.foreach { vector =>
+      withClue(s"${vector.name}: ")(vector.rule(4) shouldBe 2.toByte)
+    }
   }
 
   property("a real proof verifies against its statement") {

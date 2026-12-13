@@ -257,7 +257,7 @@ class EscrowSpec extends ErgoCorePropertyTest {
     Base16.encode(idOf(seller).toBytes) shouldBe
       "58ae754290f345ec57867441c69045725a019a75b681ddb91c0126bf5b33f034"
     Base16.encode(escrow.id) shouldBe
-      "d615c30d7d34b4605b83877114539404c7c8e908abf8c42cdc92d2d45d5c9df6"
+      "360a1606c5362b1dd91d8e25c102910e7c55886ece41e8a289cea42b686634ab"
     settlements.foreach { s =>
       withClue(s"${s.name}: ") {
         val view = SpendView(0, IndexedSeq(escrow), IndexedSeq.empty, honest(s).outputCandidates)

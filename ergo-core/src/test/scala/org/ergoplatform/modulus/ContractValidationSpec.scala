@@ -19,6 +19,7 @@ import sigma.interpreter.{ContextExtension, ProverResult}
 import sigma.serialization.ErgoTreeSerializer
 
 import java.nio.ByteBuffer
+import java.security.MessageDigest
 import scala.collection.mutable
 import scala.util.{Success, Try}
 
@@ -227,7 +228,7 @@ class ContractValidationSpec extends ErgoCorePropertyTest {
 
   /** Eighteen bytes of header and nothing after: enough for the node, which reads no more. */
   private def header(numVars: Int, numPublic: Int): Array[Byte] =
-    "ZKFS".getBytes("US-ASCII") ++ Array[Byte](1) ++ ByteBuffer.allocate(12)
+    "ZKFS".getBytes("US-ASCII") ++ Array[Byte](2) ++ ByteBuffer.allocate(12)
       .putInt(numVars).putInt(numPublic).putInt(numPublic).array() ++ Array[Byte](0)
 
   property("another rule or another descriptor is not the one the box is locked to") {
@@ -312,16 +313,20 @@ class ContractValidationSpec extends ErgoCorePropertyTest {
     (emptyStateContext.currentParameters.maxBlockCost.toLong -
       ModulusInterpreter.PredicateBaseCost) * ModulusInterpreter.BytesPerCostUnit
 
-  private def asked(rule: Array[Byte], descriptor: Array[Byte], verifier: Asked): Try[(Boolean, Long)] =
+  /** The interpreter's own answer to `spent` moved whole to output 0 with `result`. */
+  private def verdict(spent: ErgoBox, result: ProverResult,
+                      verifier: PredicateVerifier): Try[(Boolean, Long)] =
     withVersions {
-      val spent = lockedTo(rule, descriptor)
-      val result = ProverResult(ProofCompression.deflate(Array[Byte](1, 2, 3)), carrying(rule, descriptor))
       val tx = transaction(Seq(spent), result, Seq(spent.value))
       val context = new ErgoContext(active,
         TransactionContext(IndexedSeq(spent), IndexedSeq.empty, tx),
         InputContext(0.toShort, result.extension), costLimit = 1000000L, initCost = 0L)
       interpreterFor(active, verifier).verify(spent.ergoTree, context, result, tx.messageToSign)
     }
+
+  private def asked(rule: Array[Byte], descriptor: Array[Byte], verifier: Asked): Try[(Boolean, Long)] =
+    verdict(lockedTo(rule, descriptor),
+      ProverResult(ProofCompression.deflate(Array[Byte](1, 2, 3)), carrying(rule, descriptor)), verifier)
 
   property("a statement of exactly what a block could pay for is assembled, and one byte more is not") {
     // 120 columns of 2^12 cells, and a rule padded so the whole comes to the limit.
@@ -364,6 +369,56 @@ class ContractValidationSpec extends ErgoCorePropertyTest {
     asked(whole.rule, whole.descriptor, no) shouldBe Success((false,
       ModulusInterpreter.contractVerificationCost(3, whole.statement.length)))
     no.asked should have length 1
+  }
+
+  ///////////////////////////////////////////////////////////
+  //                The other statement version            //
+  ///////////////////////////////////////////////////////////
+
+  // A rule opens as a version 1 statement or as a version 2 statement, and the
+  // node reads the same eighteen bytes of either. Which of them a proof exists
+  // for is the verifier's business, and a chain names its verifier.
+  // DIVERGENCE.md row 74.
+
+  /** `whole-value` as zkFOL 0.5.0 wrote it: the same facts under a version 1 rule. */
+  private val older = ContractVectors.versionOne
+
+  private val lockedOlder: ErgoBox = box(tree(older.commitment))
+
+  private val olderProof = ProverResult(older.deflatedProof, carrying(older.rule, older.descriptor))
+
+  property("a version 1 rule is read, assembled and asked about as a version 2 rule is") {
+    older.rule(4) shouldBe 1.toByte
+    whole.rule(4) shouldBe 2.toByte
+    ContractStatement.shapeOf(older.rule) shouldBe Some(shape)
+    older.descriptor shouldBe whole.descriptor
+    older.facts shouldBe whole.facts
+    older.commitment should not be whole.commitment
+    // What the node assembles is what the version 1 compiler proved.
+    MessageDigest.getInstance("SHA-256").digest(older.statement) shouldBe older.statementDigest
+
+    val yes = new Asked(true)
+    verdict(lockedOlder, olderProof, yes) shouldBe Success((true,
+      ModulusInterpreter.contractVerificationCost(older.proof.length, older.statement.length)))
+    yes.asked should have length 1
+    val (commitment, statement, proof) = yes.asked.head
+    commitment shouldBe ModulusStatement.commitmentOf(older.statement)
+    statement shouldBe older.statement
+    proof shouldBe older.proof
+    validate(Seq(lockedOlder), olderProof, Seq(Held), new Asked(true)).isSuccess shouldBe true
+  }
+
+  property("a version the header was never laid out for is not read at all") {
+    Seq[Byte](0, 3, 4, 127, -128, -1).foreach { version =>
+      withClue(s"version $version: ") {
+        val rule = whole.rule.clone()
+        rule(4) = version
+        val unasked = new Asked(true)
+        asked(rule, whole.descriptor, unasked) shouldBe
+          Success((false, ModulusInterpreter.PredicateBaseCost))
+        unasked.asked shouldBe empty
+      }
+    }
   }
 
   ///////////////////////////////////////////////////////////
@@ -592,5 +647,19 @@ class ContractValidationSpec extends ErgoCorePropertyTest {
     mangled(mangled.length / 2) = (mangled(mangled.length / 2) ^ 1).toByte
     validate(Seq(locked), ProverResult(ProofCompression.deflate(mangled), spendOf), Seq(Held), v)
       .isSuccess shouldBe false
+  }
+
+  property("the library reads one statement version, and refuses a spend written in the other") {
+    val v = native
+    // The identity a chain names says which version: the vectors here are version 2.
+    v.id should startWith("zkfol-native:zkfol-statement-v2/")
+    verdict(locked, goodProof, v) shouldBe Success((true,
+      ModulusInterpreter.contractVerificationCost(whole.proof.length, whole.statement.length)))
+    // The version 1 spend of the same transaction is a real one, proved and verified
+    // by the version 1 library. This library is asked about it and says no, so the
+    // refusal is charged in full like any other the verifier makes.
+    verdict(lockedOlder, olderProof, v) shouldBe Success((false,
+      ModulusInterpreter.contractVerificationCost(older.proof.length, older.statement.length)))
+    validate(Seq(lockedOlder), olderProof, Seq(Held), v).isSuccess shouldBe false
   }
 }

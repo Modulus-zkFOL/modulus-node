@@ -239,7 +239,7 @@ class ContractSignatureSpec extends ErgoCorePropertyTest {
   /** Eighteen bytes of rule header for `facts` public columns of two cells each:
     * all the node reads of a rule. */
   private def ruleFor(facts: Int): Array[Byte] =
-    "ZKFS".getBytes("US-ASCII") ++ Array[Byte](1) ++ ByteBuffer.allocate(12)
+    "ZKFS".getBytes("US-ASCII") ++ Array[Byte](2) ++ ByteBuffer.allocate(12)
       .putInt(1).putInt(facts).putInt(facts).array() ++ Array[Byte](0)
 
   /** The facts a statement the node assembled for `ruleFor` holds, one per column. */

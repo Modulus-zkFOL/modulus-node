@@ -32,6 +32,13 @@ import scala.util.{Failure, Success, Try}
   *    it can be, `docs/contracts-design.md` section 16. Their facts are those of
   *    the box and the transactions `EscrowSpec` builds, hashes included, so that
   *    spec spends the box with these proofs.
+  *
+  * These are written by zkFOL 0.7.0, so every rule here is a version 2 statement
+  * and every proof is one the library that says `zkfol-statement-v2` verifies.
+  * [[versionOne]] is the one record kept from before: `whole-value` as zkFOL
+  * 0.5.0 wrote it, a version 1 rule and its proof, the `whole-value` line of
+  * this file at commit `4eb0774` byte for byte. It is there for the specs that
+  * hold what the node does with the version its verifier does not read.
   */
 object ContractVectors {
 
@@ -56,10 +63,16 @@ object ContractVectors {
 
   private def hex(s: String): Array[Byte] = Base16.decode(s).get
 
-  lazy val all: Seq[Vector] = {
+  lazy val all: Seq[Vector] = read("/modulus/contract-vectors.txt")
+
+  /** `whole-value` under a version 1 rule. Same facts, same descriptor, and so
+    * the same transactions as [[named]]`("whole-value")`; another rule, another
+    * commitment and another proof. */
+  lazy val versionOne: Vector = read("/modulus/contract-vector-v1.txt").head
+
+  private def read(resource: String): Seq[Vector] = {
     // Not Source.fromResource, which arrived in 2.12 and this module builds to 2.11
-    val source = Source.fromInputStream(
-      getClass.getResourceAsStream("/modulus/contract-vectors.txt"), "UTF-8")
+    val source = Source.fromInputStream(getClass.getResourceAsStream(resource), "UTF-8")
     try {
       source.getLines().filter(_.trim.nonEmpty).map { line =>
         val Array(name, rule, descriptor, commitment, facts, statement, proof) = line.trim.split(" ")
