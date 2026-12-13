@@ -1,12 +1,16 @@
 #!/bin/bash
 # Spend a predicate box on the Modulus testnet, refusing two bad proofs first.
 #
-#   testnet/spend.sh <spend-dir> [base-dir] [api]
+#   [VERSION=1] testnet/spend.sh <spend-dir> [base-dir] [api]
 #
 # <spend-dir> holds three files as `Zkfol.Spend.hex/1` writes them:
 #   commitment.hex   the 32 bytes the box is locked by
 #   statement.hex    the canonical statement, context extension variable 0
 #   proof.hex        the Zinc+ proof, raw
+#
+# The box is proposition version 3, which carries the proof deflated in the input.
+# VERSION=1 makes it version 1, which carries the proof raw: possible only for a proof
+# under the 65535 bytes the input's field holds.
 #
 # The order of the three submissions is the point. A tampered proof sent after
 # the box is already spent is refused for a missing input, which says nothing
@@ -17,7 +21,9 @@ BASE="${2:-/home/user/testnet}"
 API="${3:-http://127.0.0.1:9062}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 PREFIX=48
+VERSION="${VERSION:-3}"
 KEY="${API_KEY:-hello}"
+. "$REPO/testnet/fund.sh"
 export JAVA_HOME=${JAVA_HOME:-/usr/lib/jvm/java-8-openjdk-amd64}
 export PATH="$JAVA_HOME/bin:$PATH"
 export _JAVA_OPTIONS="-Dzkfol.library=${ZKFOL_LIBRARY:-$REPO/native/libzkfol_zinc_plus.so}"
@@ -40,13 +46,20 @@ import sys
 p = open(sys.argv[1]).read().strip()
 sys.stdout.write(p[:-2] + "%02x" % (int(p[-2:], 16) ^ 0xff))
 PY
-GOOD=$(tx deflate "@$SCR/proof.hex")
-BAD=$(tx deflate "@$BASE/proof-bad.hex")
-ADDR=$(tx address "$COMMIT" $PREFIX 3)
-TREE=$(tx ergotree "$COMMIT" 3)
+RAW=$(( $(wc -c < "$SCR/proof.hex") / 2 ))
+if [ "$VERSION" = 1 ]; then
+  GOOD="@$SCR/proof.hex"; BAD="@$BASE/proof-bad.hex"
+  CARRIED="$RAW bytes, carried raw"
+else
+  GOOD=$(tx deflate "@$SCR/proof.hex")
+  BAD=$(tx deflate "@$BASE/proof-bad.hex")
+  CARRIED="$RAW bytes raw, $(( ${#GOOD} / 2 )) deflated"
+fi
+ADDR=$(tx address "$COMMIT" $PREFIX $VERSION)
+TREE=$(tx ergotree "$COMMIT" $VERSION)
 echo "commitment : $COMMIT"
-echo "address    : $ADDR   (network prefix $PREFIX, proposition version 3)"
-echo "proof      : $(( $(wc -c < "$SCR/proof.hex") / 2 )) bytes raw, $(( ${#GOOD} / 2 )) deflated"
+echo "address    : $ADDR   (network prefix $PREFIX, proposition version $VERSION)"
+echo "proof      : $CARRIED"
 
 BAL=$(curl -sS -m 10 $API/wallet/balances -H "api_key: $KEY" | python3 -c "
 import sys,json
@@ -58,8 +71,7 @@ echo "spendable  : $BAL nanoErg"
   exit 1
 }
 
-TXID=$(curl -sS -m 30 -X POST $API/wallet/payment/send -H "Content-Type: application/json" \
-  -H "api_key: $KEY" -d "[{\"address\":\"$ADDR\",\"value\":10000000000}]" | tr -d '"' | tr -d ' \n')
+TXID=$(fund "$ADDR")
 echo "funding tx : $TXID"
 case "$TXID" in *error*|"") echo "FAIL: funding refused"; exit 1;; esac
 
