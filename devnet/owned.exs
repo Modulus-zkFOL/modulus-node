@@ -1,7 +1,8 @@
 # The compiler's half of a box only its key moves, on the devnet.
 #
-# Run from a zkFOL checkout that has the signature facts (branch claude/contract-signed),
-# after `mix deps.get` and `MIX_ENV=test mix compile`:
+# Run from a zkFOL checkout that has the signature facts (branch claude/contract-signed
+# on zkFOL 0.5.0, claude/public-line on 0.7.0), after `mix deps.get` and
+# `MIX_ENV=test mix compile`:
 #
 #   KEY=<64 hex> OUT=<dir> [FACTS=<4 numbers, comma separated>] \
 #     MIX_ENV=test mix run <node>/devnet/owned.exs
@@ -19,8 +20,6 @@
 # there. FACTS are the node's own numbers for the transaction, presence first, as
 # `ModulusTx own ... facts` prints them. If the rule does not hold at them there is no
 # proof to write: the reason is printed and the exit code is 1.
-import Zkfol.Lang, only: [rel: 2]
-
 alias Zkfol.{Contract, Pipeline, Refusal, Statement}
 
 key = Base.decode16!(System.fetch_env!("KEY"), case: :mixed)
@@ -37,13 +36,26 @@ out = System.fetch_env!("OUT")
       {context, true}
   end
 
-owned =
-  rel :owned do
+# The rule is written in the compiler's own surface, and that surface differs between
+# the two lines: 0.5.0 names a relation where it opens it, `rel :owned do`, and 0.7.0
+# names it by its clauses, `rel do`. So the text is put together for the checkout this
+# runs in. The rule is the same one either way; its bytes are the line's.
+Code.ensure_loaded!(Zkfol.Lang)
+
+{opening, arity} =
+  if macro_exported?(Zkfol.Lang, :rel, 2), do: {"rel :owned do", 2}, else: {"rel do", 1}
+
+{owned, _bindings} =
+  Code.eval_string("""
+  import Zkfol.Lang, only: [rel: #{arity}]
+
+  #{opening}
     owned(v, av, s) do
       av = v
       s = 1
     end
   end
+  """)
 
 written = fn name, bytes ->
   File.write!(Path.join(out, name), Base.encode16(bytes, case: :lower))
