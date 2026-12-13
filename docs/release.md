@@ -60,11 +60,15 @@ stake is higher than the jar's, because which verifier a node runs is consensus:
 two operators whose libraries disagree about a spend have a chain split. What
 pins that is not the checksum but these two:
 
-| | |
-|---|---|
-| verifier id | `zkfol-native:zkfol-statement-v1/zinc-plus-66776a3` |
-| zkFOL commit | `1f710154ff80a4bc8320c45d45eaf368ebca419c` |
-| toolchain | rustc 1.91.0, cargo 1.91.0, pinned by `rust-toolchain.toml` |
+| | `v0.1.0-testnet.1`, the first chain | the next release, the second chain |
+|---|---|---|
+| verifier id | `zkfol-native:zkfol-statement-v1/zinc-plus-66776a3` | `zkfol-native:zkfol-statement-v2/zinc-plus-55bf115` |
+| zkFOL commit | `1f710154ff80a4bc8320c45d45eaf368ebca419c` | `38cca7b940058503ad907d3a02d8ce0357b0b8c9` |
+| toolchain | rustc 1.91.0, cargo 1.91.0, pinned by `rust-toolchain.toml` | the same |
+
+The second column is section "The second chain" below. Its zkFOL commit is the
+head of the branch `claude/public-line`, which is not merged or tagged in that
+repository yet; a release should point at a commit that is.
 
 The id is what the library reports about itself and what
 `chain.predicateVerifierId` in `src/main/resources/testnet.conf` must equal. A node
@@ -95,6 +99,30 @@ It reported `appVersion 0.1.0-testnet.1`, so the tag reached the artefact, and
 logged no errors. That genesis digest is the one in the runbook, which is the
 check that matters: a node on a different genesis never agrees with anyone and
 this is how you find out in the first minute rather than the first hour.
+
+## The second chain
+
+`testnet.conf` on the branch `claude/testnet-public-line` names another
+verifier and other magic bytes (`DIVERGENCE.md` rows 75 and 76). A release cut
+from it is a release for another chain than `v0.1.0-testnet.1`'s, starting at
+its own first block:
+
+- The verifier is the library zkFOL's public line builds. It reads statement
+  version 2, and each library answers no to the other's statements, so a box
+  locked on the first chain could not be opened here even if it were carried
+  over. Nothing is carried over.
+- The magic is `MOT2`. A node of `v0.1.0-testnet.1` and a node of the next
+  release drop each other at the handshake `[E]`.
+- The genesis state digest is the one above. It is derived from the genesis
+  boxes, and neither change touches them.
+
+Checked on that branch `[E]`, 2026-12-13: `bin/build-verifier.sh` against a
+checkout of zkFOL `38cca7b` prints
+`id : zkfol-native:zkfol-statement-v2/zinc-plus-55bf115`, and a node started
+from the branch's jar with that library and an empty data directory prints the
+three lines of the runbook's section 5 with that id. `docs/testnet-run.md`
+section 9 has the rehearsal. No release was built or tagged: the tag is the
+owner's, and so is restarting a network.
 
 ## Running one
 

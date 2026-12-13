@@ -91,6 +91,8 @@ as the binary artifact `org.scorexfoundation:sigma-state_2.12:6.0.6`.
 | 72 | C6a | consensus | **Rule 312 admits a pay-to-public-key input, from the height a chain reads contracts from. Narrows row 61.** An input whose proposition is the 36 bytes a wallet writes for a public key, ErgoTree header `0x00`, then `0x08`, `0xcd` and a compressed group element (`PublicKeyProposition`), passes `txNonPredicateProposition` beside predicates and the protocol's own propositions. It is then spent as on Ergo: the sigma verifier, a Schnorr proof over the transaction, Ergo's cost. Matched by bytes, nothing parsed. sigma's two other spellings of the same proposition, with a size field or with the constant in the tree's table, stay refused, and so does every other script. Read from `ChainSettings.contractsFromHeight` through `publicKeyInputsAt`, **with no new setting**: unset is never, so merging this changes no verdict on any chain, and below the height such an input is refused in the words row 61 gave it. What changes where it is on: a box can be owned on a predicate-only chain. Before, a miner's reward could be spent only into boxes nobody could spend again, a wallet's own change among them, and a contract had nobody to pay. Row 61's "every user box is a predicate" no longer holds from the height; "zkFOL is the only language anything is written in" does, a key being a single sigma proposition with no script around it. It also takes these boxes out of row 61's unspendable class: an expired one is collectable for storage rent from the height. The group's identity is a key whose secret everybody knows, so its box is anyone's, which a predicate anyone can satisfy already was. Where it activates it is a fork from a node that lacks it or was not told the height: the first block that spends such a box splits them `[E]`. | yes, where a chain has rule 312 on and names the height | [E] |
 | 73 | C6b | spend rule | **A contract can ask who signed.** Descriptor kinds `0x20 SIGNED`, a key id of 32 bytes, and `0x21 SIGNEDBY`, a box and a register that holds one, evaluate to 1 if that key signed the spending transaction and to 0 if not. **Extends the format of row 63**, where `0x20` was reserved and refused; the other kinds are unchanged, and a descriptor without these two is byte for byte what it was. A key is known by `Blake2b256` of its pay-to-public-key proposition (`KeyId`), which is the value a `SCRIPT` fact yields for a box that key owns, so paying a key and requiring its signature name it alike, and a register can hold it where `REGWORD` reads it. **The signature travels with the proof**, because a context extension is inside the signed message and a signature of that message cannot be. What a version 4 spend deflates into its input, and what a version 5 spend names by digest in the proofs section, is one slot for each such entry, in entry order, and then the proof (`ContractSignatures`): `0x00` for unsigned, or `0x01`, a 33 byte key and a 56 byte signature. **Extends rows 64 and 66**: with n such entries the carried bytes have n slots in front, and with none nothing changes. Nothing that finds a referenced proof by its 32 byte digest changes (rows 44 and 48). In `ModulusInterpreter.verifyContract`, after the four checks of row 66 and before the facts are evaluated: the carried bytes must hold the slots, and every slot that says signed must be for the key its entry names, those bytes a group element, and the signature one `ErgoInterpreter.verify` accepts for that key's pay-to-public-key proposition over the transaction's bytes to sign. If not, the spend is refused at `PredicateBaseCost` and no proof is checked. An unsigned slot is no error and reads 0. Each signature checked adds what that verifier returns as its cost to the charge of row 67. Not gated on its own: the whole contract path is behind `contractsFromHeight` (row 69), which no network has named. | yes, for contract boxes, where a chain reads them | [E] |
 | 74 | CP | spend rule | **A contract's rule may be a version 1 or a version 2 statement. Widens row 66.** `ContractStatement.shapeOf` took a rule only if the byte after `ZKFS` was 1. It takes 1 or 2 and refuses every other value. Version 2 is what zkFOL 0.7.0 writes, the public compiler line: between the header and the cells a lookup lost its chunk width and a section of permuted groups was added, and the eighteen bytes of header are laid out as they were `[S]` (`Zkfol.Uair.Wire` on both lines). Those eighteen bytes are all the node reads of a rule, so nothing else of rows 66 and 67 moves: the offsets, the bounds, the assembly, the charge. **Which version a chain's spends are written in is decided by the verifier it names.** A verifier library reads one version, checks it before anything else it parses, and writes it into its id from the same constant `[S]` (`statement.rs` on both lines: `zkfol-statement-v1/zinc-plus-66776a3` and `zkfol-statement-v2/zinc-plus-55bf115`). Rows 10 and 38 hold a node to the id its chain names. Run both ways: the version 1 library answered 0 to thirteen real version 2 statements with their proofs, and the version 2 library answered 0 to five real version 1 ones `[E]`. So on a chain whose verifier reads version 1, a version 2 rule was refused by the node at `PredicateBaseCost` and is now refused by the verifier at the charge of row 67, and the reverse on a chain whose verifier reads version 2. **No transaction changes from valid to invalid or back on any chain** `[A]`: that rests on each library refusing the other version, which was read and run and is the library's to keep. What the row makes possible is a chain that names the library built from zkFOL `claude/public-line`: there a version 2 contract spend opens, which no node could do before. Such a chain is another chain than one that names the version 1 library. Nothing here moves a chain from one to the other, and `testnet.conf` still names version 1. Boxes of versions 1 to 3 are untouched: the node never read their statement (`ModulusStatement`), so its version was always the verifier's alone. The guard of row 68 reads the same two counts at the same offsets in both versions and is unchanged; a crafted statement is forty-six bytes at version 2, and the same four shapes of sixteen abort the version 2 library `[E]`. | no, on any chain as it is configured. A chain that names a version 2 verifier is a different chain from one that names version 1 | [E] |
+| 75 | CT | testnet config | **The testnet names the verifier of the public compiler line, and is a new chain from its first block. Supersedes row 38.** `chain.predicateVerifierId = "zkfol-native:zkfol-statement-v2/zinc-plus-55bf115"`, the id the library built from zkFOL `claude/public-line` reports of itself, where it was `zkfol-native:zkfol-statement-v1/zinc-plus-66776a3`. That library reads statement version 2, and its backend draws the projecting prime from the transcript where the old one fixed it `[S]` (`docs/contracts-design.md` section 11.1), which is what the move is for. Each library answers 0 to the other's statements `[E]` (row 74), and a box of versions 1 to 3 is locked to the digest of its statement, so no box made under the old id can be opened under this one. Nothing switches at a height and no node carries two libraries: the owner chose a restart from genesis over that (decision 16 of the design, answered 2026-12-13). Row 10 is the mechanism and is unchanged: a node whose library reports another id says so at startup and refuses every predicate spend. Rehearsed on one machine `[E]`: nodes with the new library carried a chain of 820 blocks with predicate boxes of versions 1, 2 and 3 spent in it, and a node with the old library followed for 726 blocks and refused block 727, the first that spends one (`docs/testnet-run.md` section 9). The genesis state digest is the one it was, because the verifier is not in the genesis state; it no longer tells the two chains apart, and row 76 is about that. `contractsFromHeight` is still unset. Changing the file restarts nothing: a network is restarted by its operators, with this jar, the new library and empty data directories. | yes: another verifier is another chain | [E] |
+| 76 | CT | testnet identity | **Other network magic for the testnet's second chain. Supersedes row 33.** `scorex.network.magicBytes = [77, 79, 84, 50]`, ASCII `MOT2`, where it was `[77, 79, 68, 84]`, `MODT`. Chosen with row 75 and not asked for by name, so it is a commit of its own for the owner to keep or drop. The two chains have one genesis state. So the first chain's blocks are valid on the second up to the first that spends a predicate box, and its headers are valid throughout, since a header is checked without a verifier. Two nodes with different verifiers therefore share a chain until the first predicate spend, which was seen with the libraries one way round `[E]` (row 75: 726 blocks). The other way round, a restarted node that peered with a node still on the first chain would be offered more work, follow it, and build on the first chain's opening blocks where it was meant to start from nothing `[A]`; that was not run. With other magic the two drop each other at the handshake: `NetworkController.handleHandshake` closes a connection whose `SessionIdPeerFeature` carries another network's magic `[S]`, and a node of the old release exchanged a handshake with a node of this one and was dropped, 14 times in a minute, at no height and with no peer, while two nodes of the old release peered with each other `[E]`. It does not cover a node of this release started on a first-chain data directory, which speaks the new magic: an empty directory is the operator's step for that. | no: nothing a node validates changes. It decides which nodes talk, which row 33 marked yes | [E] |
 
 ## Phase 0 notes
 
@@ -688,3 +690,108 @@ expected (`docs/contracts-devnet-run.md` section 16).
 **Not run:** the testnet, CI, the wallet suite, the container suites, a
 reorganisation, a chain moving from one verifier to the other. The backend's
 changes between the two pins were not reviewed.
+
+
+## Testnet restart notes (2026-12-13)
+
+**What was decided, and by whom.** Phase P's report asked the owner two
+things: how the testnet should move to the version 2 verifier, by a restart
+from genesis or by a switch at a height with both libraries on every node, and
+whether the node should go on reading both statement versions. The answer was
+"whatever you suggest". It is taken as: the node reads both, as row 74 built
+it, and the testnet restarts from genesis under the version 2 verifier, which
+is what the report had suggested. That reading is written down in
+`docs/contracts-design.md` decision 16 so that it can be corrected. One thing
+was left with the owner because it is a consensus parameter the answer did not
+cover: `contractsFromHeight` on the testnet. It is unset.
+
+**Rows 75 and 76 are two settings and no code.** From `9b4813f`, the last
+commit of phase P, the only file under a `src/main` tree that differs is
+`src/main/resources/testnet.conf`: `predicateVerifierId`, `magicBytes`, and
+the comments beside them `[E]`. No test named the old id or the old magic: at
+`3286511`, with both settings changed, the node suite at Scala 2.12.20 is 819
+passed, 0 failed, 2 ignored; every Modulus spec with the public line's library
+and its thirteen real statements is 314 passed, 0 failed, 0 cancelled at
+2.12.20, 2.13.18 and 2.11.12; and `ergoCore/test` without a library is 399
+passed, 0 failed, 23 cancelled, 2 ignored at the same three `[E]`. The commit
+after it, `8d06c8b`, changes a comment in that file and nothing a node reads.
+The file as it is at `624b716`, with that comment and the scripts in, was
+parsed again by the Modulus specs, which take their chain settings through it
+(`ChainSettingsReader`): 314 passed, 0 failed, 0 cancelled at 2.12.20, and the
+node's settings specs 35 passed, 0 failed `[E]`. The full matrix was not run
+again after the comment.
+
+**Why a restart, and what it costs.** The first chain holds nothing of value
+and, by this tree's documents, was never a public network, so its history is
+all a restart loses. Keeping it would leave the fixed-prime verifier on the
+consensus path for every old box for good, since a box of versions 1 to 3 can
+only be opened by the library that reads its statement. Removing that verifier
+is what the port was for.
+
+**Row 76 was not asked for.** It is a separate commit, `3286511`, so it can be
+dropped alone. It is there because the genesis did not change: the first
+chain's blocks are valid on the second until its first predicate spend. It is
+a setting of the network layer, and it stops two releases talking. It does not
+stop a node of this release that is started on a first chain's data directory,
+and it does not make the two chains different from their first block. A new
+genesis state would, and that is a consensus parameter left alone here.
+
+**What the rehearsal showed** `[E]`. One machine, every node on loopback,
+14:15:50 to 15:39:05 UTC; the lines are in
+`docs/devnet-evidence/testnet-second-chain-rehearsal.txt` and the account in
+`docs/testnet-run.md` section 9.
+
+- Three nodes started from the jar of `3286511` with the library built from
+  zkFOL `38cca7b`. Each registered the version 2 id, logged that it matches,
+  and generated the genesis digest the first chain had.
+- A predicate box of each of versions 1, 2 and 3 was funded and spent on that
+  chain. Each time a tampered proof was refused at a charge of 21627 and a
+  missing one at 10000, both against the unspent box, and the real proof was
+  accepted and mined. The version 2 spend's block carries a proofs section of
+  one proof, 46506 bytes, and its header commits to it.
+- A node of this jar with the first chain's library warned at startup,
+  followed 726 blocks, refused block 727, and never moved again.
+- A node started with nothing synced past all of it in about a minute,
+  fetched the proofs section, and called nothing invalid.
+- The same node, restarted on its own directory with the first chain's
+  library, did not check again what it had stored. It went on from its tip
+  and stopped at the next block with a predicate spend.
+- A node of the old release, this tree at `c70d4b7`, was dropped at the
+  handshake by a node of this one 14 times in a minute, and peered normally
+  with another node of the old release.
+
+**Three things it found that are not divergences.** They are in
+`docs/testnet-run.md` 9.5 and `docs/outstanding-actions.md` 1b.
+
+- *A wallet's second payment is refused.* Rule 312 as rows 61 and 72 wrote
+  it: with no contract height a box under a public key is not an admissible
+  input, a wallet's change is such a box, and a wallet adds its small boxes to
+  what it spends `[S]`. The node refuses its own wallet's transaction `[E]`.
+  Nothing is wrong and nothing is lost, and a person with a wallet on this
+  chain meets it on their second payment. It ends where a chain reads
+  contracts from.
+- *A header refused by a race.* A mining node refused a header its peers hold
+  as valid, reading its parent's height as absent, and marked it invalid for
+  good. It mined its own fork and a restart did not bring it back; deleting
+  its history and state did `[E]`. Why is read in the source `[S]`: a header
+  is stored before its height index, another thread judges its child in
+  between, and a peer answers a sync message from fork blocks it has seen.
+  Every line involved is upstream's as this fork took it: `git blame` gives
+  each to upstream history, older than anything this fork has committed. One
+  node's liveness. No node accepted what another refused.
+- *The candidate generator's fault of `docs/testnet-run.md` 8.2a* shows with
+  several mining nodes at one thread each, as it does with several threads on
+  one node `[E]`. Upstream's as well.
+
+**Tooling, not consensus.** `testnet/fund.sh` is new: the spend scripts fund
+from one matured reward, named by box, because of the first finding.
+`testnet/spend.sh` takes `VERSION=1`. `testnet/hop-spend.exs` is the compiler's
+half of a spend. Each ran in the rehearsal as committed `[E]`.
+
+**Not run:** any network; a restart of anything but local processes; a
+first-chain data directory under this jar, which is argued from the same thing
+with the libraries swapped; a node of this branch peering with a first chain
+that holds predicate spends; a contract box on this configuration, which has
+no contract height; CI, the wallet suite, the container suites; a fix for
+either upstream fault. The backend at the new pin is the fork's and was not
+reviewed, as phase P's notes say.

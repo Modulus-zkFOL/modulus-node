@@ -377,6 +377,45 @@ it is code that does not exist; it is decisions and operations.
 7. **No human has reviewed any of this.** `docs/review-guide.md` says which files
    decide and is the place to start.
 
+9. **Restart on the public compiler line.** Prepared, and not done, because a
+   network is restarted by the people who run it. The branch
+   `claude/testnet-public-line` makes `testnet.conf` name the verifier of
+   zkFOL's public line and other magic bytes (`DIVERGENCE.md` rows 75 and 76),
+   and `docs/testnet-run.md` section 9 is the runbook and the rehearsal. What
+   it needs from a person: merge the branch; merge or tag zkFOL
+   `claude/public-line` so that a release has a commit to point at (item 2);
+   cut a release; and have every operator start from an empty data directory
+   with the new jar and the new library. Whether to name `contractsFromHeight`
+   at the same moment is a decision of its own: until it is named, a box under
+   a key cannot be spent on a chain with rule 312 on
+   (`docs/contracts-design.md` decision 16). The rehearsal met that on its
+   second payment `[E]`: a wallet puts its own change into what it spends, and
+   the node refuses the payment whole. `testnet/fund.sh` works around it for
+   the spend scripts by naming a miner's reward. A person with a wallet has no
+   such script (`docs/testnet-run.md` 9.5).
+
+10. **A mining node can leave the chain and stay off it** `[E]`. Seen once in
+    the rehearsal of item 9, with three nodes mining on one machine. A header
+    that arrives right behind its parent can be judged before the parent's
+    height is written, fail rule `hdrTooOld`, and be marked invalid for good.
+    The node then mines its own fork, and neither time nor a restart brings it
+    back, because its peer answers its sync message from the node's own fork
+    blocks. Deleting `history` and `state` under `.ergo` does `[E]`. The code
+    on both halves is upstream's as this fork took it, and unchanged here
+    `[S]` (`HistoryStorage.insert`, `HeadersProcessor`, `validateAndSetStatus`,
+    `ErgoHistoryReader.commonPoint`). Competing blocks at one height are what
+    open the window, and a chain with a 10s interval and several miners makes
+    more of them than one with 120s `[A]`. It is one node's liveness: no node
+    accepted what another refuses. Whether to fix it here is a decision,
+    because the fix is in `src/main` code this fork has so far left as
+    upstream wrote it. `docs/testnet-run.md` 9.5.
+
+11. **Several mining nodes meet item 4's fault** `[E]`. Item 4 says several
+    miners from genesis and one thread each. With three nodes at one thread
+    each, the candidate generator's fallback failed 1437, 1188 and 20 times in
+    70 minutes, a peer's block doing what a second thread did `[A]`. The chain
+    kept 14s a block. The advice stands, and a miner's log will show it.
+
 Closed since this list was written: a real predicate spend is confirmed in a
 Modulus testnet block, with a tampered proof and an empty proof both refused
 against the same unspent box (`docs/testnet-run.md` section 8.5); and the

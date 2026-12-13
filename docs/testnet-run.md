@@ -16,8 +16,16 @@ on any of these four are running two chains.
 |---|---|---|
 | network config | `src/main/resources/testnet.conf`, compiled into the jar | selected by the `--testnet` flag, **not** by `networkType` in your own file |
 | genesis state digest | `396c9b7fadbc4e2f96ab3a86bdef133f82617bca22481e3231d4d8f40e53d8b402` | derived from the genesis boxes; printed at startup |
-| verifier | `zkfol-native:zkfol-statement-v1/zinc-plus-66776a3` | the zkFOL library reports it; the config names it; the node checks |
-| network magic | `[77, 79, 68, 84]`, ASCII `MODT` | `testnet.conf`; a wrong value means no handshake at all |
+| verifier | `zkfol-native:zkfol-statement-v2/zinc-plus-55bf115` | the zkFOL library reports it; the config names it; the node checks |
+| network magic | `[77, 79, 84, 50]`, ASCII `MOT2` | `testnet.conf`; a peer with another value is dropped at the handshake |
+
+**This is the testnet's second chain.** The first named the verifier
+`zkfol-native:zkfol-statement-v1/zinc-plus-66776a3` and the magic `MODT`, and
+everything in section 8 was run on it. The second names the library of zkFOL's
+public line and starts from its own first block: section 9 says what changed,
+what an operator does, and what was rehearsed. The genesis state digest is the
+same on both, so it no longer tells the two apart. The verifier line and the
+magic do.
 
 The address prefix is 48. Ergo uses 0 for mainnet and 16 for testnet, the Modulus
 devnet uses 32, and 64 is reserved for a Modulus mainnet. An address minted here
@@ -47,7 +55,7 @@ prints three lines that belong in your notes:
 ```
 library    : .../native/libzkfol_zinc_plus.so
 sha256     : <64 hex>
-id         : zkfol-native:zkfol-statement-v1/zinc-plus-66776a3
+id         : zkfol-native:zkfol-statement-v2/zinc-plus-55bf115
 ```
 
 If the id differs from the table in section 1, your library is not this network's
@@ -136,9 +144,9 @@ Three lines must appear in the log before you trust the node `[E]`:
 
 ```
 INFO org.ergoplatform.ErgoApp$ - Modulus predicate verifier registered from the zkFOL
-  library, as zkfol-native:zkfol-statement-v1/zinc-plus-66776a3.
+  library, as zkfol-native:zkfol-statement-v2/zinc-plus-55bf115.
 INFO org.ergoplatform.ErgoApp$ - Modulus predicate verifier
-  zkfol-native:zkfol-statement-v1/zinc-plus-66776a3 matches chainSettings.predicateVerifierId.
+  zkfol-native:zkfol-statement-v2/zinc-plus-55bf115 matches chainSettings.predicateVerifierId.
 INFO o.e.n.state.ErgoState$ - Genesis UTXO state generated with hex digest
   396c9b7fadbc4e2f96ab3a86bdef133f82617bca22481e3231d4d8f40e53d8b402
 ```
@@ -173,9 +181,9 @@ a testnet gains nothing from being different. What is not:
 | `addressPrefix` | 48 | 16 | its own network. Section 1. |
 | `blockInterval` | 10s | 45s | two hours from a cold genesis to a spendable reward, rather than nine. Ample margin over the 3.2ms to 7.9ms a predicate spend costs to verify on honest proofs. |
 | `foundersInitialReward` | 0 | 7500000000 | there is nobody to pay, and the box would be locked by an ErgoScript vesting contract on a chain whose premise is that the validator is not ErgoScript. At zero the box is omitted rather than built with a negative value. Per-network: a mainnet may set whatever it likes. |
-| `magicBytes` | `MODT` | `[2,3,2,3]` | no handshake with Ergo. |
+| `magicBytes` | `MOT2` | `[2,3,2,3]` | no handshake with Ergo, nor with the testnet's first chain, which was `MODT`. |
 | `knownPeers` | empty | Ergo's seeds | section 4. |
-| `predicateVerifierId` | the zkFOL library id | absent upstream | section 1. |
+| `predicateVerifierId` | the id of the library zkFOL's public line builds | absent upstream | section 1, and section 9 for why it moved. |
 | `noPremineProof` | placeholder strings that say they are placeholders | newspaper headlines | an offline build has no public data. A mainnet genesis must carry real unpredictable public data from its own date. |
 
 `minerRewardDelay` stays at Ergo's 720 blocks. The emission curve is Ergo's,
@@ -209,10 +217,17 @@ java -cp "$TOOL:$JAR" ModulusTx spend    <boxJson> <outAddr> <deflatedProofHex> 
 
 Three proposition versions carry the proof differently, and the input's spending
 proof field holds 65535 bytes, which decides between them. Version 1 carries the
-proof raw and so cannot hold a real one. Version 3 carries it under raw DEFLATE:
-the proof measured here is 161323 bytes raw and 19074 deflated `[E]`, so it fits.
-Cost is charged on the inflated length, not the compressed one, so cheap
-admission cannot buy expensive verification.
+proof raw, so it holds a proof only if the proof is shorter than that. Version 3
+carries it under raw DEFLATE. On the first chain the proof measured was 161323
+bytes raw and 19074 deflated `[E]`: version 3 held it and version 1 could not. On
+the second chain the same predicate's proof is 46506 bytes raw and 12895 deflated,
+and a box of each version was spent with it `[E]` (section 9.4). Another
+statement's proof is another size: a vesting spend's is 96417 bytes on the same
+line (`docs/contracts-design.md` section 11.1), past what a raw field holds. So
+version 1 is for a proof that has been measured, and version 3 is the one to
+reach for. Cost is charged on the inflated
+length, not the compressed one, so cheap admission cannot buy expensive
+verification.
 
 Version 2 does not put the proof in the transaction at all. The input names it by
 32 byte digest and the proof travels separately: beside the transaction into the
@@ -233,6 +248,11 @@ whole reason the second route exists. `testnet/spend-v2.sh` drives the flow end 
 end, as `testnet/spend.sh` does for version 3.
 
 ## 8. What has actually been run `[E]`
+
+**On the testnet's first chain.** Everything in this section was run under the
+verifier `zkfol-native:zkfol-statement-v1/zinc-plus-66776a3` and the magic
+`MODT`, with statements zkFOL 0.5.0 wrote. It is kept as it was written. What
+was run on the second chain is section 9.
 
 2026-09-14, on the host in `docs/baseline.md` section 3. Jar
 `modulus-node-6.0.5-33-78056e02`, verifier sha256 `791a88fd...1735e4`.
@@ -434,3 +454,267 @@ One thing this found, and it is the same bug as 8.6 in a new place: a raw proof 
 `spend` has to be handed `@proof.hex` rather than the hex itself. Version 3 hides
 this because it deflates first and squeaks under the limit; version 2 never
 compresses and so always hits it. `testnet/spend-v2.sh` passes the file.
+
+## 9. The second chain: the testnet on the public compiler line
+
+Branch `claude/testnet-public-line`, 2026-12-13. The owner's choice, put in
+`docs/contracts-design.md` decision 16: the testnet moves to the verifier of
+zkFOL's public line by starting again from genesis, where the other way was to
+keep the chain and carry both verifier libraries on every node.
+
+Nothing in this section restarted a network. What was run is a rehearsal: one
+machine, every node a process on loopback (9.3).
+
+### 9.1 What changed, and what did not
+
+| | First chain | Second chain | `DIVERGENCE.md` |
+|---|---|---|---|
+| verifier | `zkfol-native:zkfol-statement-v1/zinc-plus-66776a3` | `zkfol-native:zkfol-statement-v2/zinc-plus-55bf115` | row 75 |
+| statements | version 1, as zkFOL 0.5.0 writes them | version 2, as zkFOL 0.7.0 writes them | row 74 |
+| backend's projecting prime | fixed | drawn from the transcript | `[S]`, the design's section 11.1 |
+| network magic | `MODT` | `MOT2` | row 76 |
+| zkFOL commit the library is built from | `1f710154` | `38cca7b`, branch `claude/public-line` | |
+| genesis state digest | `396c9b7f...b402` | the same | |
+| address prefix, block interval, emission, rule 312 from height 1 | | the same | |
+| `contractsFromHeight` | unset | unset | row 69 |
+
+The verifier is the reason. The first chain's backend builds its field from one
+fixed prime, and the public line's draws the prime from the transcript after
+the witness commitments `[S]`, which is what the design gives as the reason for
+the port (its section 11.1). Moving to that backend is moving to another
+statement format with it, and each library answers no to the other's
+statements `[E]`.
+A predicate box is locked to the digest of its statement, so a box of the first
+chain can never be opened by the second chain's verifier. There is nothing to
+carry over, and nothing is.
+
+The magic changed because the genesis did not. With one genesis state, the
+first chain's blocks are valid on the second up to the first that spends a
+predicate box, and its headers are valid all the way, since no verifier is
+asked about a header. So two nodes with different verifiers share a chain until
+the first predicate spend and part there. That was seen `[E]`: a node of this
+branch with the first chain's library followed the rehearsal's chain for 726
+blocks and refused block 727 (9.3). A restarted node that peered with a node
+still on the first chain would be the same case from the other side: it would
+be offered more work and would follow it `[A]`. With other magic the two drop
+each other at the handshake `[E]` (9.3). The magic is a commit of its own on
+the branch, so it can be dropped without the rest.
+
+Other magic does not make another genesis. A chain with its own genesis state
+would be apart from the first by construction, with no handshake to rely on.
+That is a consensus parameter, nobody asked for it to change, and it has not.
+
+`contractsFromHeight` is not named. That is a consensus parameter the owner has
+not decided, and it matters here. Rule 312 is on from the first block, and
+until a contract height is named a box under a public key cannot be spent
+(row 72). A wallet's change is such a box. So on this chain a wallet funds from
+a miner's reward and from nothing else it holds, and its ordinary payment is
+refused once it holds change `[E]` (9.5).
+
+### 9.2 What an operator does
+
+Nothing in this tree restarts a network. These are the steps, and every
+operator takes them or is on another chain.
+
+1. Build the verifier from the pinned zkFOL commit, and check the id.
+
+   ```sh
+   bin/build-verifier.sh /path/to/zkFOL      # a checkout of 38cca7b
+   # id : zkfol-native:zkfol-statement-v2/zinc-plus-55bf115
+   ```
+
+2. Build the node from this branch, or take the release cut from it.
+
+   ```sh
+   . ./env8.sh
+   sbt -batch "++2.12.20" assembly
+   ```
+
+3. Start from an **empty data directory**. A node does not check again what it
+   has stored: restarted with the other library on a directory that held four
+   blocks that library refuses, a node came up at its stored height and went
+   on `[E]` (9.3). A node started on a first-chain directory is the same thing
+   with the libraries the other way round, and goes on from the first chain's
+   tip `[A]`. The magic is no help there, because that node speaks the new
+   magic. Delete `.ergo` under the node's directory, wallet included, since the
+   wallet's record is of the first chain's boxes `[A]`, or point the node at a
+   new directory.
+
+4. Start with `--testnet`, and read the three lines of section 5. The verifier
+   line must name `zkfol-statement-v2`. A node that says
+   `predicateVerifierId is ... but this node registered ...` has the first
+   chain's library: it refuses every predicate spend and stops at the first
+   block that carries one `[E]` (9.3).
+
+5. Name your peers by hand, as section 4 says. A node of the old release
+   cannot be one of them: it is dropped at the handshake.
+
+6. Statements and proofs come from the same zkFOL commit as the library. A
+   spend built by zkFOL 0.5.0 is a version 1 statement and opens nothing here.
+   `testnet/hop-spend.exs` writes the three files `testnet/spend.sh` and
+   `testnet/spend-v2.sh` read, from whichever checkout it is run in.
+
+7. If a node falls behind its peers and its log calls a header they hold
+   `permanently invalid`, restarting it is not enough. See 9.5.
+
+### 9.3 What was rehearsed `[E]`
+
+2026-12-13, 14:15:50 to 15:39:05 UTC, on one machine: Intel Xeon @ 2.30GHz, 4
+cores, 15 GiB, Linux 6.18.44, OpenJDK 1.8.0_514. Jar
+`modulus-node-0.0.0-624-3286511c`, built at `3286511`, sha256 `1af5620f...9ab6e`.
+Verifier library built from zkFOL `38cca7b`, sha256 `68a9d699...4339`. The log
+lines and the scripts' output are in
+`docs/devnet-evidence/testnet-second-chain-rehearsal.txt`.
+
+`testnet/make-configs.sh` and `testnet/start-node.sh` started the nodes, so
+every one of them ran with `--testnet` and read `testnet.conf` from the jar.
+
+| What ran | What it did |
+|---|---|
+| Three nodes of this branch, from genesis. Node 1 mined; nodes 2 and 3 validated, and mined as well from block 516. | Each registered `zkfol-native:zkfol-statement-v2/zinc-plus-55bf115`, logged that it matches `chainSettings.predicateVerifierId`, and generated the genesis digest `396c9b7f...b402`. The chain reached block 820. Node 2 was off it from block 785 until its history was deleted (9.5). |
+| A node of the old release dialling node 1: this tree at `c70d4b7`, with the first chain's configuration and library. | A handshake went each way and both sides logged `Enforced to abort communication`, 14 times in the minute it ran. It stayed at no height with no peer. |
+| Two nodes of the old release, as the control. | They peered with each other, 1 peer each. |
+| A node of this branch with the first chain's library. | `predicateVerifierId is ...v2... but this node registered {...v1...}, so every Modulus predicate spend will be rejected`. It followed the chain for 726 blocks and refused block 727, the first with a predicate spend, at `Success((false,21627))`. It was still at 726 when the others were at 820. |
+| A node of this branch started with an empty directory, with node 1 at height 770. | A minute later it was at 772 and node 1 at 773. It asked for and got the proofs section of block 750 (type 110), and its log calls nothing invalid. |
+| That node stopped at 777 and started again on its directory with the first chain's library. | It came up where it had stopped, with four blocks in its directory that its library refuses, and followed the chain to 784. It refused block 785, which carries one more predicate spend. |
+
+Difficulty from the cold start, from node 1's log:
+
+| height | difficulty | seconds per block | mining nodes |
+|---|---|---|---|
+| 1 to 256 | 1 | 0.22 | 1 |
+| 257 to 384 | 45 | 0.23 | 1 |
+| 385 to 512 | 3915 | 4.64 | 1 |
+| 513 to 640 | 11928 | 14.33 | 1 to block 516, then 3 |
+| 641 to 768 | 12533 | 13.38 | 3 |
+| 769 to 820 | 13153 | 14.43 | 3 to block 784, then 2 (9.5) |
+
+The shape is 8.2's again: 1, 45, 3915, 11928. Block 721, where the first
+reward can be spent, came 59 minutes 34 seconds after block 1. The three mining
+nodes shared four cores, so this says nothing about three machines.
+
+### 9.4 The spends `[E]`
+
+The predicate is `hop` at 64 hops, the one 8.5 spent, written by
+`testnet/hop-spend.exs` in a checkout of zkFOL `38cca7b`:
+
+```
+commitment 26d78155cd0ce0607caf1aa66a32043d7ba8dab88ca715c37ca65048800923b8
+statement  2309 bytes, version 2        proof 46506 bytes
+version 3  CC8CBwFHxciFwwh47ju5NUnZip8SWjkAxGvkZkLWZM6kP8d71jhQZBCN
+version 2  CC8CBwDMDSUov6GNtc5VfaCwiroqjpdZEdDugxhST6x4V8y6dF5Lh4Wy
+version 1  CC8CBwBQUGFMtEqhfUFuxfdKiuVExuWwWyX4pB4NLroNb9K6EkWdZhXc
+```
+
+Each run funded a box of 10 ERG and sent three transactions against it in the
+order of 8.5, the two bad ones while the box was still unspent.
+
+| Box | How the proof travels | Tampered proof | No proof | Real proof | Spend |
+|---|---|---|---|---|---|
+| version 3 | deflated in the input, 12895 bytes | 400, `(false,21627)` | 400, `(false,10000)` | 200 | 15404 bytes, block 727 |
+| version 2 | beside the transaction; the input holds its 32 byte digest | 400, `(false,21627)` | 400, `(false,10000)` | 200 | 2540 bytes, block 750 |
+| version 1 | raw in the input, 46506 bytes | 400, `(false,21627)` | 400, `(false,10000)` | 200 | 49016 bytes, block 759 |
+| version 3, with the script as committed | deflated in the input, 12895 bytes | 400, `(false,21627)` | 400, `(false,10000)` | 200 | 15404 bytes, block 766 |
+
+`21627` is `PredicateBaseCost` 10000 plus one unit for each four bytes of the
+proof as the verifier reads it, 46506 / 4 rounded up. It is the same for the
+three versions, because a deflated proof is charged at its inflated length.
+
+The block that carried the version 2 spend, `dc0eafa9...33567be0`, height 750:
+
+```
+header unparsedBytes : 01fb9f0697698a84ad11a1a16996c45eb5c68e3cf520abf6978b5844a8786c97d9
+proofs section       : 1 proof(s), 46506 bytes
+section digest       : fb9f0697698a84ad11a1a16996c45eb5c68e3cf520abf6978b5844a8786c97d9
+```
+
+Version 1 held this proof because it is shorter than the 65535 bytes the field
+holds. The first chain's proof of the same predicate was 161323 bytes and was
+not.
+
+### 9.5 What the rehearsal found
+
+**A wallet's second payment is refused** `[E]`. The first run of
+`testnet/spend.sh` funded its box with the wallet's `payment/send`, as on the
+first chain, and it went through: the wallet held matured rewards and nothing
+else. The next funding came back 400:
+
+```
+Every input must be locked by a zkFOL predicate, except the propositions the
+protocol spends itself. 602e8b8b...26174559: #1 is locked by ErgoScript
+```
+
+By then the wallet held two boxes under its own key, the change of the first
+funding and what the first spend paid back. A wallet adds the smallest boxes it
+holds to a payment until the payment has three inputs `[S]`
+(`ReplaceCompactCollectBoxSelector`, `optimalInputs = 3`), so one of the two
+went in, and rule 312 refuses an input under a public key on a chain with no
+contract height (rows 61 and 72). The node built the transaction and refused it
+itself, so nothing was sent and nothing was lost. `testnet/fund.sh` now does
+the funding for both scripts and names one matured reward as the only input,
+and the four runs after it went through.
+
+That is the configuration doing what it says. It is also what an operator meets
+on the second payment from any wallet, and it ends at the height a chain reads
+contracts from, if one is named.
+
+**A header refused by a race, and a node that stays on its fork.** `[E]` for
+what happened, `[S]` for why. The code is upstream's and this tree has not
+changed it.
+
+Three blocks were mined at height 784. Node 2 was on one of them when node 1
+sent it another and, 25 ms later, that block's child, the header of block 785:
+
+```
+Modifier 227b58d5...42b35d6f is permanently invalid
+MalformedModifierError: A header height should not be older than current
+  height minus <config.keepVersions>. None
+```
+
+Nodes 1 and 3 hold that header as valid. `None` is the parent's height as node
+2 read it. `HistoryStorage.insert` writes a header and then its indexes, one
+store after the other. The synchronizer checks an arriving header on its own
+thread (`validateAndSetStatus`) while the view holder writes, and rule
+`hdrTooOld` reads the parent's height from the index. Caught between the two
+writes, it finds the parent and no height, fails, and the synchronizer marks
+the child invalid for good and penalizes the peer that sent it.
+
+Node 2 then mined three blocks alone. Restarting it changed nothing in 3
+minutes 40 seconds: it logged `Parent header with id ... is not defined` 18
+times and was at 787 on its own fork with the others at 814. That is the second
+half. A node answers a peer's sync message from the first header in it that the
+node has ever seen, on its best chain or off it (`commonPoint`), and node 1 had
+seen node 2's own blocks. So node 1 sent what follows height 787 on its chain,
+and node 2 never got blocks 785 to 787 of it.
+
+What brought it back: stop it, delete `history` and `state` under `.ergo`, keep
+`wallet`, start it. It was at 819 with the others 75 seconds later.
+
+It happened once, in a rehearsal where three nodes mined on one machine for 70
+minutes and each logged 30 to 41 competing headers. A node that does not mine
+stays on the block it was on, and after a restart the first header its peer
+sends is the one it refused, whose parent it holds. So a restart should be
+enough there `[A]`. Nothing was fixed. It is a liveness fault of one node: the
+chain went on, and no node accepted anything the others refuse.
+
+**Several mining nodes meet the fault of 8.2a** `[E]`. Each node ran one miner
+thread, and with three nodes mining the same fallback failed:
+`NoSuchElementException: None.get` 1437 times on node 1, 1188 on node 2 and 20
+on node 3. A peer's block replacing the candidate under a solution on its way
+would do what a second thread did in 8.2a `[A]`; why node 3 saw so few was not
+looked into. The generator restarts each time and the chain kept the pace of
+9.3. So 8.2a's advice holds for one node's threads, and 8.2's advice to start
+with several miners comes with this noise in the miners' logs.
+
+### 9.6 Not run
+
+- A network. Every node was on one machine, on loopback.
+- A first-chain data directory under this jar. Step 3 of 9.2 rests on the same
+  thing with the libraries swapped.
+- A node of this branch peering with a first chain that holds predicate spends.
+  Making that chain is 720 blocks of mining before its first spend.
+- A contract box on this configuration. No contract height is named, so there
+  is none to spend. Contracts on the public line were run on devnets
+  (`docs/contracts-devnet-run.md` section 16).
+- A reorganisation deeper than competing blocks at one height.
+- A fix for either upstream fault of 9.5.

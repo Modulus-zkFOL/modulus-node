@@ -23,10 +23,14 @@ line: zkFOL `claude/public-line` is 0.7.0 with the node-facing verifier and the
 contract work on it, and on branch `claude/contracts-public-line` the node
 reads the statement version that line writes beside the one it read before
 (row 74, sections 3.2, 9.10 and 11.1, decision 16). The tests and vectors of
-this tree are that line's from phase P on. No chain is moved by it: the
-testnet's configuration names the verifier it named. Sections 9.1 to 9.10 are
-measured on the code as built, the rest of section 9 on prototypes that ran
-outside both trees. The scripts behind both are in `docs/probes/contracts/`.
+this tree are that line's from phase P on. Phase P moved no chain. The branch
+after it, `claude/testnet-public-line`, is the testnet's restart as the owner
+chose it (decision 16): `testnet.conf` names the version 2 verifier and other
+magic bytes (rows 75 and 76), and `docs/testnet-run.md` section 9 has what an
+operator does and what was rehearsed. Restarting a network is its operators'
+to do and was not done here. Sections 9.1 to 9.10 are measured on the code as
+built, the rest of section 9 on prototypes that ran outside both trees. The
+scripts behind both are in `docs/probes/contracts/`.
 
 Evidence labels, as everywhere in this repository: `[E]` executed in this
 session, `[S]` read from source at the pinned commits, `[A]` argued or inferred.
@@ -1406,13 +1410,19 @@ Written with phase P:
 |---|---|---|---|
 | 74 | spend rule | A contract's rule may be a version 1 or a version 2 statement: the node reads the same eighteen bytes of either, and the verifier a chain names decides which opens. Widens row 66 | not on any chain as configured today; yes where a chain names a version 2 verifier |
 
+Written with the testnet's restart, on the branch after phase P (decision 16):
+
+| # | Area | Divergence | Consensus-affecting |
+|---|---|---|---|
+| 75 | testnet config | `predicateVerifierId` names the library of the public compiler line, `zkfol-native:zkfol-statement-v2/zinc-plus-55bf115`. A new chain from its first block. Supersedes row 38 | yes: another verifier is another chain |
+| 76 | testnet identity | Network magic `MOT2` where it was `MODT`, so that a node of the first chain and a node of the second drop each other at the handshake. Supersedes row 33 | no: nothing a node validates changes |
+
 Approved and not yet written. Each is written in the phase that builds it. The
-numbers moved up by four when rows 68 to 71 were taken, and by one more when
-phase P took 74 for the row above:
+numbers moved up by four when rows 68 to 71 were taken, by one when phase P
+took 74, and by two more with the rows above:
 
 | # | Area | Proposed divergence | Consensus-affecting |
 |---|---|---|---|
-| 75 | chain setting | `predicateVerifierId` moves when the compiler line does. A regenesis or a height-gated switch on the testnet. Not written in phase P: the testnet's configuration still names the version 1 library, and which of the two ways it moves is the owner's (decision 16) | yes |
 | later | spend rule | A declared expiry for rules that need an upper bound on height, checked by the node and evicted by the mempool. Not needed by vesting | yes |
 
 Not changed: the C entry point, the `PredicateVerifier` trait's signature, the proposition
@@ -1516,8 +1526,9 @@ Elixir dependencies of the compiler and are not in the shared object a node
 loads.
 
 **What the port does not do.** It does not move the testnet. A chain is on
-one line or the other by the verifier it names, and `testnet.conf` still names
-the version 1 library (decision 16).
+one line or the other by the verifier it names, and at the end of phase P
+`testnet.conf` still named the version 1 library. The branch after it changes
+that (decision 16, rows 75 and 76).
 
 ## 12. What must land first
 
@@ -1528,8 +1539,10 @@ block:
    holding value. Does not block: building and testing all of this on the
    testnet. Resolved by compiler line option B or C. Option B is built (section
    11.1): the public line's backend draws the prime from the transcript `[S]`.
-   A chain has it once it names that verifier, which the testnet does not yet.
-   The backend at that pin is the fork's and is not reviewed here.
+   A chain has it once it names that verifier. The testnet's configuration
+   does from row 75, on the branch after phase P, and a network has it when
+   its operators restart on that configuration. The backend at that pin is the
+   fork's and is not reviewed here.
 2. **The presence column** (section 2). Blocks: nothing in this design, which
    closes it for contract boxes. It is a hazard for version 1 to 3 boxes and
    should be assessed by whoever owns the compiler.
@@ -1776,6 +1789,26 @@ Put to the project owner with the first draft and answered on 2026-12-11 with
     `[A]`. Neither way is built or designed here (section 10, row 75).
     (iv) The compiler refuses a cell of `2^62` or more, as approved with the
     port. Raising that bound was not asked and is not done (section 3.2).
+    (v) Answered on 2026-12-13 with "whatever you suggest", to a report that
+    suggested reading both versions and asked which way the testnet should
+    move. Taken as: (i) stands, and (iii) is a restart from genesis. A restart
+    was suggested because the first chain holds nothing of value and its
+    history is all a restart loses, while keeping it would leave the
+    fixed-prime verifier on the consensus path for every old box, for good,
+    which is what the port was for removing. Built on
+    `claude/testnet-public-line`: `testnet.conf` names the version 2 verifier
+    (row 75). One thing was added there that the question did not name, as a
+    commit of its own for the owner to keep or drop: other magic bytes (row
+    76), because the two chains share a genesis state and a restarted node
+    that peered with a node of the first chain would follow its headers and
+    apply its opening blocks `[A]`. The same thing from the other side was
+    seen in the rehearsal: a node with the first chain's library followed the
+    second chain for 726 blocks, up to its first predicate spend `[E]`
+    (`docs/testnet-run.md` 9.3). Not done there and still the owner's: naming
+    `contractsFromHeight` on the testnet. Until it is named a box under a key
+    cannot be spent there, since rule 312 is on from the first block (row 72),
+    and the rehearsal's wallet had its second payment refused for exactly
+    that `[E]` (9.5 there). The restart is the cheapest moment to name it.
 
 ## 16. Escrow
 
