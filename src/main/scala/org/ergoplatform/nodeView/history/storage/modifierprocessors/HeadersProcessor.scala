@@ -414,6 +414,18 @@ trait HeadersProcessor extends ToDownloadProcessor with PopowProcessor with Scor
 
     /**
       * Validate non-genesis block header.
+      *
+      * Modulus: rule `hdrTooOld` takes the parent's height from `parent`, which is in
+      * hand, where upstream read it back from the height index with
+      * `heightOf(header.parentId)`. The number is the same, since that index holds a
+      * header's own `height` and nothing else (`toInsert`). The difference is when it
+      * can be read. `HistoryStorage.insert` writes a header and then its indexes, and
+      * this validator also runs for a header that has just arrived, on the
+      * synchronizer's thread, while the view holder is writing
+      * (`ErgoNodeViewSynchronizer.validateAndSetStatus`). A child judged between the two
+      * writes found its parent and no height for it. The rule is fatal, so the child
+      * was marked invalid, the peer that sent it was penalized, and the node did not
+      * ask for that header again. `DIVERGENCE.md` row 78.
       */
     private def validateChildBlockHeader(header: Header, parent: Header): ValidationResult[Unit] = {
       validationState
@@ -421,7 +433,7 @@ trait HeadersProcessor extends ToDownloadProcessor with PopowProcessor with Scor
         .validate(hdrHeight, header.height == parent.height + 1, InvalidModifier(s"${header.height} vs ${parent.height}", header.id, header.modifierTypeId))
         .validateNoFailure(hdrPoW, powScheme.validate(header), header.id, header.modifierTypeId)
         .validateEquals(hdrRequiredDifficulty, header.requiredDifficulty, requiredDifficultyAfter(parent), header.id, header.modifierTypeId)
-        .validate(hdrTooOld, heightOf(header.parentId).exists(h => fullBlockHeight - h < nodeSettings.keepVersions), InvalidModifier(heightOf(header.parentId).toString, header.id, header.modifierTypeId))
+        .validate(hdrTooOld, fullBlockHeight - parent.height < nodeSettings.keepVersions, InvalidModifier(parent.height.toString, header.id, header.modifierTypeId))
         .validateSemantics(hdrParentSemantics, isSemanticallyValid(header.parentId), InvalidModifier(s"Parent semantics broken", header.id, header.modifierTypeId))
         .validate(hdrFutureTimestamp, header.timestamp - time() <= MaxTimeDrift, InvalidModifier(s"${header.timestamp} vs ${time()}", header.id, header.modifierTypeId))
         .validateNot(alreadyApplied, historyStorage.contains(header.id), InvalidModifier(s"${header.id} already applied", header.id, header.modifierTypeId))
