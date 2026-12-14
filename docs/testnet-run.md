@@ -576,8 +576,8 @@ when this network opens to everyone.
 7. If a node falls behind its peers and its log calls a header they hold
    `permanently invalid`, restarting it is not enough: stop it, delete
    `history` and `state` under `.ergo`, keep `wallet`, and start it again
-   (9.5). A node built with row 78, on the branch `claude/header-race`, does
-   not refuse a header that way.
+   (9.5). A node built with row 78, which `main` carries, does not refuse a
+   header that way.
 
 ### 9.3 What was rehearsed `[E]`
 
@@ -721,8 +721,8 @@ sends is the one it refused, whose parent it holds. So a restart should be
 enough there `[A]`. It is a liveness fault of one node: the chain went on, and
 no node accepted anything the others refuse.
 
-The first half is fixed on the branch after this one, `claude/header-race`
-(row 78): rule `hdrTooOld` takes the parent's height from the parent header,
+The first half is fixed by row 78, written on `claude/header-race` and merged
+into `main`: rule `hdrTooOld` takes the parent's height from the parent header,
 which the validator holds, where it read it back from the index written after
 the header. `HeaderParentHeightSpecification` builds the state the node was
 caught in, a parent stored and its index not yet, and against upstream's line
@@ -752,8 +752,8 @@ with several miners comes with this noise in the miners' logs.
   contract height. 9.7 is the configuration with one, and it has them.
 - A reorganisation deeper than competing blocks at one height.
 - A fix for the candidate generator's fault, or for the second half of the
-  race (9.5). The first half is fixed on `claude/header-race` (row 78), and
-  that fix was not run on a chain of several miners: the race came once in 70
+  race (9.5). The first half is fixed by row 78, now on `main`, and that fix
+  was not run on a chain of several miners: the race came once in 70
   minutes, and a rehearsal that does not meet it shows nothing.
 
 ### 9.7 The configuration with a contract height, rehearsed `[E]`

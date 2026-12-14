@@ -936,8 +936,9 @@ not meet it shows nothing. CI, the wallet suite and the container suites were no
 
 Row 79. The owner was asked whether to fix the backend's proof decoder in a fork
 the project owns, pin zkFOL to it and move the testnet's verifier id, or to put
-a pre-check in zkFOL and keep the id, and answered "yes" to the first. Row 78 is
-not on this branch: it is the header race, on `claude/header-race`.
+a pre-check in zkFOL and keep the id, and answered "yes" to the first. Row 78,
+the header race, was written on `claude/header-race`, and both branches are
+merged into `main`.
 
 **The fork.** `Modulus-zkFOL/zinc-plus`, with `mariari/zinc-plus`'s history
 up to `55bf115`, the commit zkFOL's public line pinned. Branch

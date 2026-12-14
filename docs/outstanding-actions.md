@@ -408,11 +408,12 @@ it is code that does not exist; it is decisions and operations.
     more of them than one with 120s `[A]`. It is one node's liveness: no node
     accepted what another refuses. `docs/testnet-run.md` 9.5.
 
-    **The first half is fixed** on branch `claude/header-race`, after the
-    testnet branch, on the owner's word: rule `hdrTooOld` reads the parent's
-    height from the parent header (`DIVERGENCE.md` row 78), and a spec holds
-    the state that was refused `[E]`. Merging it is the owner's. The second
-    half, how a node answers a sync message from fork blocks, is unchanged.
+    **The first half is fixed** on the owner's word, written on branch
+    `claude/header-race` and merged into `main` with the testnet branch: rule
+    `hdrTooOld` reads the parent's height from the parent header
+    (`DIVERGENCE.md` row 78), and a spec holds the state that was refused
+    `[E]`. The second half, how a node answers a sync message from fork
+    blocks, is unchanged.
 
 11. **Several mining nodes meet item 4's fault** `[E]`. Item 4 says several
     miners from genesis and one thread each. With three nodes at one thread

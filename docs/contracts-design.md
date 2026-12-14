@@ -1828,8 +1828,9 @@ Put to the project owner with the first draft and answered on 2026-12-11 with
     payment went through, and the devnet's signed, ownership and escrow runs
     passed on it with the testnet's prefix (`docs/testnet-run.md` 9.7). The
     same answer covered fixing a header race the first rehearsal found, which
-    is upstream's code and no part of this design; it is on its own branch
-    after this one (`DIVERGENCE.md` row 78 there).
+    is upstream's code and no part of this design; it was written on a branch
+    of its own after this one, and both are merged into `main`
+    (`DIVERGENCE.md` row 78).
 
     (vii) Answered on 2026-12-14 with "yes", to the question whether to fix
     the backend's proof decoder in a fork the project owns, pin zkFOL to it
