@@ -13,7 +13,7 @@ import org.ergoplatform.wallet.interpreter.TransactionHintsBag
 import org.ergoplatform._
 import org.ergoplatform.nodeView.history.ErgoHistoryUtils.EmptyHistoryHeight
 import org.ergoplatform.wallet.Constants.ScanId
-import org.ergoplatform.wallet.utils.WalletGenerators.{additionalRegistersGen, additionalTokensGen, boxIdGen, ergoBoxGen, validValueGen}
+import org.ergoplatform.wallet.utils.WalletGenerators.{CoinsTotalTest, additionalRegistersGen, additionalTokensGen, boxIdGen, ergoBoxGen, validValueGen}
 import org.scalacheck.Gen
 import scorex.db.ByteArrayWrapper
 import scorex.util.ScorexLogging
@@ -248,10 +248,22 @@ object ErgoNodeTransactionGenerators extends ScorexLogging {
   lazy val validErgoTransactionWithAssetsGen: Gen[(IndexedSeq[ErgoBox], ErgoTransaction)] =
     validErgoTransactionGenTemplate(minAssets = 1)
 
-  def boxesHolderGenOfSize(numBoxes:Int): Gen[BoxHolder] = Gen.listOfN(numBoxes, ergoBoxGenForTokens(Seq(), trueLeafGen))
+  // A box in a generated state holds at least what validUnsignedTransactionFromBoxes gives
+  // each output, so a transaction can spend it on its own, as a block's first transaction
+  // does when the state holds no emission box. With validValueGen's lower bound of 800,
+  // about one box in 7,000 held less, and building that transaction threw
+  // "requirement failed".
+  private lazy val spendableBoxGen: Gen[ErgoBox] = ergoBoxGen(
+    propGen = trueLeafGen,
+    tokensGen = Gen.const(Seq()),
+    valueGenOpt = Some(Gen.choose(BoxUtils.sufficientAmount(extendedParameters), CoinsTotalTest / 1000)),
+    heightGen = EmptyHistoryHeight
+  )
+
+  def boxesHolderGenOfSize(numBoxes:Int): Gen[BoxHolder] = Gen.listOfN(numBoxes, spendableBoxGen)
     .map(l => BoxHolder(l))
 
-  lazy val boxesHolderGen: Gen[BoxHolder] = Gen.listOfN(2000, ergoBoxGenForTokens(Seq(), trueLeafGen))
+  lazy val boxesHolderGen: Gen[BoxHolder] = Gen.listOfN(2000, spendableBoxGen)
     .map(l => BoxHolder(l))
 
   def transactionSigningRequestGen(includeInputs: Boolean): Gen[TransactionSigningRequest] = for {
