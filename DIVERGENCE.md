@@ -861,7 +861,8 @@ run and in every earlier matrix of this session.
 (`N1` to `N3`), the network's prefix (`MODULUS_PREFIX`), the wait after a block
 that carries proofs (`AFTERWARDS`) and `TOLD=all` from the environment, and
 `ModulusTx` takes `MODULUS_PREFIX` where a command is given no prefix. Unset,
-each is what it was.
+each is what it was, but for one wait: `signed-e2e.sh` and `escrow-e2e.sh` gave
+the chain 20 seconds after a block with a proofs section and now give it 30.
 
 **Not run:** any network; CI, the wallet suite, the container suites; a contract
 box before the height on this configuration, which has no before.

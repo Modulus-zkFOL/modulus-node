@@ -797,3 +797,26 @@ of `2^62` or more in a register, which the compiler refuses to build a spend
 for and the unit tests of both repositories cover (the design, sections 3.2
 and 16.4). And as before: no wallet built these, no reorganisation was tried,
 and the testnet was not touched.
+
+## 17. The four runs again, with the drivers taken to the testnet
+
+Branch `claude/testnet-public-line`, 2026-12-14. `[E]` throughout. The scripts
+of sections 3, 13, 14 and 15 were changed so that they can also run against the
+testnet's configuration (`docs/testnet-run.md` 9.7): the nodes' addresses, the
+network's prefix, `TOLD=all` and the wait after a block with a proofs section
+come from the environment. Here they ran in their default mode, with nothing
+set, on three fresh devnet chains made as in section 16, with the jar of
+`b196e41` (`modulus-node-0.0.0-630-b196e416`, sha256 `dbe12a3b...84bd`) and the
+library and compiler of section 16.
+
+| Script | Chain | Checks | Blocks |
+|---|---|---|---|
+| `vesting-e2e.sh` | contracts from 800 on nodes 1 and 2, rule 312 off | 81, as expected | first payment 801, the twin 842, second 925, last 1052, version 5 1078 |
+| `ownership-e2e.sh` | contracts from 800 on nodes 1 and 2, rule 312 from 1 | 34, as expected | the wallet's own box 801, the contract's payment 822, the beneficiary's spend 840 |
+| `signed-e2e.sh` | contracts and rule 312 from 1, every node told | 27, as expected | signed 775, version 5 801 |
+| `escrow-e2e.sh` | the same chain, after it | 76, as expected | 952, 970, 983, 1002, and 1104 after the timeout at 1091 |
+
+The counts are section 16's, and node 3 stopped where it was untold, as there.
+One default moved: `signed-e2e.sh` and `escrow-e2e.sh` waited 20 seconds after
+a block with a proofs section before asking whether the chain went on, and now
+wait 30, as `vesting-e2e.sh` did. The outputs were kept outside the tree.
