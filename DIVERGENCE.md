@@ -96,6 +96,10 @@ as the binary artifact `org.scorexfoundation:sigma-state_2.12:6.0.6`.
 | 77 | CT | testnet config | **The testnet reads contracts from its first block.** `chain.contractsFromHeight = 1` in `testnet.conf`, where it was unset. The owner's decision, asked by name after the rehearsal of rows 75 and 76 and answered 2026-12-13. It is the one height row 69 gates on, so three things are on together from block 1 of the testnet's second chain: a box of proposition version 4 or 5 is a contract (rows 64 to 67), rule 312 admits an input under a bare public key, which is what a wallet's change is (row 72), and a descriptor may ask who signed (row 73). The first chain named no height and read none of it; rows 69, 72 and 73 say of their day that no network had named one. No code changed. Both test configurations layer over this file, so both pin `contractsFromHeight = null` beside the pin row 61 put there for rule 312, and `TestnetChainSettingsSpec` now holds what the file itself says. The genesis state digest is the one it was `[E]`. Rehearsed on one machine, from genesis to block 908 `[E]` (`docs/testnet-run.md` 9.7): a wallet's second payment, which spends its own change, was mined where the configuration before this row refused it; predicate boxes of versions 3 and 2 were spent as before; and the devnet's three drivers for contracts under rule 312 ran with the testnet's ports and prefix, twice each, with 27, 29 and 76 checks as expected every time and boxes of versions 4 and 5 among them. A node of the jar built before this row, with the same verifier and magic and no height, followed 724 blocks and refused block 725, the first with an input under a public key. Every operator needs the same file. | yes | [E] |
 | 78 | CH | header rule | **Rule `hdrTooOld` reads a parent's height from the parent header, where upstream read it back from the height index.** `HeadersProcessor.validateChildBlockHeader`: `fullBlockHeight - parent.height < keepVersions`, where it was `heightOf(header.parentId).exists(h => fullBlockHeight - h < keepVersions)`. One line, on branch `claude/header-race`, which is separate from the testnet's restart. The index holds a header's own `height` and nothing else (`toInsert`), so the two agree wherever both exist `[S]`, and `HeaderParentHeightSpecification` holds that for headers on the best chain and off it `[E]`. They differ in one state. `HistoryStorage.insert` writes a header to one store and then its indexes to another, and the rule is also asked about a header that has just arrived, on the synchronizer's thread while the view holder writes (`ErgoNodeViewSynchronizer.validateAndSetStatus`). A child judged between the two writes found its parent and no height for it. The rule is fatal, so the child was marked invalid in the delivery tracker, for `invalidModifiersCacheExpiration`, four hours by default, and the peer that sent it was penalized. Seen once, in a rehearsal with three mining nodes: a header its peers held as valid was refused with `... <config.keepVersions>. None`, and that node then mined a fork of its own `[E]` (`docs/testnet-run.md` 9.5). The spec builds that state, a parent stored and its indexes not: against upstream's line the child is refused with that message, `None` included, and with this line it is applicable `[E]`. The boundary is where it was: a header whose parent is exactly `keepVersions` below the best full block is refused and one block nearer is not, before the change and after `[E]`. Rule 209 is fatal and not disableable, which upstream's registry calls consensus-critical, so this is a row and not a note. It reads the node's own best full block and its own `keepVersions`, so it never decided what is valid on a chain, and the mark it left was in memory and not in history: a node with this change and a node without it agree about every header and every block `[A]`. Not changed: why a restart did not bring that node back, `ErgoHistoryReader.commonPoint` (notes). | no: it is what one node will still take onto a fork, from that node's own height and setting `[A]` | [E] |
 | 79 | CT | testnet config | **The testnet names the library whose backend refuses a crafted proof instead of ending with it. Amends row 75.** `chain.predicateVerifierId = "zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e"`, where row 75 named `...-55bf115`. The library is built from zkFOL `claude/public-line` at `c3df89a`, which pins the Zinc+ backend to `ad21f9e` of `Modulus-zkFOL/zinc-plus`, a fork of `mariari/zinc-plus`: `55bf115` and three commits. At `55bf115` three paths of the verifier end in an allocation that fails, and a failed allocation aborts the process, so the library ended the JVM that loaded it: the proof decoders reserved counts read off the proof before reading what they count; the Merkle path walk of the Zip+ opening wrapped a leaf count above 2^63 to a split of zero and grew without end; and the lookup verifier sized an eq table by a witness length the proof's meta named unchecked. The first two were run, the second by changing eight bytes of a real proof, since the leaf count is not absorbed into the transcript `[E]`; the third is argued from the code `[A]`. With `ad21f9e` the decoders grow as they read, the walk is at most 64 steps, and a group's witness length must be the trace's rows (`docs/verifier-boundary.md` 6.3). **An honest proof is answered as before** `[A]`: no change touches a value an honest prover writes, every prover writing the witness length as the trace's rows `[S]`; the thirteen real version 2 spends verify and their tampered forms are refused case for case; and a node with the new library synced from genesis a chain mined by the old one, a predicate spend in it `[E]`. So this is not another chain. Rehearsed on two devnet nodes `[E]` (`docs/devnet-evidence/verifier-move-rehearsal.txt`): the new library's node answered HTTP 400 to three spends carrying crafted proofs and stayed up, then accepted the honest spend of the same box; the old library's node, sent one of them, died with `memory allocation of 8589934592 bytes failed`. Row 10 is the mechanism and is unchanged: a node whose library reports another id refuses every predicate spend, so an operator replaces the library and this file together. Not fixed: the first chain's library, which no configuration names now; and the work a crafted proof's bytes can ask for, which is bounded by its size. | yes: the library answers every predicate spend. Honest spends are answered as before; a crafted one is refused where it ended the node | [E] |
+| 80 | CR | test | `ErgoNodeViewHolderSpec`'s "txScriptFailure carries failing transaction id" spends a box the genesis block made that anyone can spend, found by its `TrueTree` script, where it spent the first box by id in the state. That first box was the genesis state's treasury box, which the test prover cannot sign for, whenever its fixed id `2347cf01...` sorted below every box the genesis block made: 1 start in 300 when measured `[E]`. The block meant to be valid was then refused with `MalformedModifierError` `(false,545)`, CI attempt 3's failure on main `9e685a9`. The test is upstream's, unchanged at the fork base `[E]`. Test-only: no production code, no assertion weakened. | no | [E] |
+| 81 | CR | test | The node tests' generated states, `boxesHolderGen` and `boxesHolderGenOfSize`, give every box at least `BoxUtils.sufficientAmount(extendedParameters)`, 1,351,680 nanoERG under the test parameters, which is what `validUnsignedTransactionFromBoxes` gives each output; they drew from `validValueGen`, whose floor is 800. A generated state holds no emission box, so the first transaction of each block built from it spends one or two of its boxes and nothing else, and when that was a single box below the minimum (about one box in 7,000), building the block threw `IllegalArgumentException: requirement failed` from the generator's unnamed `require(inputSum >= minValue)`. That is CI attempt 2's failure of `ErgoSanityUTXO` "StateTests: application after rollback is possible", and any test building blocks from these states could meet it. With such a box first by id, 11 of 20 builds threw exactly that `[E]`; after the change, 0 of 50,000 sampled boxes are below the minimum `[E]`. The generators are upstream's, unchanged at the fork base `[E]`. Test-only: no production code, no assertion weakened. | no | [E] |
+| 82 | CR | test | In `ErgoNodeViewSynchronizerSpecification`, the second fixture waits until the view holder has started before a test runs, and two tests have the view holder apply their chains itself, "receiving out-of-order header should request it again" and "apply continuation header from syncV2 and download its block", where they appended them to a second `ErgoHistory` opened over the holder's directory. The two histories share one LevelDB through `StoreRegistry`, but each `HistoryStorage` caches an index value once it has read one, so whenever the holder read its best header id between two appends, it kept the older id. The out-of-order test's holder then set the header aside in its headers cache instead of trying it, and the header stayed `Received`, CI attempt 1's failure; the continuation test's synchronizer, which looks for the continuation by the holder's best header id, found none and asked for no block sections, which a loaded run here showed. Forced, the holder reports height 1 after both appends while a fresh history reports 2, and the header stays `Received` for 5 seconds `[E]`. Waiting for the holder also means it always starts from the empty directory the fixture leaves, where before it could find the test's files and restore from them. The tests and the fixture are upstream's, unchanged at the fork base `[E]`. Test-only: no production code, no assertion weakened. | no | [E] |
+| 83 | CR | test | The same spec's `withFixture` hands the synchronizer its 1000-header history only after the view holder has answered the synchronizer's start-up request, which it makes sure of with an `Identify` to the synchronizer and one `GetNodeViewChanges` of its own to the holder. On start the synchronizer asks the holder for its history and keeps whichever history arrives last, and the holder's answer is its own empty history, so whenever that answer arrived after the fixture's history, a test compared the peer's chain with an empty one. "SyncInfoSpec V2 - forked peer" then sent no `Inv` and timed out, CI attempt 2's other failure. Forced, history first and answer after: 3 of 3 runs time out with CI's message; answer first: 3 of 3 send the `Inv` `[E]`. The fixture is upstream's, unchanged at the fork base `[E]`, and every `withFixture` test in the spec now starts in this order. Test-only: no production code, no assertion weakened. | no | [E] |
 
 ## Phase 0 notes
 
@@ -991,3 +995,81 @@ they had with the old library (`docs/contracts-devnet-run.md` section 18).
 
 `docs/verifier-boundary.md` 6.3 has the audit, every check with its numbers,
 and what it leaves open.
+
+## CI flake notes (2026-12-14)
+
+**Why these are rows.** Rows 80 to 83 change test code only, as rows 56 to 59
+did, and are written down for the same reason: upstream tests and fixtures
+now behave differently from upstream's. Phase `CR` is the release of
+`v0.2.0-testnet.1`. Nothing under `src/main` changed, no assertion was
+weakened, no test was skipped or quarantined, and no existing timeout was
+lengthened. The new waits, 10 seconds each and scaled by the test time factor,
+for the view holder's answers and for the chains it applies, bound waits for
+events that do arrive.
+
+**What happened.** Main at `9e685a9`, after merging `claude/testnet-public-line`
+and `claude/header-race`, failed CI run 49353974040 on all three attempts, each
+time on different tests: attempt 1 on the out-of-order header test (row 82),
+attempt 2 on the rollback sanity test (row 81) and the forked-peer test (row
+83), attempt 3 on the script-failure test (row 80). The main before the merges,
+`269376e`, passed the node tests in run 49360314164, and the node test job took
+as long before the merge as after (12:37 and 12:08, against 13:24, 11:45 and
+12:40), so the merge did not slow the suite. The tests, their fixtures and
+their generators are byte for byte the fork base's `[E]`, so each race is
+inherited; why four surfaced on this commit is not known `[A]`. A fifth test
+with row 82's cause failed here under load after the first round of fixes, and
+row 82 covers it.
+
+**How each was confirmed** `[E]`, each in a scratch spec run once and deleted:
+
+- Row 80: over 300 genesis starts, the old pick was the treasury box once and a
+  box the genesis block made 299 times.
+- Row 81: the test parameters give `minValuePerByte` 330, so the minimum is
+  4096 times that, 1,351,680. `validValueGen` draws evenly from 800 to
+  9,500,000,000, so 1.42 in 10,000 boxes fall below it, and 6 of 50,000 sampled
+  did. In a state whose first box by id held 800, 11 of 20 block builds threw at
+  `ErgoNodeTransactionGenerators.scala:138` and 9 built a block, as expected
+  when the first transaction takes one box or two at random.
+- Row 82: with the holder started, the test's history appended the first
+  header, the holder read its height (1), and the test's history appended the
+  second; the holder still said 1 while the test's history and a fresh one said
+  2, and the out-of-order header stayed `Received` for 5 seconds, the CI
+  failure's message. Before the fix the test failed here once unforced, in the
+  third of three runs, while a compile loaded the CPU. The continuation test
+  failed unforced in the first loaded run after the first round of fixes, 25
+  passed and 1 failed, timing out on the block section requests.
+- Row 83: a view holder that held the synchronizer's request back until the
+  fixture's history had gone in made the test time out 3 times of 3 with CI's
+  message, `timeout (9 seconds) during fishForMessage`; answered first, the
+  `Inv` went out 3 times of 3.
+
+**After the fixes** `[E]`, on an Intel Xeon at 2.30 GHz, 4 cores, 15 GiB,
+Linux 6.18.44, OpenJDK 1.8.0_514, sbt 1.11.1:
+
+- `ErgoNodeViewHolderSpec`, `ErgoSanityUTXO`, `ErgoSanityDigest` and the
+  synchronizer spec together, with rows 80, 81 and 83 as committed and an
+  earlier form of row 82: 219 passed, 0 failed, 2 ignored.
+- The synchronizer spec as committed: 4 runs idle and 6 with four busy loops on
+  the four cores, 26 of 26 each.
+- The node suite whole at Scala 2.12.20, as CI runs it but without `clean`: 823
+  passed, 0 failed, 2 ignored.
+
+CI on the merge into main had not run when this was written;
+`docs/release.md` records it.
+
+**Left as they are** `[A]`. Thirteen other tests in the spec still append
+through a second history. From a read of their checks, none needs the view
+holder's best header to be current: they check the delivery tracker or the
+messages sent, or hand the synchronizer that same history before it syncs. With
+the fixture waiting, the holder's start can no longer land between their
+appends.
+
+**Seen, not changed** `[A]`. `HistoryStorage.getIndex` reads the store on a
+cache miss and then caches what it read, so a reader on another thread can
+cache a value older than the one a writer has just cached. For the best header
+id that leaves a stale height until the next header is written. The
+synchronizer reads the view holder's history from its own thread, so the
+staleness row 82 forced could arise in a running node in principle, though only
+while the key is missing from the cache, which after the first header only
+eviction allows, and the next header clears it. Not observed, upstream's code,
+and outside a test-only change.
