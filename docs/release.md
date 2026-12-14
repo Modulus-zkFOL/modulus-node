@@ -103,9 +103,9 @@ this is how you find out in the first minute rather than the first hour.
 ## The second chain
 
 `testnet.conf` on the branch `claude/testnet-public-line` names another
-verifier and other magic bytes (`DIVERGENCE.md` rows 75 and 76). A release cut
-from it is a release for another chain than `v0.1.0-testnet.1`'s, starting at
-its own first block:
+verifier and other magic bytes (`DIVERGENCE.md` rows 75 and 76), and a contract
+height (row 77). A release cut from it is a release for another chain than
+`v0.1.0-testnet.1`'s, starting at its own first block:
 
 - The verifier is the library zkFOL's public line builds. It reads statement
   version 2, and each library answers no to the other's statements, so a box
@@ -113,8 +113,11 @@ its own first block:
   over. Nothing is carried over.
 - The magic is `MOT2`. A node of `v0.1.0-testnet.1` and a node of the next
   release drop each other at the handshake `[E]`.
+- Contracts are read from the first block: `contractsFromHeight = 1`. From
+  the same block a wallet's own boxes can be spent and a contract can ask who
+  signed. `v0.1.0-testnet.1` named no height and read none of it.
 - The genesis state digest is the one above. It is derived from the genesis
-  boxes, and neither change touches them.
+  boxes, and none of these changes touches them `[E]`.
 
 Checked on that branch `[E]`, 2026-12-13: `bin/build-verifier.sh` against a
 checkout of zkFOL `38cca7b` prints

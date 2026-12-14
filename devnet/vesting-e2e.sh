@@ -33,7 +33,28 @@ JAR="${JAR:-$(ls -t "$HERE"/../target/scala-2.12/modulus-node-*.jar | head -1)}"
 TOOL="$BASE/tool"
 WORK="$BASE/vesting"; LOCK="$WORK/lock"
 KEY="api_key: hello"
-N1=http://127.0.0.1:9052; N2=http://127.0.0.1:9053; N3=http://127.0.0.1:9054
+# The three nodes, and the network their addresses are spelled for. A devnet's, unless
+# the environment says otherwise: a rehearsal of the testnet's configuration runs these
+# same steps with N1 to N3 at its ports and MODULUS_PREFIX=48, which ModulusTx reads too.
+N1="${N1:-http://127.0.0.1:9052}"; N2="${N2:-http://127.0.0.1:9053}"; N3="${N3:-http://127.0.0.1:9054}"
+export MODULUS_PREFIX="${MODULUS_PREFIX:-32}"
+# Seconds given to the chain to build a block on top of one that carries a proofs
+# section, before asking whether it did. A devnet's blocks come every second. A chain
+# with real difficulty needs several of its block times here.
+AFTERWARDS="${AFTERWARDS:-30}"
+# Where the two heights a run depends on are named. make-configs.sh writes them into
+# each node's own file, and a run reads them back from there. Where the chain's own
+# file names them, as the testnet's does, a node's file says nothing of either, and
+# TOLD=all stands for that: every node has them, from the jar.
+heights_named() {
+  if [ "${TOLD:-}" = "all" ]; then
+    echo "rule 312      : named in the chain's own file, for every node"
+    echo "contracts     : named in the chain's own file, for every node"
+  else
+    echo "rule 312      : $(grep -o 'predicateOnlyFromHeight[^"]*' "$BASE/node1.conf" | head -1)"
+    echo "contracts     : $(for N in 1 2 3; do grep -o 'contractsFromHeight[^"]*' "$BASE/node$N.conf" | head -1 | tr '\n' ';'; done)"
+  fi
+}
 
 CAP="${CAP:-1000000000}"        # 1 ERG a period
 FLOOR="${FLOOR:-10000000}"      # 0.01 ERG
@@ -161,8 +182,8 @@ OTHER=$(mtx true-address)
 ( cd "$ZKFOL" && CAP=$CAP FLOOR=$FLOOR PERIOD=$PERIOD PAYEE=$PAYEEHASH OUT="$LOCK" MIX_ENV=test \
     mix run "$HERE/vesting.exs" 2>&1 | grep -v "^Picked up" | tail -1 )
 COMMITMENT=$(cat "$LOCK/commitment.hex")
-ADDRESS=$(mtx address "$COMMITMENT" 32 4)
-ADDRESS5=$(mtx address "$COMMITMENT" 32 5)
+ADDRESS=$(mtx address "$COMMITMENT" "$MODULUS_PREFIX" 4)
+ADDRESS5=$(mtx address "$COMMITMENT" "$MODULUS_PREFIX" 5)
 GATE=$(grep -o 'contractsFromHeight = [0-9]*' "$BASE/node1.conf" | grep -o '[0-9]*$')
 echo "beneficiary        : $PAYEE"
 echo "its script hash    : $PAYEEHASH"
@@ -347,8 +368,10 @@ print(sum(1 for b in ('$P1','$P2','$P3') if b in held))")"
 say "11. the three nodes"
 FIRST=${BLOCK_first:-0}; TOP=${BLOCK_last:-0}
 for i in $(seq 1 120); do [ "$(height $N2)" -ge "$TOP" ] && break; sleep 1; done
-for N in 1 2 3; do
-  curl -sS -m 10 "http://127.0.0.1:$((9051 + N))/info" \
+N=0
+for NODE in $N1 $N2 $N3; do
+  N=$((N + 1))
+  curl -sS -m 10 "$NODE/info" \
     | py "print('node$N: full height', d.get('fullHeight'), 'headers', d.get('headersHeight'), 'best full block', str(d.get('bestFullHeaderId'))[:16])"
 done
 for h in $FIRST $TOP; do
@@ -372,7 +395,7 @@ check "remainder" "$((FIFTH - CAP))" "$(field "$WORK/C1.json" "['value']")"
 # A block that carries a proofs section says so in its header. Whether the chain
 # goes on from such a block is its own question, asked last because a chain that
 # does not go on can show nothing after it.
-sleep 30
+sleep "$AFTERWARDS"
 AFTER=$(height $N1)
 check "the chain goes on after a block that carries a proofs section" "yes" "$([ "$AFTER" -gt "${BLOCK_fifth:-0}" ] && echo yes || echo "no: node 1 is still at $AFTER")"
 if [ "$AFTER" -le "${BLOCK_fifth:-0}" ]; then

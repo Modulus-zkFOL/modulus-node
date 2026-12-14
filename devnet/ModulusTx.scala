@@ -30,6 +30,8 @@ import sigmastate.crypto.DLogProtocol.DLogProverInput
  *         [addressPrefix]
  *       print the signed transaction JSON that spends that box with this proof.
  *       The prefix is the network <outAddress> belongs to: 32 devnet, 48 testnet.
+ *       Where a command takes a prefix and is given none, it is `MODULUS_PREFIX`
+ *       from the environment, and 32 if that is not set either.
  *
  *       The input box decides the shape. A version 2 box names its proof by
  *       digest and the proof travels beside the transaction, so what is printed
@@ -114,6 +116,12 @@ import sigmastate.crypto.DLogProtocol.DLogProverInput
  */
 object ModulusTx extends ApiCodecs {
 
+  /** The network of an address where a command is not told one: `MODULUS_PREFIX` if
+    * the environment sets it, which is how a run on another network than the devnet
+    * says so once for every command, and the devnet's 32 if it does not. */
+  private val DefaultPrefix: Byte =
+    sys.env.get("MODULUS_PREFIX").map(_.toByte).getOrElse(ModulusNetworkEncoder.NetworkPrefix)
+
   /** Base16, `-` for empty, or `@path` to read the Base16 from a file. A raw Zinc+
     * proof runs past the 128 KiB a single argv entry holds, so it arrives by file. */
   private def hex(s: String): Array[Byte] =
@@ -129,7 +137,7 @@ object ModulusTx extends ApiCodecs {
   def main(args: Array[String]): Unit = VersionContext.withVersions(3.toByte, 0.toByte) {
     args.toList match {
       case "address" :: c :: rest =>
-        val prefix = rest.headOption.map(_.toByte).getOrElse(ModulusNetworkEncoder.NetworkPrefix)
+        val prefix = rest.headOption.map(_.toByte).getOrElse(DefaultPrefix)
         val version = rest.drop(1).headOption.map(_.toByte).getOrElse(PredicateProposition.Version)
         val commitment = PredicateCommitment.fromBytes(hex(c)).get
         val propositionBytes = PredicateProposition.toBytes(commitment, version)
@@ -155,7 +163,7 @@ object ModulusTx extends ApiCodecs {
         // an argument because the tool serves more than one network: defaulting it
         // meant `spend` decoded every address as devnet and died on a testnet one
         // with "address is for network 0x30, not 0x20".
-        val prefix = rest.headOption.map(_.toByte).getOrElse(ModulusNetworkEncoder.NetworkPrefix)
+        val prefix = rest.headOption.map(_.toByte).getOrElse(DefaultPrefix)
         val enc = new ModulusNetworkEncoder(prefix)
         val outTree = enc.fromString(outAddr).get.script
 
@@ -182,7 +190,7 @@ object ModulusTx extends ApiCodecs {
         }
 
       case "scripthash" :: address :: rest =>
-        val enc = new ModulusNetworkEncoder(rest.headOption.map(_.toByte).getOrElse(ModulusNetworkEncoder.NetworkPrefix))
+        val enc = new ModulusNetworkEncoder(rest.headOption.map(_.toByte).getOrElse(DefaultPrefix))
         println(Base16.encode(scriptHash(enc.fromString(address).get.script)))
 
       case "longs" :: numbers if numbers.nonEmpty =>
@@ -192,13 +200,13 @@ object ModulusTx extends ApiCodecs {
         println(Base16.encode(ValueSerializer.serialize(ByteArrayConstant(hex(bytesHex)))))
 
       case "true-address" :: rest =>
-        val enc = new ModulusNetworkEncoder(rest.headOption.map(_.toByte).getOrElse(ModulusNetworkEncoder.NetworkPrefix))
+        val enc = new ModulusNetworkEncoder(rest.headOption.map(_.toByte).getOrElse(DefaultPrefix))
         println(Pay2SAddress(TrueTree)(enc).toString)
 
       case "vest" :: mode :: branch :: vestJson :: feeJson :: payee :: cap :: period :: height ::
         descriptor :: options if Set("facts", "tx")(mode) && Set("continue", "close")(branch) =>
         val option = options.map(_.split("=", 2)).collect { case Array(k, v) => k -> v }.toMap
-        val enc = new ModulusNetworkEncoder(option.get("prefix").map(_.toByte).getOrElse(ModulusNetworkEncoder.NetworkPrefix))
+        val enc = new ModulusNetworkEncoder(option.get("prefix").map(_.toByte).getOrElse(DefaultPrefix))
         val vest = boxOf(vestJson)
         val feeBox = boxOf(feeJson)
         val second = option.get("second").map(boxOf)
@@ -276,7 +284,7 @@ object ModulusTx extends ApiCodecs {
       case "own" :: mode :: boxJson :: feeJson :: to :: height :: descriptor :: options
         if Set("facts", "tx")(mode) =>
         val option = options.map(_.split("=", 2)).collect { case Array(k, v) => k -> v }.toMap
-        val enc = new ModulusNetworkEncoder(option.get("prefix").map(_.toByte).getOrElse(ModulusNetworkEncoder.NetworkPrefix))
+        val enc = new ModulusNetworkEncoder(option.get("prefix").map(_.toByte).getOrElse(DefaultPrefix))
         val owned = boxOf(boxJson)
         val feeBox = boxOf(feeJson)
         val at = height.toInt
@@ -342,7 +350,7 @@ object ModulusTx extends ApiCodecs {
         }
 
       case "keygen" :: rest =>
-        val enc = new ModulusNetworkEncoder(rest.headOption.map(_.toByte).getOrElse(ModulusNetworkEncoder.NetworkPrefix))
+        val enc = new ModulusNetworkEncoder(rest.headOption.map(_.toByte).getOrElse(DefaultPrefix))
         val secret = DLogProverInput.random()
         println(s"${secret.w.toString(16)} ${P2PKAddress(secret.publicImage)(enc)}")
 

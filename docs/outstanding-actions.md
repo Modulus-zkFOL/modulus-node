@@ -381,18 +381,16 @@ it is code that does not exist; it is decisions and operations.
    network is restarted by the people who run it. The branch
    `claude/testnet-public-line` makes `testnet.conf` name the verifier of
    zkFOL's public line and other magic bytes (`DIVERGENCE.md` rows 75 and 76),
-   and `docs/testnet-run.md` section 9 is the runbook and the rehearsal. What
+   and read contracts from the chain's first block (row 77), and
+   `docs/testnet-run.md` section 9 is the runbook and the two rehearsals. What
    it needs from a person: merge the branch; merge or tag zkFOL
    `claude/public-line` so that a release has a commit to point at (item 2);
    cut a release; and have every operator start from an empty data directory
-   with the new jar and the new library. Whether to name `contractsFromHeight`
-   at the same moment is a decision of its own: until it is named, a box under
-   a key cannot be spent on a chain with rule 312 on
-   (`docs/contracts-design.md` decision 16). The rehearsal met that on its
-   second payment `[E]`: a wallet puts its own change into what it spends, and
-   the node refuses the payment whole. `testnet/fund.sh` works around it for
-   the spend scripts by naming a miner's reward. A person with a wallet has no
-   such script (`docs/testnet-run.md` 9.5).
+   with the new jar and the new library. The first rehearsal ran without a
+   contract height and met what that costs on its second payment `[E]`: a
+   wallet puts its own change into what it spends, and the node refused the
+   payment whole. The owner named the height at 1 after it, and the second
+   rehearsal's wallet paid twice `[E]` (`docs/testnet-run.md` 9.5 and 9.7).
 
 10. **A mining node can leave the chain and stay off it** `[E]`. Seen once in
     the rehearsal of item 9, with three nodes mining on one machine. A header

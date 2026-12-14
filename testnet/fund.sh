@@ -10,8 +10,11 @@
 # one payment the smallest box a wallet holds is its own change, under its public
 # key, and on a chain with rule 312 on and no contract height an input like that is
 # refused (DIVERGENCE.md rows 61 and 72). So on such a chain a wallet's first payment
-# goes through and its second does not, which is how docs/testnet-run.md section 9.3
+# goes through and its second does not, which is how docs/testnet-run.md section 9.5
 # met it. A reward's script is on the rule's short list at every height.
+#
+# The testnet has named a contract height since (row 77), and a wallet there pays as
+# a wallet does. This way of funding stays because it is right on either kind of chain.
 #
 # A reward can be spent 720 blocks after the block that made it (`minerRewardDelay`).
 REWARD_DELAY=${REWARD_DELAY:-720}

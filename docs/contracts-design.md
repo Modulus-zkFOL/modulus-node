@@ -26,8 +26,9 @@ reads the statement version that line writes beside the one it read before
 this tree are that line's from phase P on. Phase P moved no chain. The branch
 after it, `claude/testnet-public-line`, is the testnet's restart as the owner
 chose it (decision 16): `testnet.conf` names the version 2 verifier and other
-magic bytes (rows 75 and 76), and `docs/testnet-run.md` section 9 has what an
-operator does and what was rehearsed. Restarting a network is its operators'
+magic bytes (rows 75 and 76), and reads contracts from the chain's first block
+(row 77), and `docs/testnet-run.md` section 9 has what an operator does and what
+was rehearsed. Restarting a network is its operators'
 to do and was not done here. Sections 9.1 to 9.10 are measured on the code as
 built, the rest of section 9 on prototypes that ran outside both trees. The
 scripts behind both are in `docs/probes/contracts/`.
@@ -1416,10 +1417,11 @@ Written with the testnet's restart, on the branch after phase P (decision 16):
 |---|---|---|---|
 | 75 | testnet config | `predicateVerifierId` names the library of the public compiler line, `zkfol-native:zkfol-statement-v2/zinc-plus-55bf115`. A new chain from its first block. Supersedes row 38 | yes: another verifier is another chain |
 | 76 | testnet identity | Network magic `MOT2` where it was `MODT`, so that a node of the first chain and a node of the second drop each other at the handshake. Supersedes row 33 | no: nothing a node validates changes |
+| 77 | testnet config | `contractsFromHeight = 1`: contracts, a key's own boxes and signatures from the first block of the testnet's second chain. Named on the owner's decision, with the restart | yes |
 
 Approved and not yet written. Each is written in the phase that builds it. The
 numbers moved up by four when rows 68 to 71 were taken, by one when phase P
-took 74, and by two more with the rows above:
+took 74, and by three more with the rows above:
 
 | # | Area | Proposed divergence | Consensus-affecting |
 |---|---|---|---|
@@ -1809,6 +1811,19 @@ Put to the project owner with the first draft and answered on 2026-12-11 with
     cannot be spent there, since rule 312 is on from the first block (row 72),
     and the rehearsal's wallet had its second payment refused for exactly
     that `[E]` (9.5 there). The restart is the cheapest moment to name it.
+
+    (vi) Answered on 2026-12-13 with "Happy to go with your recommendations",
+    to a report that recommended naming it at height 1 at the restart. Built
+    on `claude/testnet-public-line`: `testnet.conf` names
+    `contractsFromHeight = 1` (row 77), so the second chain reads contract
+    boxes, admits a key's own boxes and evaluates `SIGNED` facts from its first
+    block. No code changed, and the genesis state is the one it was `[E]`. The
+    configuration was rehearsed from genesis with it: a wallet's second
+    payment went through, and the devnet's signed, ownership and escrow runs
+    passed on it with the testnet's prefix (`docs/testnet-run.md` 9.7). The
+    same answer covered fixing a header race the first rehearsal found, which
+    is upstream's code and no part of this design; it is on its own branch
+    after this one (`DIVERGENCE.md` row 78 there).
 
 ## 16. Escrow
 

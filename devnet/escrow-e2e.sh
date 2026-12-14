@@ -80,10 +80,9 @@ read -r FEEKEY FEEADDR <<< "$(mtx keygen)"
 BUYERID=$(mtx scripthash "$BUYER"); SELLERID=$(mtx scripthash "$SELLER"); ARBITERID=$(mtx scripthash "$ARBITER")
 ( cd "$ZKFOL" && OUT="$LOCK" MIX_ENV=test mix run "$HERE/escrow.exs" 2>&1 | grep -v "^Picked up" | tail -1 )
 COMMITMENT=$(cat "$LOCK/commitment.hex")
-ADDRESS=$(mtx address "$COMMITMENT" 32 4)
-ADDRESS5=$(mtx address "$COMMITMENT" 32 5)
-echo "rule 312      : $(grep -o 'predicateOnlyFromHeight[^"]*' "$BASE/node1.conf" | head -1)"
-echo "contracts     : $(for N in 1 2 3; do grep -o 'contractsFromHeight[^"]*' "$BASE/node$N.conf" | head -1 | tr '\n' ';'; done)"
+ADDRESS=$(mtx address "$COMMITMENT" "$MODULUS_PREFIX" 4)
+ADDRESS5=$(mtx address "$COMMITMENT" "$MODULUS_PREFIX" 5)
+heights_named
 echo "the buyer     : $BUYER   known by $BUYERID"
 echo "the seller    : $SELLER   known by $SELLERID"
 echo "the arbiter   : $ARBITER   known by $ARBITERID"
@@ -211,7 +210,7 @@ accepted fifth "$E5" "$PAID5" $N2
 reached $N3 "${BLOCK_fifth:-0}"
 check "node 3 holds the payment as well" "200" "$(unspent $N3 "$PAID5" /dev/null)"
 paid "refunded by the arbiter" "$PAID5" "$V5" "$BUYER" "$E5"
-sleep 20
+sleep "$AFTERWARDS"
 AFTER=$(height $N1)
 check "the chain goes on after that block's proofs section" "yes" "$([ "$AFTER" -gt "${BLOCK_fifth:-0}" ] && echo yes || echo "no: node 1 is still at $AFTER")"
 
@@ -227,8 +226,10 @@ paid "taken back" "$PAID4" "$V4" "$BUYER" "$E4"
 say "10. the three nodes"
 TOP=${BLOCK_reclaimed:-0}
 for i in $(seq 1 120); do [ "$(height $N2)" -ge "$TOP" ] && [ "$(height $N3)" -ge "$TOP" ] && break; sleep 1; done
-for N in 1 2 3; do
-  curl -sS -m 10 "http://127.0.0.1:$((9051 + N))/info" \
+N=0
+for NODE in $N1 $N2 $N3; do
+  N=$((N + 1))
+  curl -sS -m 10 "$NODE/info" \
     | py "print('node$N: full height', d.get('fullHeight'), 'best full block', str(d.get('bestFullHeaderId'))[:16])"
 done
 for h in ${BLOCK_released:-0} ${BLOCK_arbitrated:-0} ${BLOCK_refunded:-0} ${BLOCK_fifth:-0} $TOP; do

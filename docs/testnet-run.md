@@ -184,6 +184,8 @@ a testnet gains nothing from being different. What is not:
 | `magicBytes` | `MOT2` | `[2,3,2,3]` | no handshake with Ergo, nor with the testnet's first chain, which was `MODT`. |
 | `knownPeers` | empty | Ergo's seeds | section 4. |
 | `predicateVerifierId` | the id of the library zkFOL's public line builds | absent upstream | section 1, and section 9 for why it moved. |
+| `predicateOnlyFromHeight` | 1 | absent upstream | a box is locked by a predicate, by a few propositions the protocol spends itself, or, with the next row, by a key. `DIVERGENCE.md` row 61. |
+| `contractsFromHeight` | 1 | absent upstream | contract boxes, a key's own boxes and signatures from the first block. Section 9.1, row 77. |
 | `noPremineProof` | placeholder strings that say they are placeholders | newspaper headlines | an offline build has no public data. A mainnet genesis must carry real unpredictable public data from its own date. |
 
 `minerRewardDelay` stays at Ergo's 720 blocks. The emission curve is Ergo's,
@@ -476,7 +478,7 @@ machine, every node a process on loopback (9.3).
 | zkFOL commit the library is built from | `1f710154` | `38cca7b`, branch `claude/public-line` | |
 | genesis state digest | `396c9b7f...b402` | the same | |
 | address prefix, block interval, emission, rule 312 from height 1 | | the same | |
-| `contractsFromHeight` | unset | unset | row 69 |
+| `contractsFromHeight` | unset | 1 | rows 69 and 77 |
 
 The verifier is the reason. The first chain's backend builds its field from one
 fixed prime, and the public line's draws the prime from the transcript after
@@ -504,12 +506,16 @@ Other magic does not make another genesis. A chain with its own genesis state
 would be apart from the first by construction, with no handshake to rely on.
 That is a consensus parameter, nobody asked for it to change, and it has not.
 
-`contractsFromHeight` is not named. That is a consensus parameter the owner has
-not decided, and it matters here. Rule 312 is on from the first block, and
-until a contract height is named a box under a public key cannot be spent
-(row 72). A wallet's change is such a box. So on this chain a wallet funds from
-a miner's reward and from nothing else it holds, and its ordinary payment is
-refused once it holds change `[E]` (9.5).
+`contractsFromHeight` is 1, named on the owner's decision after the rehearsal
+of 9.3 showed what an unnamed one costs (row 77). It is one height for three
+things: a box of proposition version 4 or 5 is a contract (rows 64 to 67),
+rule 312 admits an input under a bare public key (row 72), and a contract may
+ask who signed (row 73). Rule 312 is on from the first block as well, so
+without the height a wallet's change, a box under its key, could not be spent,
+and a wallet's second ordinary payment was refused `[E]` (9.5). Named at the
+restart, it holds from block 1, no block of the chain is judged under two
+rules, and no operator has to upgrade by a date. 9.7 has the configuration
+rehearsed with it.
 
 ### 9.2 What an operator does
 
@@ -656,7 +662,9 @@ and the four runs after it went through.
 
 That is the configuration doing what it says. It is also what an operator meets
 on the second payment from any wallet, and it ends at the height a chain reads
-contracts from, if one is named.
+contracts from, if one is named. The second chain names one from block 1 since
+(row 77), and its rehearsal saw a wallet's second payment, its own change among
+its inputs, mined `[E]` (9.7).
 
 **A header refused by a race, and a node that stays on its fork.** `[E]` for
 what happened, `[S]` for why. The code is upstream's and this tree has not
@@ -713,8 +721,62 @@ with several miners comes with this noise in the miners' logs.
   thing with the libraries swapped.
 - A node of this branch peering with a first chain that holds predicate spends.
   Making that chain is 720 blocks of mining before its first spend.
-- A contract box on this configuration. No contract height is named, so there
-  is none to spend. Contracts on the public line were run on devnets
-  (`docs/contracts-devnet-run.md` section 16).
+- A contract box on this configuration, as 9.3 to 9.5 ran it. It had no
+  contract height. 9.7 is the configuration with one, and it has them.
 - A reorganisation deeper than competing blocks at one height.
 - A fix for either upstream fault of 9.5.
+
+### 9.7 The configuration with a contract height, rehearsed `[E]`
+
+2026-12-13, 16:06 to 17:53 UTC, on the machine of 9.3. Jar
+`modulus-node-0.0.0-630-b196e416`, built at `b196e41`, sha256 `dbe12a3b...84bd`,
+whose `testnet.conf` names `contractsFromHeight = 1`. The library of 9.3. The
+log lines and every run's output are in
+`docs/devnet-evidence/testnet-contracts-rehearsal.txt`.
+
+Node 1 mined from genesis and held the wallet every run paid from. Nodes 2 and
+3 validated. Two more mining nodes joined at block 518 and nothing asked them
+anything. One node ran the jar of 9.3: the same verifier and magic, and no
+contract height. At the end a node was started with nothing.
+
+| What ran | What it did |
+|---|---|
+| Three nodes of this branch, from genesis | The genesis digest `396c9b7f...b402`, as without the height: the height is not in the genesis state. The chain reached block 908. |
+| The wallet paid itself 1 ERG, and then again | The second payment's three inputs held two of the first payment's outputs under the wallet's key, its change among them, and it was mined in block 725. On 9.3's configuration this payment was refused (9.5). |
+| A node of the jar of 9.3 | It followed the chain for 724 blocks and refused block 725: `... 6f71a0fb...: #0 is locked by ErgoScript`. It was still at 724 when the others were at 908. |
+| `testnet/spend.sh` and `testnet/spend-v2.sh` | As in 9.4: a tampered proof refused at `(false,21627)`, an empty one at `(false,10000)`, the real one mined. The version 2 spend's block, 737, carries a proofs section of 46506 bytes. |
+| `devnet/signed-e2e.sh`: a box only its key moves, versions 4 and 5 | 27 checks, 27 as expected. The signed spend is a transaction of 1198 bytes. |
+| `devnet/ownership-e2e.sh`: the wallet spends its own box; a vesting box pays, its fee from a box under a key; the beneficiary spends what it was paid | 29 checks, 29 as expected. The vesting proof is 96257 bytes, 20556 deflated. |
+| `devnet/escrow-e2e.sh`: released by the buyer and by the arbiter, refunded by the seller and, under version 5, by the arbiter, and taken back by the buyer at the timeout | 76 checks, 76 as expected. In the first pass the five settlements are in blocks 780, 783, 787, 790 and 810, the timeout being 808. |
+| A node with an empty directory, started with node 1 at 897 | At 899 within 46 seconds. It fetched five proofs sections and its log calls nothing invalid. |
+
+Each contract run went twice, with the devnet's scripts pointed at this chain:
+the testnet's API ports in `N1` to `N3`, `MODULUS_PREFIX=48` for its addresses,
+and `TOLD=all`, which says the chain's own file names both heights for every
+node. Between the two passes only the lines each script prints at its head
+changed, and both passes gave the counts above. With none of these set, the
+scripts do what they did on a devnet.
+
+Difficulty from the cold start, from node 1's log:
+
+| height | difficulty | seconds per block | mining nodes |
+|---|---|---|---|
+| 1 to 256 | 1 | 0.22 | 1 |
+| 257 to 384 | 45 | 0.23 | 1 |
+| 385 to 512 | 3933 | 4.63 | 1 |
+| 513 to 640 | 12008 | 15.96 | 1 to block 518, then 3 |
+| 641 to 768 | 11821 | 16.20 | 3 |
+| 769 to 896 | 11094 | 11.86 | 3 |
+
+Block 721 came 69 minutes 30 seconds after block 1. The test suites shared the
+machine until 16:54.
+
+The verdict of 9.5's race, `... <config.keepVersions>. None`, is in no log of
+this rehearsal. The synchronizer marked one modifier invalid, on node 1, for
+`Double application of a modifier is prohibited`: a header it already held. The
+candidate generator's fallback of 8.2a failed 1555, 1658 and 181 times on the
+three mining nodes.
+
+Not run with the height: a contract box that a node without it is asked about
+before the height, since there is no before on this chain; that is what the
+devnet runs of `docs/contracts-devnet-run.md` cover, at heights 800 and 1.

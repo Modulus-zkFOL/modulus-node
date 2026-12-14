@@ -93,6 +93,7 @@ as the binary artifact `org.scorexfoundation:sigma-state_2.12:6.0.6`.
 | 74 | CP | spend rule | **A contract's rule may be a version 1 or a version 2 statement. Widens row 66.** `ContractStatement.shapeOf` took a rule only if the byte after `ZKFS` was 1. It takes 1 or 2 and refuses every other value. Version 2 is what zkFOL 0.7.0 writes, the public compiler line: between the header and the cells a lookup lost its chunk width and a section of permuted groups was added, and the eighteen bytes of header are laid out as they were `[S]` (`Zkfol.Uair.Wire` on both lines). Those eighteen bytes are all the node reads of a rule, so nothing else of rows 66 and 67 moves: the offsets, the bounds, the assembly, the charge. **Which version a chain's spends are written in is decided by the verifier it names.** A verifier library reads one version, checks it before anything else it parses, and writes it into its id from the same constant `[S]` (`statement.rs` on both lines: `zkfol-statement-v1/zinc-plus-66776a3` and `zkfol-statement-v2/zinc-plus-55bf115`). Rows 10 and 38 hold a node to the id its chain names. Run both ways: the version 1 library answered 0 to thirteen real version 2 statements with their proofs, and the version 2 library answered 0 to five real version 1 ones `[E]`. So on a chain whose verifier reads version 1, a version 2 rule was refused by the node at `PredicateBaseCost` and is now refused by the verifier at the charge of row 67, and the reverse on a chain whose verifier reads version 2. **No transaction changes from valid to invalid or back on any chain** `[A]`: that rests on each library refusing the other version, which was read and run and is the library's to keep. What the row makes possible is a chain that names the library built from zkFOL `claude/public-line`: there a version 2 contract spend opens, which no node could do before. Such a chain is another chain than one that names the version 1 library. Nothing here moves a chain from one to the other, and `testnet.conf` still names version 1. Boxes of versions 1 to 3 are untouched: the node never read their statement (`ModulusStatement`), so its version was always the verifier's alone. The guard of row 68 reads the same two counts at the same offsets in both versions and is unchanged; a crafted statement is forty-six bytes at version 2, and the same four shapes of sixteen abort the version 2 library `[E]`. | no, on any chain as it is configured. A chain that names a version 2 verifier is a different chain from one that names version 1 | [E] |
 | 75 | CT | testnet config | **The testnet names the verifier of the public compiler line, and is a new chain from its first block. Supersedes row 38.** `chain.predicateVerifierId = "zkfol-native:zkfol-statement-v2/zinc-plus-55bf115"`, the id the library built from zkFOL `claude/public-line` reports of itself, where it was `zkfol-native:zkfol-statement-v1/zinc-plus-66776a3`. That library reads statement version 2, and its backend draws the projecting prime from the transcript where the old one fixed it `[S]` (`docs/contracts-design.md` section 11.1), which is what the move is for. Each library answers 0 to the other's statements `[E]` (row 74), and a box of versions 1 to 3 is locked to the digest of its statement, so no box made under the old id can be opened under this one. Nothing switches at a height and no node carries two libraries: the owner chose a restart from genesis over that (decision 16 of the design, answered 2026-12-13). Row 10 is the mechanism and is unchanged: a node whose library reports another id says so at startup and refuses every predicate spend. Rehearsed on one machine `[E]`: nodes with the new library carried a chain of 820 blocks with predicate boxes of versions 1, 2 and 3 spent in it, and a node with the old library followed for 726 blocks and refused block 727, the first that spends one (`docs/testnet-run.md` section 9). The genesis state digest is the one it was, because the verifier is not in the genesis state; it no longer tells the two chains apart, and row 76 is about that. `contractsFromHeight` is still unset. Changing the file restarts nothing: a network is restarted by its operators, with this jar, the new library and empty data directories. | yes: another verifier is another chain | [E] |
 | 76 | CT | testnet identity | **Other network magic for the testnet's second chain. Supersedes row 33.** `scorex.network.magicBytes = [77, 79, 84, 50]`, ASCII `MOT2`, where it was `[77, 79, 68, 84]`, `MODT`. Chosen with row 75 and not asked for by name, so it is a commit of its own for the owner to keep or drop. The two chains have one genesis state. So the first chain's blocks are valid on the second up to the first that spends a predicate box, and its headers are valid throughout, since a header is checked without a verifier. Two nodes with different verifiers therefore share a chain until the first predicate spend, which was seen with the libraries one way round `[E]` (row 75: 726 blocks). The other way round, a restarted node that peered with a node still on the first chain would be offered more work, follow it, and build on the first chain's opening blocks where it was meant to start from nothing `[A]`; that was not run. With other magic the two drop each other at the handshake: `NetworkController.handleHandshake` closes a connection whose `SessionIdPeerFeature` carries another network's magic `[S]`, and a node of the old release exchanged a handshake with a node of this one and was dropped, 14 times in a minute, at no height and with no peer, while two nodes of the old release peered with each other `[E]`. It does not cover a node of this release started on a first-chain data directory, which speaks the new magic: an empty directory is the operator's step for that. | no: nothing a node validates changes. It decides which nodes talk, which row 33 marked yes | [E] |
+| 77 | CT | testnet config | **The testnet reads contracts from its first block.** `chain.contractsFromHeight = 1` in `testnet.conf`, where it was unset. The owner's decision, asked by name after the rehearsal of rows 75 and 76 and answered 2026-12-13. It is the one height row 69 gates on, so three things are on together from block 1 of the testnet's second chain: a box of proposition version 4 or 5 is a contract (rows 64 to 67), rule 312 admits an input under a bare public key, which is what a wallet's change is (row 72), and a descriptor may ask who signed (row 73). The first chain named no height and read none of it; rows 69, 72 and 73 say of their day that no network had named one. No code changed. Both test configurations layer over this file, so both pin `contractsFromHeight = null` beside the pin row 61 put there for rule 312, and `TestnetChainSettingsSpec` now holds what the file itself says. The genesis state digest is the one it was `[E]`. Rehearsed on one machine, from genesis to block 908 `[E]` (`docs/testnet-run.md` 9.7): a wallet's second payment, which spends its own change, was mined where the configuration before this row refused it; predicate boxes of versions 3 and 2 were spent as before; and the devnet's three drivers for contracts under rule 312 ran with the testnet's ports and prefix, twice each, with 27, 29 and 76 checks as expected every time and boxes of versions 4 and 5 among them. A node of the jar built before this row, with the same verifier and magic and no height, followed 724 blocks and refused block 725, the first with an input under a public key. Every operator needs the same file. | yes | [E] |
 
 ## Phase 0 notes
 
@@ -795,3 +796,72 @@ that holds predicate spends; a contract box on this configuration, which has
 no contract height; CI, the wallet suite, the container suites; a fix for
 either upstream fault. The backend at the new pin is the fork's and was not
 reviewed, as phase P's notes say.
+
+
+## Contract height notes (2026-12-13)
+
+**What was decided.** The report on rows 75 and 76 recommended naming
+`contractsFromHeight` on the testnet at height 1, at the restart, and asked for
+it by name. The answer was "Happy to go with your recommendations". Row 77 is
+that recommendation, built on `claude/testnet-public-line` and recorded in
+`docs/contracts-design.md` decision 16 (vi).
+
+**Row 77 is one setting and no code.** From `d18ca8d`, the record of rows 75
+and 76, the only file under a `src/main` tree that differs is
+`src/main/resources/testnet.conf`: the `contractsFromHeight = 1` line and the
+comment above it `[E]`. Two files of test configuration pin
+`contractsFromHeight = null`, beside the pin row 61 put there for rule 312,
+because both layer over `testnet.conf` and the specs that use them mean a chain
+with no contract height unless they build one. A new spec,
+`TestnetChainSettingsSpec`, reads `testnet.conf` as a node started with
+`--testnet` does and holds what it says about consensus: the verifier, both
+heights, the prefix, the reward delay, the genesis digest and the magic. Rows
+75 and 76 had moved without any test noticing. With the contract height taken
+out of the file the spec fails at that property, and it passes with the
+height back `[E]`.
+
+**What was run** `[E]`, at `b196e41`. Every Modulus spec with the public line's
+library and its thirteen real statements: 321 passed, 0 failed, 0 cancelled at
+Scala 2.12.20, 2.13.18 and 2.11.12, the seven new properties among them.
+`ergoCore/test` without a library: 406 passed, 0 failed, 23 cancelled, 2
+ignored at the same three. The node suite at 2.12.20 ran twice. The first run
+had 818 passed, 1 failed, 2 ignored; the second had 819 passed, 0 failed, 2
+ignored. The failure was upstream's `ErgoNodeViewHolderSpec` case
+"txScriptFailure carries failing transaction id", in its digest, PoPoW
+configuration. Its block with a valid transaction was refused, the script
+answering `(false,545)`. That fixture logs "Running without network config"
+and the test configuration pins the height off, so row 77 is not read there
+`[S]`. The case builds its transaction from the first box its state holds,
+after a genesis block of random transactions, and a box its prover cannot sign
+would give exactly this `[A]`; that was not checked. It passed in the second
+run and in every earlier matrix of this session.
+
+**What the rehearsal showed** `[E]`. One machine, from genesis to block 908,
+16:06:06 to 17:53:34 UTC; the lines are in
+`docs/devnet-evidence/testnet-contracts-rehearsal.txt` and the account in
+`docs/testnet-run.md` 9.7.
+
+- Three nodes of `b196e41` generated the genesis digest the chain had without
+  the height.
+- The wallet paid itself twice, the second payment spending two boxes under
+  its key that the first had made, its change among them. Mined in block 725.
+  The configuration without the height refused that payment.
+- A node of the jar of `3286511`, the same verifier and magic and no height,
+  followed 724 blocks and refused block 725, `#0 is locked by ErgoScript`.
+- Predicate boxes of versions 3 and 2 were spent as before, each after a
+  tampered proof and a missing one were refused against the unspent box.
+- The devnet's drivers for a signed box, an owned box with a vesting payment,
+  and the escrow ran on this chain with its prefix, twice each: 27, 29 and 76
+  checks, every one as expected each time, with boxes of versions 4 and 5.
+- A node started with nothing reached the tip in 46 seconds, fetched five
+  proofs sections and called nothing invalid.
+- The verdict of the race in the first rehearsal is in no log of this one.
+
+**Tooling, not consensus.** The devnet's drivers take the node addresses
+(`N1` to `N3`), the network's prefix (`MODULUS_PREFIX`), the wait after a block
+that carries proofs (`AFTERWARDS`) and `TOLD=all` from the environment, and
+`ModulusTx` takes `MODULUS_PREFIX` where a command is given no prefix. Unset,
+each is what it was.
+
+**Not run:** any network; CI, the wallet suite, the container suites; a contract
+box before the height on this configuration, which has no before.

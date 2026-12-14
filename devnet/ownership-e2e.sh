@@ -14,6 +14,11 @@
 # Needs what vesting-e2e.sh needs, on configs from make-configs.sh with
 # PREDICATE_ONLY_FROM=1 as well as CONTRACTS_FROM and VERIFIER_ID.
 #
+# make-configs.sh leaves node 3 untold of the contract height, and the last step
+# expects it to stop where the first owned box is spent. On a chain whose own file
+# names the height, as the testnet's does, every node has it: TOLD=all says so, and
+# the last step then expects node 3 to hold the same blocks as node 1.
+#
 # Every line that starts "CHECK" is an expectation and what was seen. The exit code
 # is the number of those that did not match.
 set -u
@@ -42,10 +47,15 @@ read -r OTHERKEY OTHERADDR <<< "$(mtx keygen)"
 ( cd "$ZKFOL" && CAP=$CAP FLOOR=$FLOOR PERIOD=$PERIOD PAYEE=$PAYEEHASH OUT="$LOCK" MIX_ENV=test \
     mix run "$HERE/vesting.exs" 2>&1 | grep -v "^Picked up" | tail -1 )
 COMMITMENT=$(cat "$LOCK/commitment.hex")
-ADDRESS=$(mtx address "$COMMITMENT" 32 4)
+ADDRESS=$(mtx address "$COMMITMENT" "$MODULUS_PREFIX" 4)
 GATE=$(grep -o 'contractsFromHeight = [0-9]*' "$BASE/node1.conf" | grep -o '[0-9]*$')
-echo "rule 312           : $(grep -o 'predicateOnlyFromHeight[^"]*' "$BASE/node1.conf" | head -1) on every node"
-echo "contracts and keys : from height ${GATE:-unset} on nodes 1 and 2; node 3: $(grep -o 'contractsFromHeight[^"]*' "$BASE/node3.conf" | head -1)"
+if [ "${TOLD:-}" = "all" ]; then
+  echo "rule 312           : named in the chain's own file, for every node"
+  echo "contracts and keys : named in the chain's own file, for every node"
+else
+  echo "rule 312           : $(grep -o 'predicateOnlyFromHeight[^"]*' "$BASE/node1.conf" | head -1) on every node"
+  echo "contracts and keys : from height ${GATE:-unset} on nodes 1 and 2; node 3: $(grep -o 'contractsFromHeight[^"]*' "$BASE/node3.conf" | head -1)"
+fi
 echo "the wallet, which is also the beneficiary : $PAYEE"
 echo "a key for fees, made for this run         : $FEEADDR"
 echo "vesting address                           : $ADDRESS"
@@ -141,16 +151,25 @@ accepted paid "$P1" "$(txfield "$WORK/paid.json" "['outputs'][0]['boxId']")"
 say "5. the three nodes"
 FIRST=${BLOCK_own:-0}; TOP=${BLOCK_paid:-0}
 for i in $(seq 1 120); do [ "$(height $N2)" -ge "$TOP" ] && break; sleep 1; done
-for N in 1 2 3; do
-  curl -sS -m 10 "http://127.0.0.1:$((9051 + N))/info" \
+N=0
+for NODE in $N1 $N2 $N3; do
+  N=$((N + 1))
+  curl -sS -m 10 "$NODE/info" \
     | py "print('node$N: full height', d.get('fullHeight'), 'headers', d.get('headersHeight'), 'best full block', str(d.get('bestFullHeaderId'))[:16])"
 done
 for h in $FIRST $TOP; do
   check "node 2 has node 1's block at $h" "$(curl -sS -m 10 "$N1/blocks/at/$h" | py "print(d[0])")" "$(curl -sS -m 10 "$N2/blocks/at/$h" | py "print(d[0])")"
 done
-check "node 3, never told the height, stops below the first spend of an owned box" "$((FIRST - 1))" "$(height $N3)"
-echo "the first spend of an owned box is in block $FIRST. Node 3's log for that block:"
-grep "Error while applying full block with header $(curl -sS -m 10 "$N1/blocks/at/$FIRST" | py "print(d[0])")" "$BASE/node3.log" | head -1 | sed 's/ to UTXOState with root [0-9a-f]*//' | cut -c1-420
+if [ "${TOLD:-}" = "all" ]; then
+  for i in $(seq 1 180); do [ "$(height $N3)" -ge "$TOP" ] 2>/dev/null && break; sleep 1; done
+  for h in $FIRST $TOP; do
+    check "node 3, told the height as the others are, has node 1's block at $h" "$(curl -sS -m 10 "$N1/blocks/at/$h" | py "print(d[0])")" "$(curl -sS -m 10 "$N3/blocks/at/$h" | py "print(d[0])")"
+  done
+else
+  check "node 3, never told the height, stops below the first spend of an owned box" "$((FIRST - 1))" "$(height $N3)"
+  echo "the first spend of an owned box is in block $FIRST. Node 3's log for that block:"
+  grep "Error while applying full block with header $(curl -sS -m 10 "$N1/blocks/at/$FIRST" | py "print(d[0])")" "$BASE/node3.log" | head -1 | sed 's/ to UTXOState with root [0-9a-f]*//' | cut -c1-420
+fi
 
 say "SUMMARY"
 echo "blocks: the wallet's own box ${BLOCK_own:-?}, the contract's payment ${BLOCK_first:-?}, the beneficiary's spend of it ${BLOCK_paid:-?}"
