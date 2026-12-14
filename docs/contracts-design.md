@@ -28,7 +28,9 @@ after it, `claude/testnet-public-line`, is the testnet's restart as the owner
 chose it (decision 16): `testnet.conf` names the version 2 verifier and other
 magic bytes (rows 75 and 76), and reads contracts from the chain's first block
 (row 77), and `docs/testnet-run.md` section 9 has what an operator does and what
-was rehearsed. Restarting a network is its operators'
+was rehearsed. The library it names is built on a Modulus fork of the backend
+since row 79, where a crafted proof is refused instead of ending the node
+(decision 16 (vii)). Restarting a network is its operators'
 to do and was not done here. Sections 9.1 to 9.10 are measured on the code as
 built, the rest of section 9 on prototypes that ran outside both trees. The
 scripts behind both are in `docs/probes/contracts/`.
@@ -46,6 +48,9 @@ Pinned commits this was written against:
 - from phase P, the compiler the vectors here come from: `Modulus-zkFOL/zkFOL`
   `claude/public-line` at `38cca7b`, which is that tag merged into the testnet
   line, and the library it builds, `zkfol-statement-v2/zinc-plus-55bf115`
+- from row 79, the library the testnet names: the same line at `c3df89a`, with
+  the backend pinned to `Modulus-zkFOL/zinc-plus` `ad21f9e` (`55bf115` and
+  three fixes), `zkfol-statement-v2/zinc-plus-ad21f9e`
 
 Machine for every measured figure: Intel Xeon @ 2.30GHz, 4 cores, 15 GiB, Linux
 6.18.44, rustc 1.91.0 (cargo release), Elixir 1.18.4 on OTP 25, OpenJDK 21 for
@@ -1418,6 +1423,7 @@ Written with the testnet's restart, on the branch after phase P (decision 16):
 | 75 | testnet config | `predicateVerifierId` names the library of the public compiler line, `zkfol-native:zkfol-statement-v2/zinc-plus-55bf115`. A new chain from its first block. Supersedes row 38 | yes: another verifier is another chain |
 | 76 | testnet identity | Network magic `MOT2` where it was `MODT`, so that a node of the first chain and a node of the second drop each other at the handshake. Supersedes row 33 | no: nothing a node validates changes |
 | 77 | testnet config | `contractsFromHeight = 1`: contracts, a key's own boxes and signatures from the first block of the testnet's second chain. Named on the owner's decision, with the restart | yes |
+| 79 | testnet config | `predicateVerifierId` names `zinc-plus-ad21f9e`, the library on the Modulus fork of the backend, which refuses a crafted proof where `55bf115` ended the node. Honest spends are answered as before, so it is the same chain | yes |
 
 Approved and not yet written. Each is written in the phase that builds it. The
 numbers moved up by four when rows 68 to 71 were taken, by one when phase P
@@ -1824,6 +1830,19 @@ Put to the project owner with the first draft and answered on 2026-12-11 with
     same answer covered fixing a header race the first rehearsal found, which
     is upstream's code and no part of this design; it is on its own branch
     after this one (`DIVERGENCE.md` row 78 there).
+
+    (vii) Answered on 2026-12-14 with "yes", to the question whether to fix
+    the backend's proof decoder in a fork the project owns, pin zkFOL to it
+    and move the testnet's verifier id, after a node had died of a real proof
+    with one count changed. Built as `Modulus-zkFOL/zinc-plus`
+    `claude/bound-proof-counts`, three commits on `55bf115`, pinned by zkFOL
+    `claude/public-line` at `c3df89a`, and named in `testnet.conf` (row 79).
+    The work found a second way in that the question did not name: the Merkle
+    path walk of the Zip+ opening, which eight bytes of any real proof sent
+    into a walk without end. It is one of the three commits, and so is a third
+    path argued from the code, the witness length of a lookup group. No
+    contract, rule or vector of this design changed: every honest proof is
+    answered as before (`docs/verifier-boundary.md` 6.3).
 
 ## 16. Escrow
 

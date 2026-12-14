@@ -382,11 +382,13 @@ it is code that does not exist; it is decisions and operations.
    `claude/testnet-public-line` makes `testnet.conf` name the verifier of
    zkFOL's public line and other magic bytes (`DIVERGENCE.md` rows 75 and 76),
    and read contracts from the chain's first block (row 77), and
-   `docs/testnet-run.md` section 9 is the runbook and the two rehearsals. What
-   it needs from a person: merge the branch; merge or tag zkFOL
-   `claude/public-line` so that a release has a commit to point at (item 2);
-   cut a release; and have every operator start from an empty data directory
-   with the new jar and the new library. The first rehearsal ran without a
+   `docs/testnet-run.md` section 9 is the runbook and the two rehearsals. The
+   library it names is built on the Modulus fork of the backend since row 79
+   (item 12). What it needs from a person: merge the branch; merge or tag zkFOL
+   `claude/public-line` so that a release has a commit to point at (item 2),
+   and keep `Modulus-zkFOL/zinc-plus` where that commit can fetch it; cut a
+   release; and have every operator start from an empty data directory with
+   the new jar and the new library. The first rehearsal ran without a
    contract height and met what that costs on its second payment `[E]`: a
    wallet puts its own change into what it spends, and the node refused the
    payment whole. The owner named the height at 1 after it, and the second
@@ -414,18 +416,23 @@ it is code that does not exist; it is decisions and operations.
     70 minutes, a peer's block doing what a second thread did `[A]`. The chain
     kept 14s a block. The advice stands, and a miner's log will show it.
 
-12. **A crafted proof stops any node that verifies it** `[E]`. **A blocker for
-    opening the testnet.** The backend's proof decoder, `zinc-plus` at both
-    pins, reserves memory from counts a proof declares, before reading what
-    they count. A real proof with one count changed ends the library with a
-    failed allocation, which it cannot catch, and a node sent a spend carrying
-    one died of it. The statement was real, so row 68's check let it through,
-    as it should. `docs/verifier-boundary.md` 6.2 has the measurements and
-    three fixes: in the backend, which moves the verifier id; in front of the
-    decoder in zkFOL; or out of process in the node. The choice is the
-    owner's. Until one is in, run the testnet only among operators who trust
-    each other, with the API and P2P ports closed to everyone else. The guard
-    against crafted statements is in the library since zkFOL `05801cf` (6.2).
+12. ~~**A crafted proof stops any node that verifies it**~~ **Fixed in the
+    testnet's library, 2026-12-14** `[E]`. The owner chose the fix in the
+    backend. `Modulus-zkFOL/zinc-plus` at `ad21f9e` is `55bf115` with three
+    commits: its decoders no longer reserve what a proof's counts declare, the
+    Merkle path walk no longer wraps a leaf count above 2^63 into a walk without
+    end, which eight bytes of any real proof reached, and a lookup group's
+    witness length is held to the trace's rows. zkFOL `claude/public-line` pins
+    it at `c3df89a`, the id moves to `zinc-plus-ad21f9e`, and `testnet.conf`
+    names it (`DIVERGENCE.md` row 79). The crafted proofs that ended the old
+    library answer 0 in the new one, and a node with it refused three spends
+    carrying them and stayed up, where a node with the old library died of one
+    (`docs/verifier-boundary.md` 6.3). Still open: the first chain's library is
+    not fixed and nothing names it; the work a crafted proof can ask for is
+    bounded by its size and was not measured; and the verifier does not hold a
+    Merkle leaf count to the codeword's length, which was not studied for
+    soundness. The guard against crafted statements is in the library since
+    zkFOL `05801cf` (6.2).
 
 Closed since this list was written: a real predicate spend is confirmed in a
 Modulus testnet block, with a tampered proof and an empty proof both refused

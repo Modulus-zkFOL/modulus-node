@@ -908,3 +908,114 @@ the spec.
 Until one of them is in, any node an attacker can reach is stopped by one
 transaction. The script that made the crafted proofs is not in this tree,
 because what it reproduces is not fixed.
+
+The first way is taken, in 6.3.
+
+### 6.3 The backend fixed in a Modulus fork, 2026-12-14
+
+**The first way of 6.2 is taken** `[E]`. The owner chose the fix in the
+backend. `Modulus-zkFOL/zinc-plus` is a fork of `mariari/zinc-plus` with its
+history, and its branch `claude/bound-proof-counts` is three commits on
+`55bf115`, the commit the public line pinned:
+
+| Commit | What a proof could name | At `55bf115` | At `ad21f9e` |
+|---|---|---|---|
+| `52ac220` | eleven counts the decoders read: a sumcheck's messages; the combined sumcheck's groups and a group's rounds; the lookup proof's groups, parents, chunk lifts, multiplicity vectors, batched layers and layers; a lookup table type's pairs and selections | each reserved before a byte of what it counts was read; a failed reservation aborts | each vector grows as its elements are read, so a short proof panics on the read that runs off its end, which is caught. A degree-0 group's rounds spend no bytes, so their count is held below 64, the width of an index into the hypercube |
+| `616b9b5` | the leaf count of a Merkle path in the Zip+ bytes, a `u64` not absorbed into the transcript | above 2^63 the split of the path walk was `next_power_of_two() / 2`, which a release build wraps to 0: the walk never shrank and grew its path until an allocation failed | above the top power of two the split is the top power of two; the walk is at most 64 steps, and a count that disagrees with the tree fails the path's checks |
+| `ad21f9e` | the witness length in a lookup group's meta | not held to anything; the group verifiers take the row count from it, and in an int group whose column count is not a power of two they size an eq table of 2^w_num_vars entries by it | must be the trace's rows, as every prover writes it, or the group is an `UndeclaredGroup` |
+
+The third is argued from the code and was not run `[A]`: reaching that table
+needs a witness tree that passes its layer checks, which bind nothing until
+the leaves, and so a prover written to fake one. The first two were run.
+
+zkFOL carries the pin as the topic `claude/pin-bounded-zinc-plus` at
+`2b9494d`, based on `d6b8b2d`, the commit that set the `55bf115` pin, and merged
+into `claude/public-line` as `c3df89a`. No zkFOL source changed: the backend's
+name in the verifier id is read from the lockfile, so the id moves by itself, to
+`zkfol-statement-v2/zinc-plus-ad21f9e`. Each changed file of the fork carries a
+line saying it was modified, as the Apache 2.0 licence asks of a modified file.
+
+**What the audit covered** `[S]`. Every decoder reachable from
+`Proof::read_transcription_bytes_exact` (fourteen files), the reads of the
+Zip+ bytes during verification, and each value a proof supplies that the
+verifier then uses as a size: the commitments' batch sizes, held to the
+UAIR's signature before the verifier uses the proof for anything; a group's
+lookup count, chunk count and table type, held to the declared groups or
+asserted; a sumcheck's degrees, which are byte-backed; the Merkle leaf count;
+and the witness length. Reads that split a slice before they allocate, such as
+`read_f_inner_slice`, `read_counts` and `read_const_many`, were already bounded
+and are unchanged.
+
+**Run** `[E]`, on an Intel Xeon @ 2.30GHz, 4 cores, 15 GiB, Linux 6.18.44, with
+rustc 1.91.0 for the backend and the library:
+
+| Check | `55bf115` | `ad21f9e` |
+|---|---|---|
+| each of the eleven new decoder tests, run alone | kills its test binary, `memory allocation of N bytes failed`, N from 34 to 584 GB | passes |
+| the new Merkle test | fails in a debug build, `attempt to add with overflow` | passes |
+| the new test that doubles each group's witness length in a two-group proof | group 0 refused late, as `FinalEvaluationMismatch` | both refused at the declaration, as `UndeclaredGroup` |
+| the backend's whole workspace, debug | | 395 passed, 0 failed, 7 ignored |
+| clippy of stable 1.97 on the four changed crates, capped to warnings | | 402 findings, all on lines the fork did not touch |
+| nightly rustfmt, file by file | | no difference beyond what upstream's own files already show |
+
+The library, built by `bin/build-verifier.sh` from `c3df89a`: id
+`zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e`, sha256
+`75feb68314c9cb3df50ca87d450bef37b730b3e3dd8644e0620465675387550c`, 8135104
+bytes. Against it and the library of `05801cf`, each case in a child process
+with a 4 GB address-space limit:
+
+| Input | `05801cf` (`55bf115`) | `c3df89a` (`ad21f9e`) |
+|---|---|---|
+| the real `hop(64)` proof | verdict 1 | verdict 1 |
+| the same, its first Merkle leaf count `2^63 + 1` | aborts after 11 s, `memory allocation of 4294967296 bytes failed` | verdict 0 |
+| the same, the combined sumcheck's variable count `2^32 - 1` | aborts, 103079215080 bytes | verdict 0 |
+| the same, its group count `2^32 - 1` | aborts, 34359738360 bytes | verdict 0 |
+| `statement_shapes.py`, sixteen shapes | none ends the process | none ends the process |
+| the thirteen real version 2 statements, from their wire form, with each tampered form | verify, tampered forms refused | the same, case for case |
+
+At `c3df89a` the crate's ten tests pass, run one at a time since they share
+the spec a run reads (2012 s), the compiler's 234 examples pass with and
+without proving (24 s and 95 s), and dialyzer and the formatter are clean
+`[E]`. The NIF those examples loaded reports `zkfol-statement-v2/zinc-plus-ad21f9e`.
+With the new library the node's Modulus specs pass, 321 of 321 at each of Scala
+2.12.20, 2.13.18 and 2.11.12, with the thirteen real pairs as their vectors `[E]`.
+
+The first chain's library, `zkfol-statement-v1/zinc-plus-66776a3`, aborts on
+the leaf count too, after 14 s, and on both sumcheck counts (6.2). Nothing
+fixes it, and `testnet.conf` no longer names it.
+
+**Through nodes** `[E]` (`docs/devnet-evidence/verifier-move-rehearsal.txt`).
+A devnet of two nodes on the jar of `b196e41`. Node 1 ran the library of
+`05801cf` under its id, mined, and accepted and mined an honest spend of a box
+at the `hop(64)` commitment. Node 2 started empty, with the library of `c3df89a`
+under its id, and synced node 1's chain from genesis through that spend in 28
+seconds. Node 2 was then sent three spends of a second box carrying the three
+crafted proofs above, and answered each with HTTP 400, "Scripts of all
+transaction inputs should pass verification", and stayed up; the honest spend
+of the same box was then accepted, and both nodes mined it. Last, node 1 was
+sent the leaf-count spend of a third box: no answer, the process gone, and the
+last line of its log `memory allocation of 8589934592 bytes failed`, at the
+12 GB cap each node ran under. Node 2 went on.
+
+**What it does not settle.**
+
+- A crafted proof still costs the work its bytes ask for. That is bounded by
+  its size, but not every byte costs the same: a multiplicity vector written
+  with a width of one or two bytes builds a table of 256 or 65536 entries even
+  when it carries no counts `[S]`. Not measured. The node's bound on a
+  transaction's size and the charge of row 67 are what limit it.
+- The verifier no longer loops on a Merkle leaf count, but it does not hold the
+  count to the codeword's length either. Whether another count could make a
+  path verify for another column was not studied `[A]`.
+- Panics are still how the library refuses: `verify` catches them. One raised
+  in a worker thread is carried to the caller and caught, as rayon documents;
+  that was not checked here `[A]`. A panic during
+  a panic, or a stack overflow, would still end the process. None was found,
+  and they were not searched for exhaustively.
+- The fork's commits are not signed, which the backend's `CONTRIBUTING.md` asks
+  for; this environment cannot sign. `cargo deny`, `cargo sort` and `typos`,
+  which its pre-push hook runs, were not run: none is installed here, and the
+  fork changes no dependency.
+
+The scripts that made the crafted proofs stay out of this tree: the libraries
+of the first chain and of `55bf115` still end on them.

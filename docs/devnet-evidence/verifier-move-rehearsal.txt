@@ -1,0 +1,54 @@
+# Verifier move rehearsal, 2026-12-14 (DIVERGENCE row 79)
+#
+# Two devnet nodes, jar of b196e41 (modulus-node-0.0.0-630-b196e416-SNAPSHOT.jar), devnet configs with
+# contractsFromHeight on nodes 1 and 2. Node 1: library of zkFOL 05801cf (backend mariari/zinc-plus 55bf115)
+# under its id. Node 2: library of zkFOL c3df89a (backend Modulus-zkFOL/zinc-plus ad21f9e) under its id.
+# Each node capped at 12 GB of address space (ulimit -v) so a walk that never ends stops at the cap.
+# The crafted proofs are the real hop(64) proof (46506 bytes) with one field changed: the first Merkle
+# leaf count of the Zip+ bytes set to 2^63 + 1, or the combined sumcheck's num_vars or num_groups set to
+# 2^32 - 1. Intel Xeon @ 2.30GHz, 4 cores, 15 GiB, Linux 6.18.44, OpenJDK 1.8.0_514.
+#
+node 1 (zkfol-native:zkfol-statement-v2/zinc-plus-55bf115, library sha256 9b7baaf9c3846408) at height 724, 15:23:32 UTC
+box A eed45117478ef4f09fac340b0f7883e257edb1e00595a4f70590ebc0d28dbea4 funded at the hop commitment
+honest spend of A to node 1: HTTP 200 "09576ade82b93213c005fd275f2be0c8200f79a7c69ca3502102640310617787"
+A spent on node 1 by height 734
+node 2 (zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e, library sha256 75feb68314c9cb3d) started empty at 15:23:40
+node 2 reached height 747 at 15:24:08 (node 1 at 754)
+node 2 has A: 0 (0 = spent there too)
+15:23:43.845 INFO  [main] org.ergoplatform.ErgoApp$ - Modulus predicate verifier registered from the zkFOL library, as zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e.
+15:23:43.846 INFO  [main] org.ergoplatform.ErgoApp$ - Modulus predicate verifier zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e matches chainSettings.predicateVerifierId.
+box B 14c06bf035de52a6a13e8e27378df3c3607f51f21eba0bc7db733fb453d8febf funded, confirmed on node 2
+crafted leafcount spend of B to node 2: HTTP 400 {
+  "error" : 400,
+  "reason" : "bad.request",
+  "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. 68211d0ec1c4e50b; node 2 alive: yes
+crafted num_vars spend of B to node 2: HTTP 400 {
+  "error" : 400,
+  "reason" : "bad.request",
+  "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. 154d7278eacc44d2; node 2 alive: yes
+crafted num_groups spend of B to node 2: HTTP 400 {
+  "error" : 400,
+  "reason" : "bad.request",
+  "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. baeab50ed3791b06; node 2 alive: yes
+honest spend of B to node 2: HTTP 200 "42d17cf053eabc30b1fa0efdafee22b008d3c27f34d4ac8719b09a84adb8cee0"
+B spent on node 2 by height 789 and on node 1 by height 802
+box C 620257bb15a34fb2dcca7705c8fccacddffb553ac22d9714bd1748c268694414 funded
+crafted leafcount spend of C to node 1 at 15:25:11: HTTP 000 "42d17cf053eabc30b1fa0efdafee22b008d3c27f34d4ac8719b09a84adb8cee0"
+node 1 alive: no; node 2 alive: yes, height 815
+--- the last lines of node 1's log
+15:25:11.309 INFO  [tor.default-dispatcher-17] s.c.n.PeerConnectionHandler - Send message MessageSpec(33: Modifier) to ConnectionId(remote=/127.0.0.1:45036, local=/127.0.0.1:9021, direction=Incoming)
+15:25:11.338 INFO  [ctor.default-dispatcher-5] s.c.n.PeerConnectionHandler - Send message MessageSpec(55: Inv) to ConnectionId(remote=/127.0.0.1:45036, local=/127.0.0.1:9021, direction=Incoming)
+memory allocation of 8589934592 bytes failed
+stopped node2 pid 14072
+done 15:25:17
+
+# Startup on the testnet's own configuration, 16:00 UTC: the jar built from this tree
+# (modulus-node-0.0.0-633-7aef2ca8-20261214-1600-SNAPSHOT.jar, testnet.conf naming zinc-plus-ad21f9e),
+# testnet/make-configs.sh, an empty data directory, --testnet. First with the library of c3df89a:
+16:00:54.487 INFO  [main] org.ergoplatform.ErgoApp$ - Modulus predicate verifier registered from the zkFOL library, as zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e.
+16:00:54.488 INFO  [main] org.ergoplatform.ErgoApp$ - Modulus predicate verifier zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e matches chainSettings.predicateVerifierId.
+16:00:55.071 INFO  [ref-critical-dispatcher-7] o.e.n.state.ErgoState$ - Genesis UTXO state generated with hex digest 396c9b7fadbc4e2f96ab3a86bdef133f82617bca22481e3231d4d8f40e53d8b402
+# Then the same jar with the library of 05801cf:
+16:01:10.298 INFO  [main] org.ergoplatform.ErgoApp$ - Modulus predicate verifier registered from the zkFOL library, as zkfol-native:zkfol-statement-v2/zinc-plus-55bf115.
+16:01:10.311 WARN  [main] org.ergoplatform.ErgoApp$ - chainSettings.predicateVerifierId is zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e but this node registered {zkfol-native:zkfol-statement-v2/zinc-plus-55bf115}, so every Modulus predicate spend will be rejected.
+16:01:10.895 INFO  [ref-critical-dispatcher-7] o.e.n.state.ErgoState$ - Genesis UTXO state generated with hex digest 396c9b7fadbc4e2f96ab3a86bdef133f82617bca22481e3231d4d8f40e53d8b402

@@ -144,9 +144,9 @@ Three lines must appear in the log before you trust the node `[E]`:
 
 ```
 INFO org.ergoplatform.ErgoApp$ - Modulus predicate verifier registered from the zkFOL
-  library, as zkfol-native:zkfol-statement-v2/zinc-plus-55bf115.
+  library, as zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e.
 INFO org.ergoplatform.ErgoApp$ - Modulus predicate verifier
-  zkfol-native:zkfol-statement-v2/zinc-plus-55bf115 matches chainSettings.predicateVerifierId.
+  zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e matches chainSettings.predicateVerifierId.
 INFO o.e.n.state.ErgoState$ - Genesis UTXO state generated with hex digest
   396c9b7fadbc4e2f96ab3a86bdef133f82617bca22481e3231d4d8f40e53d8b402
 ```
@@ -471,11 +471,12 @@ machine, every node a process on loopback (9.3).
 
 | | First chain | Second chain | `DIVERGENCE.md` |
 |---|---|---|---|
-| verifier | `zkfol-native:zkfol-statement-v1/zinc-plus-66776a3` | `zkfol-native:zkfol-statement-v2/zinc-plus-55bf115` | row 75 |
+| verifier | `zkfol-native:zkfol-statement-v1/zinc-plus-66776a3` | `zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e` | rows 75 and 79 |
+| backend the library is built on | `mariari/zinc-plus` at `66776a3` | `Modulus-zkFOL/zinc-plus` at `ad21f9e`: `55bf115` and three fixes | row 79 |
 | statements | version 1, as zkFOL 0.5.0 writes them | version 2, as zkFOL 0.7.0 writes them | row 74 |
 | backend's projecting prime | fixed | drawn from the transcript | `[S]`, the design's section 11.1 |
 | network magic | `MODT` | `MOT2` | row 76 |
-| zkFOL commit the library is built from | `1f710154` | `05801cf`, branch `claude/public-line` | |
+| zkFOL commit the library is built from | `1f710154` | `c3df89a`, branch `claude/public-line` | |
 | genesis state digest | `396c9b7f...b402` | the same | |
 | address prefix, block interval, emission, rule 312 from height 1 | | the same | |
 | `contractsFromHeight` | unset | 1 | rows 69 and 77 |
@@ -522,17 +523,24 @@ rehearsed with it.
 Nothing in this tree restarts a network. These are the steps, and every
 operator takes them or is on another chain.
 
-**Not for an open network yet.** A crafted proof stops any node that verifies
-it, on this branch, today (`docs/verifier-boundary.md` 6.2). Until a fix for
-that is in, run the network only among operators who trust each other, with
-the API and P2P ports closed to everyone else.
+**A crafted proof is refused, from row 79.** The libraries this branch named
+before ended on a crafted proof, and so did any node that verified one
+(`docs/verifier-boundary.md` 6.2). The library step 1 builds refuses those
+proofs and its node stays up (6.3, and 9.8 here). What 6.3 leaves open, the
+work a crafted proof's bytes can ask for among it, is there for whoever decides
+when this network opens to everyone.
 
 1. Build the verifier from the pinned zkFOL commit, and check the id.
 
    ```sh
-   bin/build-verifier.sh /path/to/zkFOL      # a checkout of 05801cf
-   # id : zkfol-native:zkfol-statement-v2/zinc-plus-55bf115
+   bin/build-verifier.sh /path/to/zkFOL      # a checkout of c3df89a
+   # id : zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e
    ```
+
+   cargo fetches the backend from `Modulus-zkFOL/zinc-plus`. While that
+   repository is private, cargo needs credentials that can read it, for
+   instance `CARGO_NET_GIT_FETCH_WITH_CLI=true` and a git credential helper
+   with access to the organization's repositories.
 
 2. Build the node from this branch, or take the release cut from it.
 
@@ -785,3 +793,41 @@ three mining nodes.
 Not run with the height: a contract box that a node without it is asked about
 before the height, since there is no before on this chain; that is what the
 devnet runs of `docs/contracts-devnet-run.md` cover, at heights 800 and 1.
+
+### 9.8 The verifier move, rehearsed `[E]`
+
+Row 79 moves the second chain from the library of zkFOL `05801cf` to the
+library of `c3df89a`, whose backend is the Modulus fork. Both answer an honest
+proof the same, so the move does not start another chain. If the second chain
+has not started yet, it starts with the new library, as 9.2 says. If it has,
+each operator moves in place:
+
+1. Build the new library (9.2, step 1) and the jar of this branch, which names
+   its id.
+2. Stop the node, put both in place, and start it on the same data directory.
+   Its verifier line must name `zinc-plus-ad21f9e`.
+
+A node that replaces one of the two and not the other refuses every predicate
+spend (row 10), and leaves the chain at the first block that carries one. A
+node that replaces neither stays on the chain until it is handed a crafted
+proof, which ends it.
+
+Rehearsed on a devnet of two nodes, on the jar of `b196e41`, with each node
+under a 12 GB address-space cap
+(`docs/devnet-evidence/verifier-move-rehearsal.txt`):
+
+| Step | Node 1, library of `05801cf` | Node 2, library of `c3df89a` |
+|---|---|---|
+| mines from genesis; honest spend of box A at the `hop(64)` commitment | HTTP 200, mined by block 734 | not started |
+| starts empty at 15:23:40 | | synced to block 747 by 15:24:08, A spent there too |
+| three spends of box B carrying crafted proofs: leaf count `2^63 + 1`, variable count and group count `2^32 - 1` | | HTTP 400 each, "Scripts of all transaction inputs should pass verification", and up |
+| the honest spend of B | spent by block 802 | HTTP 200, spent by block 789 |
+| the leaf-count spend of box C | no answer; the process gone, `memory allocation of 8589934592 bytes failed` | up, at block 815 |
+
+On the testnet's own configuration `[E]`: the jar built from this branch, with
+`testnet.conf` naming `zinc-plus-ad21f9e`, started with `--testnet` on an empty
+data directory, printed the three lines of section 5 with the new id and the
+genesis digest `396c9b7f...b402` with the library of `c3df89a`. With the library
+of `05801cf` it printed `predicateVerifierId is ...-ad21f9e but this node
+registered {...-55bf115}, so every Modulus predicate spend will be` refused.
+Both are in the same evidence file.

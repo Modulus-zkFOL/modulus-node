@@ -310,3 +310,15 @@ resolver and the combined sumcheck, each a little-endian length and its bytes;
 inside the last, the field modulus of 32 bytes and then the group count and the
 variable count. The script that does it is kept out of this tree while what it
 reproduces is not fixed.
+
+From row 79 the library the testnet names, built from zkFOL `c3df89a` on the
+Modulus fork of the backend, answers 0 to those crafted proofs and to a third
+kind: a real proof whose first Merkle path in the Zip+ bytes names a leaf count
+of `2^63 + 1`. That one is found by scanning the Zip+ bytes for three
+little-endian `u64`, a leaf index below a leaf count and a path length that the
+BLAKE3 split walk of that count and index gives, followed by that many hashes
+of 32 bytes; a real `hop(64)` proof holds a hundred such paths, each over 64
+leaves. On the libraries before it the walk never ends. `statement_shapes.py`
+exits 0 on the new library as on `05801cf`. The scripts for the crafted proofs
+stay out of this tree: the older libraries still end on them.
+`docs/verifier-boundary.md` 6.3.
