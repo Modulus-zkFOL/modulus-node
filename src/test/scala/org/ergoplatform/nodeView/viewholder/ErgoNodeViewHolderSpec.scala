@@ -592,8 +592,12 @@ class ErgoNodeViewHolderSpec extends ErgoCorePropertyTest with NodeViewTestOps w
     applyBlock(genesis) shouldBe 'success
     val wusAfterGenesis = wus.applyModifier(genesis)(_ => ()).get
 
-    // Create a valid tx that pays to a FalseTree output.
-    val box = wusAfterGenesis.takeBoxes(1).head
+    // Create a valid tx that pays to a FalseTree output, from a box the genesis block
+    // left that anyone can spend. The first box by id in the state was the treasury
+    // box whenever its id undercut every new one (1 start in 300 when measured), and
+    // the test prover cannot spend that.
+    val box = ErgoState.newBoxes(genesis.transactions).find(_.ergoTree == TrueTree)
+      .getOrElse(fail("the genesis block left no box anyone can spend"))
     val validTx = validTransactionFromBoxes(IndexedSeq(box), outputsProposition = FalseTree)
 
     val validBlock = validFullBlock(Some(genesis), wusAfterGenesis, Seq(validTx))
