@@ -6,6 +6,7 @@ import org.ergoplatform.modifiers.history.header.{Header, HeaderSerializer}
 import org.ergoplatform.modifiers.{BlockSection, ErgoFullBlock}
 import org.ergoplatform.network.ErgoNodeViewSynchronizerMessages._
 import org.ergoplatform.nodeView.ErgoNodeViewHolder
+import org.ergoplatform.nodeView.ErgoNodeViewHolder.ReceivableMessages.{GetNodeViewChanges, ModifiersFromRemote}
 import org.ergoplatform.nodeView.history.{ErgoHistory, ErgoHistoryReader, ErgoSyncInfoMessageSpec, ErgoSyncInfoV2}
 import org.ergoplatform.nodeView.mempool.ErgoMemPool
 import org.ergoplatform.nodeView.state.wrapped.WrappedUtxoState
@@ -201,6 +202,32 @@ class ErgoNodeViewSynchronizerSpecification extends AnyPropSpec
       pchProbe.ref,
       Some(peerInfo)
     )
+
+    // The view holder reads its directory as it starts, and many tests below open a second
+    // history over that directory and write to it. So no test starts until the view holder
+    // has: its answer here says it has, and carries its own history, still empty.
+    val holderHistory: ErgoHistoryReader = {
+      val startProbe = TestProbe("StartProbe")
+      startProbe.send(nodeViewHolderMockRef, GetNodeViewChanges(history = true, state = false, vault = false, mempool = false))
+      startProbe.expectMsgType[ChangedHistory](10.seconds).reader
+    }
+
+    /**
+      * Has the view holder apply `headers` itself, as headers from a peer, and waits until it
+      * has applied the last. Headers appended through a second history may never reach the
+      * holder's idea of its best header: each history caches the best header id once it has
+      * read one, so a holder that read it between two appends keeps the older id.
+      */
+    def applyThroughViewHolder(headers: Seq[Header]): Unit = {
+      val appliedProbe = TestProbe("AppliedProbe")
+      system.eventStream.subscribe(appliedProbe.ref, classOf[SyntacticallySuccessfulModifier])
+      nodeViewHolderMockRef ! ModifiersFromRemote(headers)
+      appliedProbe.fishForMessage(10.seconds) {
+        case SyntacticallySuccessfulModifier(_, id) => id == headers.last.id
+        case _ => false
+      }
+      system.eventStream.unsubscribe(appliedProbe.ref)
+    }
   }
 
   property("NodeViewSynchronizer: Message: SyncInfoSpec V2 - younger peer") {
@@ -279,10 +306,11 @@ class ErgoNodeViewSynchronizerSpecification extends AnyPropSpec
       import ctx._
       implicit val patienceConfig: PatienceConfig = PatienceConfig(5.second, 100.millis)
 
-      // we generate and apply existing base chain
-      val hhistory = ErgoHistory.readOrGenerate(settings)(null)
+      // we generate the existing base chain, and the view holder applies it: the synchronizer
+      // looks for the continuation by the holder's best header id
+      val hhistory = holderHistory
       val baseChain = genHeaderChain(_.size > 4, None, hhistory.difficultyCalculator, None, false)
-      baseChain.headers.foreach(hhistory.append)
+      applyThroughViewHolder(baseChain.headers)
       val bestHeaderOpt = hhistory.bestHeaderOpt
 
       // then a continuation chain that will be part of the syncV2 message
@@ -353,13 +381,18 @@ class ErgoNodeViewSynchronizerSpecification extends AnyPropSpec
 
       deliveryTracker.reset()
 
+      // The view holder applies the best chain of two headers itself. The test used to append
+      // them to a second history, and whenever the holder read its best header id between the
+      // two appends, it kept the first header as its best, set the out-of-order header aside
+      // instead of trying it, and the status below stayed Received.
+      val hhistory = holderHistory
+      val newHeaders = genHeaderChain(2, None, hhistory.difficultyCalculator, diffBitsOpt = None, useRealTs = false).headers
+      applyThroughViewHolder(newHeaders)
+
       // we generate fork of two headers, starting from the parent of the best header
       // so the depth of the rollback is 1, and the fork bypasses the best chain by 1 header
-      val hhistory = ErgoHistory.readOrGenerate(settings)(null)
-      val newHeaders = genHeaderChain(2, hhistory, diffBitsOpt = None, useRealTs = false).headers
-      val newHistory = newHeaders.foldLeft(hhistory) { case (hist, header) => hist.append(header).get._1 }
-      val parentOpt = newHistory.lastHeaders(2).headOption
-      val smallFork = genHeaderChain(_.size > 2, parentOpt, newHistory.difficultyCalculator, None, false)
+      val parentOpt = newHeaders.headOption
+      val smallFork = genHeaderChain(_.size > 2, parentOpt, hhistory.difficultyCalculator, None, false)
       val secondForkHeader = smallFork.last
 
       sendHeader(secondForkHeader)
