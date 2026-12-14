@@ -3,6 +3,7 @@ package org.ergoplatform.modulus
 import com.sun.jna.{Library, Native}
 
 import java.io.File
+import java.nio.ByteBuffer
 import scala.util.control.NonFatal
 import scala.util.{Failure, Success, Try}
 
@@ -58,6 +59,7 @@ final class NativePredicateVerifier private (library: ZkFolLibrary) extends Pred
     publicInputs != null && proof != null &&
       publicInputs.nonEmpty && proof.nonEmpty &&
       ModulusStatement.pins(commitment, publicInputs) &&
+      NativePredicateVerifier.carriesItsCells(publicInputs) &&
       library.zkfol_verify(publicInputs, publicInputs.length.toLong,
         proof, proof.length.toLong) == 1
 }
@@ -71,6 +73,51 @@ object NativePredicateVerifier {
     * usual search path. Read here rather than from `ErgoSettings` because the
     * library is a property of the machine, not of the chain. */
   val PathProperty: String = "zkfol.library"
+
+  /** Where a statement's header ends: magic, version, `num_vars`, `num_cols`,
+    * `num_public` and the cell width. */
+  private val HeaderLength: Int = 18
+  private val NumVarsOffset: Int = 5
+  private val NumPublicOffset: Int = 13
+
+  /** Bytes one public cell takes, and the widest cube the library reads. */
+  private val CellBytes: Int = 8
+  private val MaxNumVars: Int = 32
+
+  /**
+    * Whether the bytes after `statement`'s header could hold the public cells
+    * that header declares: `num_public` columns of `2^num_vars` cells of eight
+    * bytes. A bound and not a parse: the sections that come before the cells
+    * take bytes too, and are counted here as if they were room.
+    *
+    * The library reserves those columns before it reads them, from the two
+    * counts in the header and nothing else. A statement of forty-two bytes,
+    * forty-six at statement version 2, that declares a cube of `2^32` rows, or
+    * four billion columns, asks it for tens of gigabytes, and an allocation that
+    * fails in the library is not a refusal: it aborts the process, which here is
+    * the node. A box can be locked to the digest of any bytes, so whoever wants
+    * to can put such a statement in front of every node that validates their
+    * transaction. Measured, with the shapes that do it, in
+    * `docs/verifier-boundary.md` section 6.1.
+    *
+    * So the two counts are read here first, and a statement that does not carry
+    * what it declares never reaches the library. '''No verdict changes.''' The
+    * library refuses every such statement itself, when it survives asking: it
+    * reads the cells after reserving them and answers 0 when they run out, and
+    * it refuses `num_vars` outside 1 to 32 before reserving anything. What is
+    * left through is bounded by the statement's own length, which the
+    * transaction's size bounds.
+    *
+    * The shift is on the bytes that remain and not on the count, so neither can
+    * overflow: `num_public` is unsigned on the wire and may be four billion.
+    */
+  private[modulus] def carriesItsCells(statement: Array[Byte]): Boolean =
+    statement != null && statement.length >= HeaderLength && {
+      val numVars = ByteBuffer.wrap(statement, NumVarsOffset, 4).getInt
+      val numPublic = ByteBuffer.wrap(statement, NumPublicOffset, 4).getInt & 0xffffffffL
+      numVars >= 1 && numVars <= MaxNumVars &&
+        numPublic <= (((statement.length - HeaderLength) / CellBytes).toLong >> numVars)
+    }
 
   /** Load by name, from `jna.library.path`, `java.library.path` and the system's
     * own search path, or from [[PathProperty]] when that is set. */

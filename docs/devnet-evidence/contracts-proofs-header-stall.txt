@@ -1,0 +1,43 @@
+# Devnet run of 2026-12-11 (docs/contracts-devnet-run.md), after the version 5 spend of step 12 was mined in block 1057.
+# Jar modulus-node-0.0.0-601-ef953074-20261211-1824-SNAPSHOT.jar, sha256 60265c2b047a7d61...
+
+## The three nodes, twice, 60 seconds apart
+node1: full height 1057 best full block 73bfe53e1ec41022 mining True
+node2: full height 1057 best full block 73bfe53e1ec41022 mining False
+node3: full height 800 best full block 793e7e043cc51d7b mining False
+(60 seconds)
+node1: full height 1057 best full block 73bfe53e1ec41022 mining True
+node2: full height 1057 best full block 73bfe53e1ec41022 mining False
+node3: full height 800 best full block 793e7e043cc51d7b mining False
+
+## Node 1's log: block 1057 applied, then the next candidate
+74942:19:27:11.259 INFO  [ref-critical-dispatcher-7] o.e.m.CandidateGenerator$ - Got candidate block at height 1057 with 3 transactions, msg 006a9539a79563a17e43a73cf5f4d836d55bb9b81d908d260d664dca7beb3b85
+74972:19:27:11.672 INFO  [ef-critical-dispatcher-16] o.e.n.state.UtxoState - Valid modifier with header 73bfe53e1ec41022f361b8435cbf0f31cf6f9ee718c5b6bd5ff493b9b22574f1 and emission box Some(7a5b2c3ae188b7ad012effdf4e5dd343f2aadd6ebb20e501553d24f3d11eeb76) app
+74974:19:27:11.672 INFO  [ref-critical-dispatcher-7] o.e.m.CandidateGenerator - Preparing new candidate on getting new block at 1057
+19:27:11.679 INFO  [ref-critical-dispatcher-7] o.e.m.CandidateGenerator$ - Not included transaction ea4b3a8602198b38231f3556948546acc9a965103215dee4293c0b08d720ca5c due to requirement failed: preHeader.parentId should be id of the best header: 
+java.lang.IllegalArgumentException: requirement failed: preHeader.parentId should be id of the best header
+	at scala.Predef$.require(Predef.scala:281)
+	at org.ergoplatform.ErgoLikeContext.<init>(ErgoLikeContext.scala:89)
+	at org.ergoplatform.nodeView.ErgoContext.<init>(ErgoContext.scala:28)
+	at org.ergoplatform.modifiers.mempool.ErgoTransaction.verifyInput(ErgoTransaction.scala:137)
+	...
+19:27:11.680 ERROR [ref-critical-dispatcher-7] o.e.m.CandidateGenerator - Candidate generation failed
+java.lang.IllegalArgumentException: Proofs for 0 txs cannot be generated : emissionTxs: 1, priorityTxs: 0, poolTxs: 0
+'Candidate generation failed' lines in node 1's log so far: 461
+
+## The last two headers, by the chain's id and by the id a script context holds (docs/probes/contracts/HeaderId.scala)
+height 1056 unparsedBytes 0 bytes
+  header id        1b87e30b45ebcd15bd65024b92b6c89ed17e47db994d0edbe450c631184f62e5
+  script context's 1b87e30b45ebcd15bd65024b92b6c89ed17e47db994d0edbe450c631184f62e5
+  same: true
+height 1057 unparsedBytes 33 bytes
+  header id        73bfe53e1ec41022f361b8435cbf0f31cf6f9ee718c5b6bd5ff493b9b22574f1
+  script context's c690567b4ea2f9e429727a612321925cda6d2508f214d1d14f4b02f48b86002a
+  same: false
+
+## Header 1057 as node 1 serves it
+{'id': '73bfe53e1ec41022f361b8435cbf0f31cf6f9ee718c5b6bd5ff493b9b22574f1', 'height': 1057, 'version': 3, 'unparsedBytes': '019017dea91383fdead6538a3255d5131f52cc927e3081ed6cf34355ea03198dd2', 'size': 252}
+
+## The block's proofs section as node 2 holds it
+keys of the block: ['adProofs', 'blockProofs', 'blockTransactions', 'extension', 'header', 'size']
+proofs: [113065] bytes; transactions: 3

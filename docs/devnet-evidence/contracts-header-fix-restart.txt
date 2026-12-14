@@ -1,0 +1,82 @@
+# The devnet of docs/contracts-devnet-run.md, which stopped at block 1057, restarted on a jar with the fix of DIVERGENCE row 71.
+# Output of docs/probes/contracts/restart-after-proofs-block.sh, then an addendum done by hand.
+# Fixed jar: built by sbt "++2.12.20" assembly at 8b817af. Unfixed jar: the one the devnet run used, built at ef95307.
+
+started 2026-12-11 19:44:15 UTC
+
+=== 1. node 1 on the fixed jar, node 2 still on the unfixed one ===
+fixed   : modulus-node-0.0.0-606-8b817af1-SNAPSHOT.jar
+unfixed : modulus-node-0.0.0-601-ef953074-20261211-1824-SNAPSHOT.jar
+both nodes start where the chain stopped: 1057 and 1057
+CHECK ok    node 1 builds blocks again: yes
+CHECK ok    node 2, unfixed, stays at the block the chain stopped at: 1057
+node 2's log for block 1058, d988034eb0c7964de9e42da822aadfcdff41e384d6a7387ce9a94d9c099c4eaf:
+19:44:33.264 WARN  [ref-critical-dispatcher-7] o.e.n.state.UtxoState - Error while applying full block with header d988034eb0c7964de9e42da822aadfcdff41e384d6a7387ce9a94d9c099c4eaf to UTXOState with root 19b9a94210a9f6e77359539e42fc97b2dce745dc3364c3d83c9483b8ee6364b50c, reason: org.ergoplatform.validation.MalformedModifierError: Missed data boxes: requirement failed: preHeader.parentId should be id of the best header
+
+=== 2. node 2 from nothing, on the fixed jar ===
+node 1 is at 1124, node 2 at 1112
+CHECK ok    node 2 synced through the proofs block and past it: yes
+CHECK ok    node 2 has node 1's block at 1057: 73bfe53e1ec41022f361b8435cbf0f31cf6f9ee718c5b6bd5ff493b9b22574f1
+CHECK ok    node 2 has node 1's block at 1058: d988034eb0c7964de9e42da822aadfcdff41e384d6a7387ce9a94d9c099c4eaf
+
+=== 3. a second block with a proofs section ===
+CHECK ok    the version 5 box the stopped chain left is still unspent: 200
+commitment 85d7908f05b317bbd77134cdc1ece38a7f444bf5e66547905fb373cfcbe018f8 rule 6345 B descriptor 293 B proof 113033 B raw, 14322 B deflated, proved in 10.7 ms
+sixth: transaction of 6955 bytes, id b725810d1eaaeb327a8de6547777fd7339c96fb29824eced68414945840c04b1
+sent to node 2:
+CHECK ok    sixth, admitted: 200
+CHECK ok    sixth, mined by node 1: 404
+sixth: in block 1134
+CHECK ok    sixth, node 2 took the block: the spent box is gone there: 404
+CHECK ok    sixth, node 2 holds the box it made: 200
+CHECK ok    payment is everything the box held: 200000000
+CHECK ok    payment is tagged with the box it came from: 0e20a4e03b4da58256aa9bd90581dfead4d653a4e259283b8e483db08000c211e92a
+node 1 is at 1160, node 2 at 1144
+CHECK ok    the chain goes on after the second proofs block, on both nodes: yes
+
+=== 4. the two proofs headers, as a script context holds them ===
+on modulus-node-0.0.0-601-ef953074-20261211-1824-SNAPSHOT.jar:
+height 1057 unparsedBytes 33 bytes
+  header id        73bfe53e1ec41022f361b8435cbf0f31cf6f9ee718c5b6bd5ff493b9b22574f1
+  script context's c690567b4ea2f9e429727a612321925cda6d2508f214d1d14f4b02f48b86002a
+  same: false
+height 1134 unparsedBytes 33 bytes
+  header id        2763b09c2b54475ab4837c002b38a86bfcccbff835372cde2989caaad8144ac1
+  script context's b4472c4fb20d0e7b6e6085211bc4180749c26a07db1a61d09a790ab8430814ea
+  same: false
+on modulus-node-0.0.0-606-8b817af1-SNAPSHOT.jar:
+height 1057 unparsedBytes 33 bytes
+  header id        73bfe53e1ec41022f361b8435cbf0f31cf6f9ee718c5b6bd5ff493b9b22574f1
+  script context's 73bfe53e1ec41022f361b8435cbf0f31cf6f9ee718c5b6bd5ff493b9b22574f1
+  same: true
+height 1134 unparsedBytes 33 bytes
+  header id        2763b09c2b54475ab4837c002b38a86bfcccbff835372cde2989caaad8144ac1
+  script context's 2763b09c2b54475ab4837c002b38a86bfcccbff835372cde2989caaad8144ac1
+  same: true
+CHECK ok    on the fixed jar both keep their ids: 2
+CHECK ok    on the unfixed jar neither does: 2
+
+=== 5. an ordinary payment from node 1's wallet ===
+CHECK ok    the wallet's payment is a transaction id: 64
+b87f101f6addc84a073b30b8e061145aafd27e78b51ce48dd3f3c7eb37a0b086
+
+=== SUMMARY ===
+the chain stopped at 1057; second proofs block 1134; node 1 now at 1165, node 2 at 1151
+checks that did not match: 0
+exit 0
+finished 2026-12-11 19:45:45 UTC
+
+=== Addendum, by hand: a node on the unfixed jar, told the height, from nothing ===
+# Node 3 had stopped at 800 for want of the height. Its data was set aside, its config given
+# contractsFromHeight = 800, and it was started empty on the unfixed jar beside nodes 1 and 2:
+#   mv $BASE/node3 $BASE/node3-untold
+#   sed -i 's/# contractsFromHeight is not set on this node/contractsFromHeight = 800/' $BASE/node3.conf
+#   ZKFOL_LIBRARY=$LIB bash devnet/start-node.sh 3 $BASE $UNFIXED
+# Its height was read every 5 seconds until it had not moved for 30.
+node 3 (unfixed jar, told the height, from nothing): 1057; node 1: 1249; node 2: 1239
+# Its log for the block it would not take, 1058 (the state root elided):
+19:46:29.150 WARN  [ref-critical-dispatcher-7] o.e.n.state.UtxoState - Error while applying full block with header d988034eb0c7964de9e42da822aadfcdff41e384d6a7387ce9a94d9c099c4eaf, reason: org.ergoplatform.validation.MalformedModifierError: Missed data boxes: requirement failed: preHeader.parentId should be id of the best header 
+# Some seconds later:
+node1: 1260 b1555d79d0100678
+node2: 1255 f555f584d5456c1a
+node3: 1057 73bfe53e1ec41022

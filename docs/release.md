@@ -60,11 +60,19 @@ stake is higher than the jar's, because which verifier a node runs is consensus:
 two operators whose libraries disagree about a spend have a chain split. What
 pins that is not the checksum but these two:
 
-| | |
-|---|---|
-| verifier id | `zkfol-native:zkfol-statement-v1/zinc-plus-66776a3` |
-| zkFOL commit | `1f710154ff80a4bc8320c45d45eaf368ebca419c` |
-| toolchain | rustc 1.91.0, cargo 1.91.0, pinned by `rust-toolchain.toml` |
+| | `v0.1.0-testnet.1`, the first chain | the next release, the second chain |
+|---|---|---|
+| verifier id | `zkfol-native:zkfol-statement-v1/zinc-plus-66776a3` | `zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e` |
+| zkFOL commit | `1f710154ff80a4bc8320c45d45eaf368ebca419c` | `c3df89abb745c3e08652a45d16c76c9062b18cde` |
+| backend, as zkFOL's lockfile pins it | `mariari/zinc-plus` at `66776a3` | `Modulus-zkFOL/zinc-plus` at `ad21f9e522cdcc21e82e81963d636c27ccad5594` |
+| toolchain | rustc 1.91.0, cargo 1.91.0, pinned by `rust-toolchain.toml` | the same |
+
+The second column is section "The second chain" below. Its zkFOL commit is the
+head of the branch `claude/public-line`, which is not merged or tagged in that
+repository yet; a release should point at a commit that is. The same holds for
+the backend: its commit is the head of `claude/bound-proof-counts` in the fork,
+and a build fetches it from there, so the fork has to stay where the lockfile
+says, readable by whoever builds.
 
 The id is what the library reports about itself and what
 `chain.predicateVerifierId` in `src/main/resources/testnet.conf` must equal. A node
@@ -95,6 +103,53 @@ It reported `appVersion 0.1.0-testnet.1`, so the tag reached the artefact, and
 logged no errors. That genesis digest is the one in the runbook, which is the
 check that matters: a node on a different genesis never agrees with anyone and
 this is how you find out in the first minute rather than the first hour.
+
+## The second chain
+
+`testnet.conf` on the branch `claude/testnet-public-line` names another
+verifier and other magic bytes (`DIVERGENCE.md` rows 75 and 76), and a contract
+height (row 77). A release cut from it is a release for another chain than
+`v0.1.0-testnet.1`'s, starting at its own first block:
+
+- The verifier is the library zkFOL's public line builds. It reads statement
+  version 2, and each library answers no to the other's statements, so a box
+  locked on the first chain could not be opened here even if it were carried
+  over. Nothing is carried over.
+- The magic is `MOT2`. A node of `v0.1.0-testnet.1` and a node of the next
+  release drop each other at the handshake `[E]`.
+- Contracts are read from the first block: `contractsFromHeight = 1`. From
+  the same block a wallet's own boxes can be spent and a contract can ask who
+  signed. `v0.1.0-testnet.1` named no height and read none of it.
+- The genesis state digest is the one above. It is derived from the genesis
+  boxes, and none of these changes touches them `[E]`.
+
+Checked on that branch `[E]`, 2026-12-13: `bin/build-verifier.sh` against a
+checkout of zkFOL `38cca7b` prints
+`id : zkfol-native:zkfol-statement-v2/zinc-plus-55bf115`, and a node started
+from the branch's jar with that library and an empty data directory prints the
+three lines of the runbook's section 5 with that id. `docs/testnet-run.md`
+section 9 has the rehearsal. No release was built or tagged: the tag is the
+owner's, and so is restarting a network.
+
+On 2026-12-14 the second column moved from zkFOL `38cca7b` to `05801cf`, the same
+line with the library's guard against crafted statements merged in
+(`docs/verifier-boundary.md` 6.2). The id did not move, so `testnet.conf` did
+not either: `bin/build-verifier.sh` against a checkout of `05801cf` prints
+`id : zkfol-native:zkfol-statement-v2/zinc-plus-55bf115` `[E]`. The same section
+has why a release for an open network should wait: a crafted proof stops any
+node that verifies it, and nothing here fixes that yet.
+
+Later on 2026-12-14 the second column moved again, to zkFOL `c3df89a`, the same
+line with the backend pinned to the Modulus fork, where a crafted proof is
+refused instead of ending the library (`DIVERGENCE.md` row 79,
+`docs/verifier-boundary.md` 6.3). That moves the id, and `testnet.conf` with it:
+`bin/build-verifier.sh` against a checkout of `c3df89a` prints
+`id : zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e`, sha256
+`75feb68314c9cb3df50ca87d450bef37b730b3e3dd8644e0620465675387550c` for that one
+build `[E]`, and a node started from the branch's jar with that library and an
+empty data directory prints the three lines of the runbook's section 5 with
+that id `[E]`. Both libraries answer an honest proof the same, so this is the
+same second chain.
 
 ## Running one
 

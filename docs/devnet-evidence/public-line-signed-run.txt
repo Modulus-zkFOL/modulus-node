@@ -1,0 +1,75 @@
+started 2026-12-13 02:11:17 UTC
+
+=== 0. the keys and the contract ===
+commitment f5b04287d3d37921b5ec2f8ac15f490a8f7f1b7671ad86a5e7e8fb919c0873a9 rule 325 B descriptor 48 B
+rule 312      : predicateOnlyFromHeight = 1
+contracts     : contractsFromHeight = 1;contractsFromHeight = 1;contractsFromHeight = 1;
+the owner     : 5tFypdQSM23bqx5qFYu2HffpKXppPF3KiRyU99XDNrziMrb2ssTP
+known by      : 51e653b78a31d145f20c039eb0790666a85bc1eebd90dbc385713c9f1dd475d1
+descriptor    : 5a4b464301040010000000100200002051e653b78a31d145f20c039eb0790666a85bc1eebd90dbc385713c9f1dd475d1
+the contract  : 8gc39XRRV2eqSjqy4RhaynmaHNRA4k2rbmY6Gw6PYz9cV1FkiuQCSV68   (version 4)
+                8gc39XTNECtHUbGeHZXAghMCHKjkqf9UKREw9ijTfEJJNzum7Q38cFQ2   (version 5)
+CHECK ok    the descriptor's last entry is SIGNED and the owner's key id: 2051e653b78a31d145f20c039eb0790666a85bc1eebd90dbc385713c9f1dd475d1
+
+=== 1. fund, from the miner's reward ===
+funding transaction: 2f092263668e25b182a24dfb743817657a39ed27954ec67a9119e8300e06f4f7
+O   ac359ff602dd21b713b6bb796dee7962f22cfb1c87504861757b020e051709b2  1000000000 nanoERG  0822bc04...
+O5  ea0a9736642f6c3af7772e2e49ab12a581d17df9f99b3550866c89b1f77d9df1  1000000000 nanoERG  0822bc05...
+
+=== 2. the spend its owner signs ===
+the facts, a signature among them: 1,1000000000,1000000000,1
+commitment f5b04287d3d37921b5ec2f8ac15f490a8f7f1b7671ad86a5e7e8fb919c0873a9 rule 325 B descriptor 48 B proof 1264 B, proved in 1.7 ms
+signed: transaction of 1198 bytes
+
+=== 3. what it is refused for, while the box is unspent ===
+unsigned, the facts are: 1,1000000000,1000000000,0
+CHECK ok    unsigned, compiler: no derivation
+CHECK ok    unsigned, carrying the signed spend's proof, node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 52d133d461fe930f9fe83ca9b8aec51be9f4c81f5c6920b273f445c80fd99b98: #0 => Success((false,10462))
+CHECK ok    signed by another key, the facts are the same: they do not say who: 1,1000000000,1000000000,1
+CHECK ok    signed by another key, node: 400
+CHECK ok    refused before the proof was looked at: the base cost alone: yes
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 52d133d461fe930f9fe83ca9b8aec51be9f4c81f5c6920b273f445c80fd99b98: #0 => Success((false,10000))
+CHECK ok    signed by its key, for another transaction: node: 400
+CHECK ok    refused before the proof was looked at: the base cost alone: yes
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 52d133d461fe930f9fe83ca9b8aec51be9f4c81f5c6920b273f445c80fd99b98: #0 => Success((false,10000))
+CHECK ok    signed, and one nanoERG short: compiler: no derivation
+CHECK ok    signed, and one nanoERG short: node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. e2c8ab8f19784cafdc2d80634636a9e32976e9677f586b45250437aa86752d92: #0 => Success((false,10865))
+CHECK ok    after every refusal, the box is still unspent: 200
+
+=== 4. signed by its key ===
+sent to node 2, which does not mine:
+CHECK ok    signed, admitted: 200
+CHECK ok    signed, mined by node 1: 404
+signed: in block 766
+CHECK ok    signed, node 2 took the block: the spent box is gone there: 404
+CHECK ok    signed, node 2 holds the box it made: 200
+CHECK ok    node 3 holds the box it made as well: 200
+CHECK ok    the whole value moved: 1000000000
+
+=== 5. the same contract under version 5: signature and proof beside the transaction ===
+commitment f5b04287d3d37921b5ec2f8ac15f490a8f7f1b7671ad86a5e7e8fb919c0873a9 rule 325 B descriptor 48 B proof 1264 B, proved in 4.6 ms
+the input carries 32 bytes, a digest; beside the transaction: [1354] bytes, which is a slot of 90 and the proof
+CHECK ok    version 5 unsigned, node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. f543cbc49eb2ddd77d0115b30b123df58cb8cd611162e3357a8358c23c556ecc: #0 => Success((false,10462))
+CHECK ok    version 5 signed by another key, node: 400
+sent to node 2:
+CHECK ok    fifth, admitted: 200
+CHECK ok    fifth, mined by node 1: 404
+fifth: in block 788
+CHECK ok    fifth, node 2 took the block: the spent box is gone there: 404
+CHECK ok    fifth, node 2 holds the box it made: 200
+CHECK ok    node 3 holds the box it made as well: 200
+CHECK ok    the chain goes on after that block's proofs section: yes
+
+=== 6. the three nodes ===
+node1: full height 826 best full block 495914e1b8a087ad
+node2: full height 814 best full block ccdb584fdaf44b1c
+node3: full height 811 best full block ca6200a3c1cb9c87
+CHECK ok    nodes 2 and 3 have node 1's block at 766: 91aa4654a8a98aa248c8d604b435916abf1a501e2e21d21919246d2972b41777 91aa4654a8a98aa248c8d604b435916abf1a501e2e21d21919246d2972b41777
+CHECK ok    nodes 2 and 3 have node 1's block at 788: f6664c503dda502554121f2fde13132fd0747c8a6a7cf0372e9fb6f628679efb f6664c503dda502554121f2fde13132fd0747c8a6a7cf0372e9fb6f628679efb
+
+=== SUMMARY ===
+blocks: signed 766, version 5 788
+checks that did not match: 0

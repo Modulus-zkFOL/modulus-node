@@ -1,0 +1,355 @@
+The second testnet chain, rehearsed from genesis on one machine
+=================================================================
+
+2026-12-13, 14:15:50 to 15:39:05 UTC. Branch claude/testnet-public-line.
+What this file is evidence for: docs/testnet-run.md section 9, DIVERGENCE.md rows 75 and 76.
+Nothing here ran on a network. Every node was a process on one machine, on loopback.
+
+Machine  : Intel Xeon @ 2.30GHz, 4 cores, 15 GiB, Linux 6.18.44
+Software : OpenJDK 1.8.0_514, Scala 2.12.20, Elixir 1.18.4 on OTP 25, rustc 1.91.0
+
+jar      : modulus-node-0.0.0-624-3286511c-SNAPSHOT.jar, built at 3286511
+           sha256 1af5620f224973b1745e5ef552cf5fe028a495062705cab00d41e46bbcd9ab6e
+library  : zkFOL claude/public-line at 38cca7b, id zkfol-native:zkfol-statement-v2/zinc-plus-55bf115
+           the nodes loaded   sha256 68a9d699fadf9aca3af8f2d57ada69b86060f6072e4199946cb95b8586484339
+           the spend tool, built by bin/build-verifier.sh from the same commit,
+                              sha256 510cf6e360282b367a7fe4f6ee9341c0058931c129278ad80da1e374eb8cdbf6
+old jar  : modulus-node-0.0.0-611-c70d4b7b-20261212-0043-SNAPSHOT.jar, this tree at c70d4b7,
+           with the first chain's configuration (verifier v1, magic MODT)
+           sha256 44556205698a0a9b4bf57aead339fd1f0fb323d5e1a1145ad08128331db5f241
+old lib  : zkFOL testnet line, id zkfol-native:zkfol-statement-v1/zinc-plus-66776a3
+           sha256 a26cc68d668501b77cf15117a7eb952113389420aec9767ba07511f50529eaec
+
+Started with testnet/make-configs.sh and testnet/start-node.sh, which pass --testnet.
+node 1 mines from the first block. nodes 2 and 3 validate, and from block 516 (14:28:30)
+mine as well: `mining = true` in their own files, a local setting, and a wallet each.
+The wallets' mnemonics are not in this file or anywhere in the tree.
+
+1. Three nodes of this branch
+-----------------------------
+node1:
+  14:15:53.165 INFO  [main] org.ergoplatform.ErgoApp$ - Modulus predicate verifier registered from the zkFOL library, as zkfol-native:zkfol-statement-v2/zinc-plus-55bf115.
+  14:15:53.166 INFO  [main] org.ergoplatform.ErgoApp$ - Modulus predicate verifier zkfol-native:zkfol-statement-v2/zinc-plus-55bf115 matches chainSettings.predicateVerifierId.
+  14:15:54.688 INFO  [ref-critical-dispatcher-7] o.e.n.state.ErgoState$ - Genesis UTXO state generated with hex digest 396c9b7fadbc4e2f96ab3a86bdef133f82617bca22481e3231d4d8f40e53d8b402
+node2:
+  14:15:53.050 INFO  [main] org.ergoplatform.ErgoApp$ - Modulus predicate verifier registered from the zkFOL library, as zkfol-native:zkfol-statement-v2/zinc-plus-55bf115.
+  14:15:53.051 INFO  [main] org.ergoplatform.ErgoApp$ - Modulus predicate verifier zkfol-native:zkfol-statement-v2/zinc-plus-55bf115 matches chainSettings.predicateVerifierId.
+  14:15:54.462 INFO  [ref-critical-dispatcher-5] o.e.n.state.ErgoState$ - Genesis UTXO state generated with hex digest 396c9b7fadbc4e2f96ab3a86bdef133f82617bca22481e3231d4d8f40e53d8b402
+node3:
+  14:15:53.200 INFO  [main] org.ergoplatform.ErgoApp$ - Modulus predicate verifier registered from the zkFOL library, as zkfol-native:zkfol-statement-v2/zinc-plus-55bf115.
+  14:15:53.201 INFO  [main] org.ergoplatform.ErgoApp$ - Modulus predicate verifier zkfol-native:zkfol-statement-v2/zinc-plus-55bf115 matches chainSettings.predicateVerifierId.
+  14:15:54.320 INFO  [ref-critical-dispatcher-7] o.e.n.state.ErgoState$ - Genesis UTXO state generated with hex digest 396c9b7fadbc4e2f96ab3a86bdef133f82617bca22481e3231d4d8f40e53d8b402
+
+2. A node of the old release is dropped at the handshake (row 76)
+------------------------------------------------------------------
+node 5: the old jar and the old library, told to dial node 1. Its own log:
+  14:16:03.532 INFO  [main] org.ergoplatform.ErgoApp$ - Modulus predicate verifier registered from the zkFOL library, as zkfol-native:zkfol-statement-v1/zinc-plus-66776a3.
+  14:16:03.533 INFO  [main] org.ergoplatform.ErgoApp$ - Modulus predicate verifier zkfol-native:zkfol-statement-v1/zinc-plus-66776a3 matches chainSettings.predicateVerifierId.
+  14:16:04.835 INFO  [ref-critical-dispatcher-7] o.e.n.state.ErgoState$ - Genesis UTXO state generated with hex digest 396c9b7fadbc4e2f96ab3a86bdef133f82617bca22481e3231d4d8f40e53d8b402
+  14:16:09.727 INFO  [ctor.default-dispatcher-6] s.c.n.PeerConnectionHandler - Handshake sent to ConnectionId(remote=/127.0.0.1:9031, local=/127.0.0.1:33636, direction=Outgoing)
+  14:16:09.736 INFO  [ctor.default-dispatcher-6] s.c.n.PeerConnectionHandler - Got a Handshake from ConnectionId(remote=/127.0.0.1:9031, local=/127.0.0.1:33636, direction=Outgoing)
+  14:16:09.741 INFO  [ctor.default-dispatcher-6] s.c.n.PeerConnectionHandler - Enforced to abort communication with: ConnectionId(remote=/127.0.0.1:9031, local=/127.0.0.1:33636, direction=Outgoing)
+node 1, the same connection from its side:
+  14:16:09.705 INFO  [tor.default-dispatcher-12] s.c.n.PeerConnectionHandler - Handshake sent to ConnectionId(remote=/127.0.0.1:33636, local=/127.0.0.1:9031, direction=Incoming)
+  14:16:09.728 INFO  [tor.default-dispatcher-14] s.c.n.PeerConnectionHandler - Got a Handshake from ConnectionId(remote=/127.0.0.1:33636, local=/127.0.0.1:9031, direction=Incoming)
+  14:16:09.730 INFO  [tor.default-dispatcher-14] s.c.n.PeerConnectionHandler - Enforced to abort communication with: ConnectionId(remote=/127.0.0.1:33636, local=/127.0.0.1:9031, direction=Incoming)
+node 5 tried 14 times in the minute it ran, and each ended so. Its /info: no height, 0 peers.
+Control, node 6: the old jar and the old library again, told to dial node 5.
+  14:17:04.392 INFO  [ctor.default-dispatcher-9] s.c.n.PeerConnectionHandler - Handshake sent to ConnectionId(remote=/127.0.0.1:9035, local=/127.0.0.1:48848, direction=Outgoing)
+  14:17:04.399 INFO  [ctor.default-dispatcher-9] s.c.n.PeerConnectionHandler - Got a Handshake from ConnectionId(remote=/127.0.0.1:9035, local=/127.0.0.1:48848, direction=Outgoing)
+No abort follows in either log, and each reported 1 peer. Both were then stopped.
+
+3. Difficulty and pace, from node 1's log
+----------------------------------------
+heights      difficulty   seconds per block   miners
+   1 to 256           1         0.22           1
+ 257 to 384          45         0.23           1
+ 385 to 512        3915         4.64           1
+ 513 to 640       11928        14.33           1 to block 516 (17.3 s over those four), then 3 (14.2 s)
+ 641 to 768       12533        13.38           3
+ 769 to 820       13153        14.43           3 to block 784, then 2: node 2 was on its own fork (section 9)
+Block 1 at 14:16:00, block 512 at 14:27:19, block 721, where the first reward matures, at 15:15:34.
+
+4. The predicate spends
+-----------------------
+Predicate hop at 64 hops, written by testnet/hop-spend.exs in a zkFOL checkout at 38cca7b:
+statement 2309 bytes, version 2; proof 46506 bytes; sha256(statement) is the commitment.
+
+4.1 testnet/spend.sh as it stood at 8d06c8b, proposition version 3, 15:15:53
+  15:15:53 UTC start
+  commitment : 26d78155cd0ce0607caf1aa66a32043d7ba8dab88ca715c37ca65048800923b8
+  address    : CC8CBwFHxciFwwh47ju5NUnZip8SWjkAxGvkZkLWZM6kP8d71jhQZBCN   (network prefix 48, proposition version 3)
+  proof      : 46506 bytes raw, 12895 deflated
+  spendable  : 150000000000 nanoErg
+  funding tx : 97c2d786e1a383bb2c5955b56e298ab490d15b6413faf1be0b5fa4ef83928e02
+  box        : 2e68414a1eec00250ef207672bcacec8b3eae5b2e40f1e6951071ae2b11958c2
+  
+  === 1. tampered proof, box unspent ===
+  HTTP 400
+  {
+    "error" : 400,
+    "reason" : "bad.request",
+    "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. f7a2432a1fee938d58692a3a118a518f54331e70897624fe27946c4b437d5b4d: #0 => Success((false,21627))"
+  }
+  box still unspent: 1
+  
+  === 2. empty proof, same box ===
+  HTTP 400
+  {
+    "error" : 400,
+    "reason" : "bad.request",
+    "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. f7a2432a1fee938d58692a3a118a518f54331e70897624fe27946c4b437d5b4d: #0 => Success((false,10000))"
+  }
+  
+  === 3. the real proof, same box ===
+  HTTP 200
+  "f7a2432a1fee938d58692a3a118a518f54331e70897624fe27946c4b437d5b4d"
+  
+  === every node's view ===
+  node1: height 727 peers 3
+  node2: height 727 peers 1
+  node3: height 728 peers 1
+  
+  === SUMMARY ===
+  tampered proof : HTTP 400 (expect 400)
+  empty proof    : HTTP 400 (expect 400)
+  real proof     : HTTP 200 (expect 200)
+  box spent      : yes
+  15:17:44 UTC end
+
+4.2 testnet/spend-v2.sh as it stood at 8d06c8b, 15:18:47: the funding is refused
+  15:18:47 UTC start
+  commitment : 26d78155cd0ce0607caf1aa66a32043d7ba8dab88ca715c37ca65048800923b8
+  address    : CC8CBwDMDSUov6GNtc5VfaCwiroqjpdZEdDugxhST6x4V8y6dF5Lh4Wy   (network prefix 48, proposition version 2)
+  proof      : 46506 bytes, carried beside the transaction, not in it
+  spendable  : 1049998000000 nanoErg
+  funding tx : {error:400,reason:bad.request,detail:BadrequestList(PaymentRequest(CC8CBwDMDSUov6GNtc5VfaCwiroqjpdZEdDugxhST6x4V8y6dF5Lh4Wy,10000000000,[Lscala.Tuple2;@4c71575e,Map()),PaymentRequest(VYT4bheBY2fEFDi1R4rKYuuTRyXXm7WvrL5dSXHJ3jPS7R5YQUysZqFZSqvyhajgiPu8C3v6i8cuaXXJree7jfynJbJYiPU6tmL7KiCjtuV8ui5DFWk75Rc6pHw8quKRAhP2W8dbBrXc2WsWogvEnk,1000000,[Lscala.Tuple2;@4c71575e,Map())).EveryinputmustbelockedbyazkFOLpredicate,exceptthepropositionstheprotocolspendsitself.602e8b8b474d51049e12469f3c1c52b98fdcce85c56fe0aeab97308c26174559:#1islockedbyErgoScript}
+  FAIL: funding refused
+  15:19:02 UTC end
+
+  The wallet held two boxes under its own key by then: 139.999 ERG, the change of 4.1's
+  funding, and 9.999 ERG, what 4.1's spend paid back. Its payment put one of them in as
+  input 1, and rule 312 refuses a box under a public key on a chain with no contract height.
+  testnet/fund.sh, which both scripts use from here on, names one matured reward instead.
+
+4.3 testnet/spend-v2.sh with testnet/fund.sh, proposition version 2, 15:20:59
+  15:20:59 UTC start
+  commitment : 26d78155cd0ce0607caf1aa66a32043d7ba8dab88ca715c37ca65048800923b8
+  address    : CC8CBwDMDSUov6GNtc5VfaCwiroqjpdZEdDugxhST6x4V8y6dF5Lh4Wy   (network prefix 48, proposition version 2)
+  proof      : 46506 bytes, carried beside the transaction, not in it
+  spendable  : 1799998000000 nanoErg
+  funding tx : 036b423cbe8335647249fe1b3b31f56aebf84ecf0a95c4b702e028d9e0211d7b
+  box        : 98b7c19ec62e6cf1505192fc15f6fa9669a40666309d9f861518e79de30af83a
+  
+  === 1. tampered proof, box unspent ===
+  HTTP 400
+  {
+    "error" : 400,
+    "reason" : "bad.request",
+    "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. 693dba923ee3f76a74890ad244a4d6b18bffd6ec06f038a2167259ba99f36bd3: #0 => Success((false,21627))"
+  }
+  box still unspent: 1
+  
+  === 2. no proof at all, same box ===
+  HTTP 400
+  {
+    "error" : 400,
+    "reason" : "bad.request",
+    "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. 693dba923ee3f76a74890ad244a4d6b18bffd6ec06f038a2167259ba99f36bd3: #0 => Success((false,10000))"
+  }
+  
+  === 3. the real proof, same box ===
+  HTTP 200
+  "693dba923ee3f76a74890ad244a4d6b18bffd6ec06f038a2167259ba99f36bd3"
+  
+  === the block that carried it ===
+  block      : dc0eafa91ccdf8ecaf714bd61a196010f53b38a9ea5f0e7257a1303633567be0
+  header unparsedBytes : 01fb9f0697698a84ad11a1a16996c45eb5c68e3cf520abf6978b5844a8786c97d9
+  proofs section       : 1 proof(s), 46506 bytes
+  section digest       : fb9f0697698a84ad11a1a16996c45eb5c68e3cf520abf6978b5844a8786c97d9
+  transactions         : 3
+  
+  === every node's view ===
+  node1: height 750 peers 3
+  node2: height 750 peers 1
+  node3: height 750 peers 1
+  
+  === SUMMARY ===
+  tampered proof : HTTP 400 (expect 400)
+  no proof       : HTTP 400 (expect 400)
+  real proof     : HTTP 200 (expect 200)
+  box spent      : yes
+  spend tx       : 693dba923ee3f76a74890ad244a4d6b18bffd6ec06f038a2167259ba99f36bd3
+  in block       : dc0eafa91ccdf8ecaf714bd61a196010f53b38a9ea5f0e7257a1303633567be0
+  15:22:13 UTC end
+
+4.4 VERSION=1 testnet/spend.sh, the proof carried raw in the input, 15:22:50
+  15:22:50 UTC start
+  commitment : 26d78155cd0ce0607caf1aa66a32043d7ba8dab88ca715c37ca65048800923b8
+  address    : CC8CBwBQUGFMtEqhfUFuxfdKiuVExuWwWyX4pB4NLroNb9K6EkWdZhXc   (network prefix 48, proposition version 1)
+  proof      : 46506 bytes, carried raw
+  spendable  : 2324996000000 nanoErg
+  funding tx : d25f07daf64bf222f8839e8011f97225dce5bb7b2c275511ac2e089dd12a9149
+  box        : 9605b54a50f6b1211f80c6780d1276ce8e602a6c4f919db80a50050ee83d9479
+  
+  === 1. tampered proof, box unspent ===
+  HTTP 400
+  {
+    "error" : 400,
+    "reason" : "bad.request",
+    "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. 9b577591dfb18078f3edfbd9dbd5be405cd2a1ffc72695b1d25dd7c5a401d909: #0 => Success((false,21627))"
+  }
+  box still unspent: 1
+  
+  === 2. empty proof, same box ===
+  HTTP 400
+  {
+    "error" : 400,
+    "reason" : "bad.request",
+    "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. 9b577591dfb18078f3edfbd9dbd5be405cd2a1ffc72695b1d25dd7c5a401d909: #0 => Success((false,10000))"
+  }
+  
+  === 3. the real proof, same box ===
+  HTTP 200
+  "9b577591dfb18078f3edfbd9dbd5be405cd2a1ffc72695b1d25dd7c5a401d909"
+  
+  === every node's view ===
+  node1: height 758 peers 3
+  node2: height 757 peers 1
+  node3: height 759 peers 1
+  
+  === SUMMARY ===
+  tampered proof : HTTP 400 (expect 400)
+  empty proof    : HTTP 400 (expect 400)
+  real proof     : HTTP 200 (expect 200)
+  box spent      : yes
+  15:25:02 UTC end
+
+4.5 testnet/spend.sh as committed, proposition version 3 again, 15:25:06
+  15:25:06 UTC start
+  commitment : 26d78155cd0ce0607caf1aa66a32043d7ba8dab88ca715c37ca65048800923b8
+  address    : CC8CBwFHxciFwwh47ju5NUnZip8SWjkAxGvkZkLWZM6kP8d71jhQZBCN   (network prefix 48, proposition version 3)
+  proof      : 46506 bytes raw, 12895 deflated
+  spendable  : 2849994000000 nanoErg
+  funding tx : 40f363640f1ee15e1cfc0a888f96fd4e6b39a6cb3c8938cb7d3ee3c321bdc900
+  box        : f8cf532d1cf757765cb73cf907b7d2909f7981a068e3193e3b30c25ceb3f1ce5
+  
+  === 1. tampered proof, box unspent ===
+  HTTP 400
+  {
+    "error" : 400,
+    "reason" : "bad.request",
+    "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. 40e5016684f2b98f624b53d4f6462827145398f85bae56f5b8ce7e5a50884a27: #0 => Success((false,21627))"
+  }
+  box still unspent: 1
+  
+  === 2. empty proof, same box ===
+  HTTP 400
+  {
+    "error" : 400,
+    "reason" : "bad.request",
+    "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. 40e5016684f2b98f624b53d4f6462827145398f85bae56f5b8ce7e5a50884a27: #0 => Success((false,10000))"
+  }
+  
+  === 3. the real proof, same box ===
+  HTTP 200
+  "40e5016684f2b98f624b53d4f6462827145398f85bae56f5b8ce7e5a50884a27"
+  
+  === every node's view ===
+  node1: height 767 peers 3
+  node2: height 767 peers 1
+  node3: height 768 peers 1
+  
+  === SUMMARY ===
+  tampered proof : HTTP 400 (expect 400)
+  empty proof    : HTTP 400 (expect 400)
+  real proof     : HTTP 200 (expect 200)
+  box spent      : yes
+  15:26:31 UTC end
+
+4.6 Where each landed, read back from node 1
+  height 724 block 6b54fd58d10c77c5  funding v3 (wallet payment)      tx 97c2d786e1a383bb size 387 inputs 2 proofBytes [56, 56] unparsed - section no
+  height 727 block 85498e3f2e7fd870  spend   v3                       tx f7a2432a1fee938d size 15404 inputs 1 proofBytes [12895] unparsed - section no
+  height 749 block ef065be2e0cc4133  funding v2 (named reward)        tx 036b423cbe833564 size 297 inputs 1 proofBytes [56] unparsed - section no
+  height 750 block dc0eafa91ccdf8ec  spend   v2                       tx 693dba923ee3f76a size 2540 inputs 1 proofBytes [32] unparsed 01fb9f0697 section yes
+  height 756 block b974aeedaf6bfad2  funding v1 (named reward)        tx d25f07daf64bf222 size 297 inputs 1 proofBytes [56] unparsed - section no
+  height 759 block b057f832c89f2cdf  spend   v1                       tx 9b577591dfb18078 size 49016 inputs 1 proofBytes [46506] unparsed - section no
+  height 763 block 92397a7198215862  funding v3 again (named reward)  tx 40f363640f1ee15e size 297 inputs 1 proofBytes [56] unparsed - section no
+  height 766 block 35bdd32c45c02498  spend   v3 again                 tx 40e5016684f2b98f size 15404 inputs 1 proofBytes [12895] unparsed - section no
+  tip 771
+
+5. A node of this branch with the first chain's library (row 75, row 10)
+------------------------------------------------------------------------
+node 4: this jar, the old library, started with the others at 14:15.
+  14:15:59.605 INFO  [main] org.ergoplatform.ErgoApp$ - Modulus predicate verifier registered from the zkFOL library, as zkfol-native:zkfol-statement-v1/zinc-plus-66776a3.
+  14:15:59.621 WARN  [main] org.ergoplatform.ErgoApp$ - chainSettings.predicateVerifierId is zkfol-native:zkfol-statement-v2/zinc-plus-55bf115 but this node registered {zkfol-native:zkfol-statement-v1/zinc-plus-66776a3}, so every Modulus predicate spend will be rejected.
+It followed the chain for 726 blocks. Block 727 carries the spend of 4.1:
+  15:17:42.464 WARN  [f-critical-dispatcher-621] o.e.n.state.UtxoState - Error while applying full block with header 85498e3f2e7fd870dcac907f6ca3ab807a0d82face8f2445771858a041563b27 to UTXOState with root 2af35a67defc222507d5b521302d46bab49c3bda59da83a3f8706ec7186aa9510b, reason: org.ergoplatform.validation.MalformedModifierError: Scripts of all transaction inputs should pass verification. f7a2432a1fee938d58692a3a118a518f54331e70897624fe27946c4b437d5b4d: #0 => Success((false,21627)) 
+  15:17:42.465 WARN  [f-critical-dispatcher-621] o.e.n.UtxoNodeViewHolder - Invalid modifier! Typeid: -127 id: 85498e3f2e7fd870dcac907f6ca3ab807a0d82face8f2445771858a041563b27 
+  15:17:42.465 WARN  [f-critical-dispatcher-621] o.e.n.h.ErgoHistory$$anon$1 - Modifier 85498e3f2e7fd870dcac907f6ca3ab807a0d82face8f2445771858a041563b27 of type -127 is marked as invalid
+It was at height 726 at 15:17:53 and still at 726 at 15:39:05, when the others were at 820.
+
+6. A node started with nothing
+------------------------------
+node 7: this jar, the new library, an empty directory, started 15:26:52 with node 1 at 770.
+  15:26:56.097 INFO  [main] org.ergoplatform.ErgoApp$ - Modulus predicate verifier registered from the zkFOL library, as zkfol-native:zkfol-statement-v2/zinc-plus-55bf115.
+  15:26:56.097 INFO  [main] org.ergoplatform.ErgoApp$ - Modulus predicate verifier zkfol-native:zkfol-statement-v2/zinc-plus-55bf115 matches chainSettings.predicateVerifierId.
+  15:26:57.215 INFO  [ref-critical-dispatcher-6] o.e.n.state.ErgoState$ - Genesis UTXO state generated with hex digest 396c9b7fadbc4e2f96ab3a86bdef133f82617bca22481e3231d4d8f40e53d8b402
+  15:27:17.468 INFO  [tor.default-dispatcher-11] o.e.n.ErgoNodeViewSynchronizer - Got 1 modifiers of type 110 from remote connected peer: ConnectionId(remote=/127.0.0.1:9031, local=/127.0.0.1:56934, direction=Outgoing)
+  15:27:21.917 INFO  [ef-critical-dispatcher-15] o.e.n.state.UtxoState - Valid modifier with header dc0eafa91ccdf8ecaf714bd61a196010f53b38a9ea5f0e7257a1303633567be0 and emission box Some(7ae958845fcaea5
+At 15:27:52 it was at height 772 with node 1 at 773. Lines in its log that call anything invalid: 0.
+Its own copy of block 750: unparsedBytes 01fb9f0697698a84ad11a1a16996c45eb5c68e3cf520abf6978b5844a8786c97d9,
+proofs section 1 proof, 46506 bytes. None of the four predicate boxes is in its UTXO set.
+
+7. The same node, restarted on what it had stored, with the first chain's library
+---------------------------------------------------------------------------------
+Stopped at height 777 and started again at 15:29:05 with the old library and the same directory.
+  15:29:08.584 INFO  [main] org.ergoplatform.ErgoApp$ - Modulus predicate verifier registered from the zkFOL library, as zkfol-native:zkfol-statement-v1/zinc-plus-66776a3.
+  15:29:08.618 WARN  [main] org.ergoplatform.ErgoApp$ - chainSettings.predicateVerifierId is zkfol-native:zkfol-statement-v2/zinc-plus-55bf115 but this node registered {zkfol-native:zkfol-statement-v1/zinc-plus-66776a3}, so every Modulus predicate spend will be rejected.
+The directory holds four blocks with spends this library refuses (727, 750, 759, 766). It did not
+check them again: it came up where it had stopped and followed the chain to 784. Block 785 carries
+one more version 3 spend, made for this at 15:29:53 (funding 2a699fe4... in block 782, spend 9ebb55e1...):
+  15:31:11.982 WARN  [ref-critical-dispatcher-5] o.e.n.state.UtxoState - Error while applying full block with header 227b58d5d25926e8b101eaafc8b739b305cba35742e9d2eb2522559042b35d6f to UTXOState with root b353504d0cadc423d245d095873fc51c73c86bf18d346c6541994b8c70916cb70b, reason: org.ergoplatform.validation.MalformedModifierError: Scripts of all transaction inputs should pass verification. 9ebb55e1a4bd0a32c00fda8301da5b0b11d6395f4925404ddbc6a8b3793d4ff8: #0 => Success((false,21627)) 
+It stayed at 784.
+
+8. Upstream's code, unchanged here: the candidate generator, with three nodes mining
+-----------------------------------------------------------------------------------
+node 1: 1437 times `java.util.NoSuchElementException: None.get` at CandidateGenerator.scala:259
+node 2: 1188 times `java.util.NoSuchElementException: None.get` at CandidateGenerator.scala:259
+node 3: 20 times `java.util.NoSuchElementException: None.get` at CandidateGenerator.scala:259
+Each node has internalMinersCount = 1. The line is the fallback docs/testnet-run.md section 8.2a
+describes. The chain kept its pace (section 3).
+
+9. Upstream's code, unchanged here: a header refused by a race, and a node that stays on its fork
+------------------------------------------------------------------------------------------------
+Three blocks were mined at height 784. node 2 was on one of them when node 1 sent it another,
+45601dbe..., and that block's child, 227b58d5..., 25 ms apart:
+  15:31:11.876 INFO  [tor.default-dispatcher-17] o.e.n.ErgoNodeViewSynchronizer - Got 1 modifiers of type 101 from remote connected peer: ConnectionId(remote=/127.0.0.1:9031, local=/127.0.0.1:60192, direction=Outgoing)
+  15:31:11.890 INFO  [ef-critical-dispatcher-14] o.e.n.UtxoNodeViewHolder - Apply modifier 45601dbe1c631b7b098bbb8f018495a9cb31c5abce36e6324ca08833e3a92e29 of type 101 to nodeViewHolder
+  15:31:11.897 INFO  [ef-critical-dispatcher-14] o.e.n.h.ErgoHistory$$anon$1 - New orphaned header 45601dbe1c631b7b098bbb8f018495a9cb31c5abce36e6324ca08833e3a92e29 at height 784 with score 3848592
+  15:31:11.901 INFO  [ctor.default-dispatcher-6] o.e.n.ErgoNodeViewSynchronizer - Got 1 modifiers of type 101 from remote connected peer: ConnectionId(remote=/127.0.0.1:9031, local=/127.0.0.1:60192, direction=Outgoing)
+  15:31:11.905 WARN  [ctor.default-dispatcher-6] o.e.n.ErgoNodeViewSynchronizer - Modifier 227b58d5d25926e8b101eaafc8b739b305cba35742e9d2eb2522559042b35d6f is permanently invalid
+  org.ergoplatform.validation.MalformedModifierError: A header height should not be older than current height minus <config.keepVersions>. None
+The header is 227b58d5, block 785, which nodes 1 and 3 hold as valid. `None` is the height of its
+parent as node 2 read it: the parent was stored and its height index was not yet.
+node 2 then mined alone:
+  15:32:31.290 INFO  [ef-critical-dispatcher-14] o.e.n.h.ErgoHistory$$anon$1 - New best header 0266e36eab5948d58cac8322b48c8d11c64087a6ae29205971b60e44a738aac6 with score 3861745. New height 785, old height 784
+  15:33:15.263 INFO  [ref-critical-dispatcher-7] o.e.n.h.ErgoHistory$$anon$1 - New best header 331357d9c2e2991b4300ae7148ede507649ed89e936f0050dbe81f56f50be379 with score 3874898. New height 786, old height 785
+  15:33:31.590 INFO  [ef-critical-dispatcher-14] o.e.n.h.ErgoHistory$$anon$1 - New best header 1536751a22004e831f2b409a88f0caefbc78107a5919a2d9f994b984b577d984 with score 3888051. New height 787, old height 786
+Restarted at 15:33:53 with nothing changed. In the next 3 minutes 40 seconds:
+  org.ergoplatform.validation.ParentHeaderNotFoundError: Parent header with id 25efba6181348bdc834facd7de23dccad14a911b52bcc874198da99d88a35858 is not defined
+  ... 18 times in all. At 15:37:34 it was at height 787 on its own fork, nodes 1 and 3 at 814 and 815.
+Stopped, its `history` and `state` directories deleted, its wallet kept, started at 15:37:45.
+At 15:39:00: node 2 height 819, best block ec7e738d..., the same as node 3; node 1 at 820.
+Headers logged as orphaned while three nodes mined, 14:28:30 on: node 1 41, node 3 30, and node 2 33
+up to its restart at 15:33:53.
+This verdict from the synchronizer, in every log of the rehearsal: once.
+
+10. The last reading, 15:39:05, before every node was stopped by its pid
+------------------------------------------------------------------------
+  15:39:05 UTC
+  node1 height 820 headers 820 peers 4 best full 23bf229e145697c2
+  node2 height 819 headers 820 peers 1 best full ec7e738d5a48eefa
+  node3 height 819 headers 820 peers 1 best full ec7e738d5a48eefa
+  node4 height 726 headers 726 peers 1 best full 3cab723fa2652057
+  node7 height 784 headers 784 peers 1 best full 45601dbe1c631b7b

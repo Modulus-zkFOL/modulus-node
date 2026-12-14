@@ -10,7 +10,9 @@ import sigma.data.ProveDlog
   * The propositions the protocol spends on its own behalf, which are the only
   * ErgoScript a Modulus input may carry.
   *
-  * Every other input must be locked by a [[PredicateCommitment]]. That is the whole
+  * Every other input must be locked by a [[PredicateCommitment]], or from the
+  * height a chain reads contracts from by a bare public key
+  * ([[PublicKeyProposition]], which is a key and no script). That is the whole
   * of rule `txNonPredicateProposition`: one language for anything a user writes, and
   * a short fixed list for the four boxes the chain cannot yet express as predicates.
   *

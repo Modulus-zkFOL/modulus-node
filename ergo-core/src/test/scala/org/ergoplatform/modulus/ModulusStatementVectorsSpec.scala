@@ -56,7 +56,7 @@ class ModulusStatementVectorsSpec extends ErgoCorePropertyTest {
     vectors.foreach { v =>
       withClue(s"${v.name}: ") {
         new String(v.statement.take(4), "US-ASCII") shouldBe "ZKFS"
-        v.statement(4) shouldBe 1.toByte
+        v.statement(4) shouldBe 2.toByte
       }
     }
   }

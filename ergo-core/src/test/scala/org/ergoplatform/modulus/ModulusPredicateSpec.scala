@@ -103,6 +103,20 @@ class ModulusPredicateSpec extends ErgoCorePropertyTest {
     }
   }
 
+  property("there are five versions: three lock a statement, two a contract, and two name their proof by digest") {
+    import PredicateProposition._
+    // The bytes are the box format. A version renumbered is every box of it lost.
+    Seq(VersionInline, VersionReferenced, VersionInlineDeflated, VersionContract,
+      VersionContractReferenced) shouldBe Seq[Byte](1, 2, 3, 4, 5)
+    KnownVersions shouldBe Set[Byte](1, 2, 3, 4, 5)
+    KnownVersions.filter(isContract) shouldBe Set[Byte](4, 5)
+    KnownVersions.filter(isReferenced) shouldBe Set[Byte](2, 5)
+    (Byte.MinValue to Byte.MaxValue).map(_.toByte).filterNot(KnownVersions.contains).foreach { v =>
+      isContract(v) shouldBe false
+      isReferenced(v) shouldBe false
+    }
+  }
+
   ///////////////////////////////////////////////////////////
   //   The encoding needs no change to Ergo serialization  //
   ///////////////////////////////////////////////////////////

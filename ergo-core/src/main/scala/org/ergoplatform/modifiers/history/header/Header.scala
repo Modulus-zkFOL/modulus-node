@@ -17,7 +17,7 @@ import org.ergoplatform.serialization.ErgoSerializer
 import scorex.crypto.authds.ADDigest
 import scorex.crypto.hash.Digest32
 import scorex.util._
-import sigma.{Colls, VersionContext}
+import sigma.VersionContext
 import sigma.Extensions._
 import sigma.crypto.EcPointType
 import sigma.data.{CBigInt, CGroupElement, CHeader}
@@ -198,6 +198,19 @@ object Header extends ApiCodecs {
     VersionContext((blockVersion - 1).toByte, (blockVersion - 1).toByte)
   }
 
+  /**
+    * This header as a script context holds it.
+    *
+    * `unparsedBytes` go across with the rest. sigma computes a header's id from
+    * its bytes, and those bytes are among them, so a header converted without
+    * them has another id than the one the chain knows it by. Ergo never wrote
+    * any, and upstream passes none here. A Modulus block that carries a proofs
+    * section writes thirty-three (`modulusHeaderBytes`), and `ErgoLikeContext`
+    * requires the newest header's id to be the pre-header's parent: converted
+    * without them, no script could be evaluated for the block after one with a
+    * proofs section, the emission transaction's included, and the chain stopped
+    * there. `DIVERGENCE.md` row 70.
+    */
   def toSigma(header: Header): sigma.Header =
     CHeader(
       version = header.version,
@@ -214,7 +227,7 @@ object Header extends ApiCodecs {
       powNonce = header.powSolution.n.toColl,
       powDistance = CBigInt(header.powSolution.d.bigInteger),
       votes = header.votes.toColl,
-      unparsedBytes = Colls.emptyColl[Byte]
+      unparsedBytes = header.unparsedBytes.toColl
     )
 
   val modifierTypeId: NetworkObjectTypeId.Value = HeaderTypeId.value

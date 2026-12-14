@@ -1,0 +1,194 @@
+started 2026-12-11 19:21:34 UTC
+
+=== 0. the contract ===
+commitment 85d7908f05b317bbd77134cdc1ece38a7f444bf5e66547905fb373cfcbe018f8 rule 6345 B descriptor 293 B
+beneficiary        : 5tCxachS97URGrVgE6Mc69mn1xag46h46uC6JtiPDLCfNXTj7jNG
+its script hash    : 28a6876ff9e41d55b5e446c1edd215dc8d834eeea3889d3657223e9b793101c2
+cap, floor, period : 1000000000, 10000000 nanoERG, 150 blocks
+commitment         : 85d7908f05b317bbd77134cdc1ece38a7f444bf5e66547905fb373cfcbe018f8
+vesting address    : 8gc39XQaE4Wz8iRnm3K2CxS65TFqZDWrUmBonJHkP7Ub89rPeWeDGfkr   (proposition version 4, proof in the input)
+                     8gc39XSWyEkSAZrTzB8bus1i5QaSL8dUCQtef5vpVMdH29WQ31HEARmy   (version 5, proof beside the transaction)
+contracts from     : height 800 on nodes 1 and 2; node 3: contractsFromHeight is not set on this node
+
+=== 1. fund ===
+funding transaction: e888338f7c52090d131b4231300cfb2f8bb09f0672b95324a7d49bcd04e567ff
+every box starts at height 726: R4 = 1101ac0b
+A  d7773a723a5ecfc54c0fd4f04f02b0ec2cf67f204f0bbea7a2f42e00cdc78d5f  2300000000 nanoERG  0822bc04...
+B1  b2f4fa9398741324615a1610e994eed1e20002ba07521b4e14365a12e5e705fc  1500000000 nanoERG  0822bc04...
+B2  e070f4fb5c0e63d4e2c501c9b4dc28df688099f00b07270796e3b5780ede3505  1500000000 nanoERG  0822bc04...
+C  597e5aebb6b670b8ad966ee05832d93b678f1e0b640e7e6e5f5e0469f71d1d32  1200000000 nanoERG  0822bc05...
+CHECK ok    A carries the version 4 proposition of the commitment: 0822bc0485d7908f05b317bbd77134cdc1ece38a7f444bf5e66547905fb373cfcbe018f8
+CHECK ok    C carries the version 5 proposition of the same commitment: 0822bc0585d7908f05b317bbd77134cdc1ece38a7f444bf5e66547905fb373cfcbe018f8
+
+=== 2. first payment (continue) ===
+commitment 85d7908f05b317bbd77134cdc1ece38a7f444bf5e66547905fb373cfcbe018f8 rule 6345 B descriptor 293 B proof 113033 B raw, 14681 B deflated, proved in 6.9 ms
+first: transaction of 21655 bytes, id 96ae16f5cb153992b7cc863d1f4901be7bfb49d84f52992bd170f4c1f8b79419
+the facts the proof is made at, as the node will derive them: 1,729,2300000000,726,2259478069,4103580255,2762356596,2903663778,789985084,3926446196,2530075718,2332377789,3614915186,979292101,1276105968,1325576428,754351904,1326169767,2733911552,3452407135,1300000000,876,2259478069,4103580255,2762356596,2903663778,789985084,3926446196,2530075718,2332377789,0,0,0,0,0,0,0,0,1000000000,682002287,4192476501,3051636417,3989968348,2374192878,2743639350,1461862043,2033254850,3614915186,979292101,1276105968,1325576428,754351904,1326169767,2733911552,3452407135
+node 1 is at 729, below 800: a contract box is not read as one yet
+CHECK ok    below the height, node 2 refuses it: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 96ae16f5cb153992b7cc863d1f4901be7bfb49d84f52992bd170f4c1f8b79419: #0 => Failure(sigma.exceptions.InterpreterException: Script has not been recognized due to Validation
+CHECK ok    below the height, node 1 refuses it: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 96ae16f5cb153992b7cc863d1f4901be7bfb49d84f52992bd170f4c1f8b79419: #0 => Failure(sigma.exceptions.InterpreterException: Script has not been recognized due to Validation
+CHECK ok    below the height, A is still unspent: 200
+  refused 2 times with node 1's best block between 792 and 792
+  refused 1 times with node 1's best block between 792 and 793
+  refused 7 times with node 1's best block between 793 and 793
+  refused 1 times with node 1's best block between 793 and 794
+  refused 4 times with node 1's best block between 794 and 794
+  refused 12 times with node 1's best block between 795 and 795
+  refused 6 times with node 1's best block between 796 and 796
+  refused 1 times with node 1's best block between 796 and 797
+  refused 2 times with node 1's best block between 797 and 797
+  refused 1 times with node 1's best block between 797 and 798
+  refused 1 times with node 1's best block between 798 and 798
+  admitted with node 1's best block between 799 and 799
+CHECK ok    never refused once the next block was 800: yes
+CHECK ok    not admitted before the next block was 800: yes
+CHECK ok    first, mined by node 1: 404
+first: in block 801
+CHECK ok    first, node 2 took the block: the spent box is gone there: 404
+CHECK ok    first, node 2 holds the box it made: 200
+CHECK ok    the first contract spend is in a block at or after 800: yes
+CHECK ok    remainder: 1300000000
+CHECK ok    remainder is under the same proposition: 0822bc0485d7908f05b317bbd77134cdc1ece38a7f444bf5e66547905fb373cfcbe018f8
+CHECK ok    remainder's next height: 1101d80d
+CHECK ok    payment: 1000000000
+CHECK ok    payment is tagged with the box it came from: 0e20d7773a723a5ecfc54c0fd4f04f02b0ec2cf67f204f0bbea7a2f42e00cdc78d5f
+
+=== 3. second payment: refused before its height ===
+commitment 85d7908f05b317bbd77134cdc1ece38a7f444bf5e66547905fb373cfcbe018f8 rule 6345 B descriptor 293 B proof 112873 B raw, 14073 B deflated, proved in 10.2 ms
+second: transaction of 21047 bytes, id 52f64180ae74ea3c5167c6fd9bed727f875000c438ac0829b9373bf71e0fb11a
+node 1 is at 816 and the box says not before 876
+CHECK ok    in time to try it early: yes
+CHECK ok    early, with the height it will be valid at: node: 400
+      node said: Malformed transaction: Transaction outputs should have creationHeight not exceeding block height.  876 <= 817 is not true, output id: 52f64180ae74ea3c5167c6fd9b
+CHECK ok    early, with today's height, compiler: no derivation
+CHECK ok    early, with today's height, node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. b241161414e96d0dd6770ad2fee1e82b52e78f1b63f8d0b68b70bfa96f4abb78: #0 => Success((false,40686))
+
+=== 4. two identical boxes, one payment between them ===
+commitment 85d7908f05b317bbd77134cdc1ece38a7f444bf5e66547905fb373cfcbe018f8 rule 6345 B descriptor 293 B proof 113033 B raw, 14874 B deflated, proved in 12.1 ms
+twin: transaction of 21848 bytes, id 282dc356abdabe751de682b2f5d66b23a77af30395e966ea43e2e02024673d72
+CHECK ok    B1's facts are the same with B2 beside it: 1,810,1500000000,726,2259478069,4103580255,2762356596,2903663778,789985084,3926446196,2530075718,2332377789,3002399379,2557743908,1633293840,3918851793,3791651514,122821454,339106322,3857122812,500000000,876,2259478069,4103580255,2762356596,2903663778,789985084,3926446196,2530075718,2332377789,0,0,0,0,0,0,0,0,1000000000,682002287,4192476501,3051636417,3989968348,2374192878,2743639350,1461862043,2033254850,3002399379,2557743908,1633293840,3918851793,3791651514,122821454,339106322,3857122812
+CHECK ok    B2 beside B1, compiler: no derivation
+CHECK ok    B1 and B2 in one transaction, node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. d3c4c8009fc65ea0a74945ff9d4b7b7de79e4a097f9ffd01d8b366900da90c5f: #1 => Success((false,40726))
+B1 alone, with the same proof, sent to node 2, which does not mine:
+CHECK ok    twin, admitted: 200
+CHECK ok    twin, mined by node 1: 404
+twin: in block 832
+CHECK ok    twin, node 2 took the block: the spent box is gone there: 404
+CHECK ok    twin, node 2 holds the box it made: 200
+CHECK ok    B2 was not spent: 200
+
+=== 5. second payment: every other way to get it wrong, at its height ===
+CHECK ok    over the cap, compiler: no derivation
+CHECK ok    over the cap, node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 11c40ca87846fe18d35f2f58730a13359c65351ac7048bda565ed91df9ace8bb: #0 => Success((false,40686))
+CHECK ok    under the cap, compiler: no derivation
+CHECK ok    under the cap, node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. c8f085c6faa8aac8cd80c69c0e47433d266748e267e9315279c33e13ed05f243: #0 => Success((false,40686))
+CHECK ok    to another script, compiler: no derivation
+CHECK ok    to another script, node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 5985516f6ed18e34a6fa6aaefa3c85147005298a00d0e22874a52a8b28cd2b20: #0 => Success((false,40686))
+CHECK ok    short remainder, compiler: no derivation
+CHECK ok    short remainder, node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 3f822e3e4282b48bf20093578c720acea24c949aed5bba1e23e85c1af12690ea: #0 => Success((false,40686))
+CHECK ok    closed while it must continue, compiler: no derivation
+CHECK ok    closed while it must continue, node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. e39c7e054e0708cb21880db41e6f97b5f69bf58a5d74b20f527c038ded89c9e7: #0 => Success((false,40686))
+CHECK ok    the right transaction with the first payment's proof, node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 52f64180ae74ea3c5167c6fd9bed727f875000c438ac0829b9373bf71e0fb11a: #0 => Success((false,40726))
+CHECK ok    after every refusal, A1 is still unspent: 200
+
+=== 6. second payment (continue): the transaction refused in step 3, unchanged ===
+CHECK ok    second, admitted: 200
+CHECK ok    second, mined by node 1: 404
+second: in block 895
+CHECK ok    second, node 2 took the block: the spent box is gone there: 404
+CHECK ok    second, node 2 holds the box it made: 200
+CHECK ok    remainder: 300000000
+CHECK ok    remainder's next height: 11018410
+CHECK ok    payment: 1000000000
+CHECK ok    payment is tagged with the box it came from: 0e207a9e819c3b7f36ac04845758a3ae6d338aae3aa4869fbc889cf0eb0ab5c5de38
+
+=== 7. last payment (close): refused before its height ===
+commitment 85d7908f05b317bbd77134cdc1ece38a7f444bf5e66547905fb373cfcbe018f8 rule 6345 B descriptor 293 B proof 112873 B raw, 13702 B deflated, proved in 8.1 ms
+last: transaction of 20627 bytes, id 611c4f641116538f5cb3cb642e4d68f7c4052b6dbe3c455c899b2481aff1b559
+node 1 is at 904 and the box says not before 1026
+CHECK ok    in time to try it early: yes
+CHECK ok    early, with the height it will be valid at: node: 400
+      node said: Malformed transaction: Transaction outputs should have creationHeight not exceeding block height.  1026 <= 905 is not true, output id: 611c4f641116538f5cb3cb642
+CHECK ok    closed early, with today's height, compiler: no derivation
+CHECK ok    closed early, with today's height, node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 6a331f1727242de80a1ccdfcef0c34be593ea35fa89bce5a9e95caf886000946: #0 => Success((false,40686))
+
+=== 8. last payment: every other way to get it wrong, at its height ===
+CHECK ok    closed to another script, compiler: no derivation
+CHECK ok    closed to another script, node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. e5bf7e17dbe36e5f65ec2b363a8f7d4fc346f84dc819fb9641f14cb50a0c1b07: #0 => Success((false,40686))
+CHECK ok    closed for less than it holds, compiler: no derivation
+CHECK ok    closed for less than it holds, node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 7bb6c3318b22236de9f13e2e85639b0083fdc22bf8eb6410b8922defc151ebf2: #0 => Success((false,40686))
+CHECK ok    continued while it must close, compiler: no derivation
+CHECK ok    continued while it must close, node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 12fb04d86f95500340d634b6e4cb929172df97ff3abd0bc54b293fc9edf0189f: #0 => Success((false,40686))
+CHECK ok    after every refusal, A2 is still unspent: 200
+
+=== 9. last payment (close): the transaction refused in step 7, unchanged ===
+CHECK ok    last, admitted: 200
+CHECK ok    last, mined by node 1: 404
+last: in block 1038
+CHECK ok    last, node 2 took the block: the spent box is gone there: 404
+CHECK ok    last, node 2 holds the box it made: 200
+CHECK ok    payment is everything the box held: 300000000
+CHECK ok    payment is tagged with the box it came from: 0e20b1a0bdffff96ca42c5113833b077f853aad16f122f04ed297f8af871345952c1
+
+=== 10. what the beneficiary holds ===
+CHECK ok    all three payments are under one script: 0008cd022290d82ebe9a5b5c9a867b4e3476598d10583a86810ca330b8a2989065011720 0008cd022290d82ebe9a5b5c9a867b4e3476598d10583a86810ca330b8a2989065011720
+CHECK ok    that script's hash is the one in the rule: 28a6876ff9e41d55b5e446c1edd215dc8d834eeea3889d3657223e9b793101c2
+CHECK ok    paid from A in all: 2300000000
+in the beneficiary's wallet, first  payment: 1000000000 nanoERG, from box d7773a723a5ecfc54c0fd4f04f02b0ec2cf67f204f0bbea7a2f42e00cdc78d5f
+in the beneficiary's wallet, second payment: 1000000000 nanoERG, from box 7a9e819c3b7f36ac04845758a3ae6d338aae3aa4869fbc889cf0eb0ab5c5de38
+in the beneficiary's wallet, last   payment: 300000000 nanoERG, from box b1a0bdffff96ca42c5113833b077f853aad16f122f04ed297f8af871345952c1
+CHECK ok    the wallet holds all three: 3
+
+=== 11. the three nodes ===
+node1: full height 1049 headers 1049 best full block 6008d2369cc69ef2
+node2: full height 1040 headers 1040 best full block d909477d4593b4b0
+node3: full height 800 headers 800 best full block 793e7e043cc51d7b
+CHECK ok    node 2 has node 1's block at 801: 82aac633e54ab33387ff4355e6932de8f3afa4928794e126299dc60de1c601f5
+CHECK ok    node 2 has node 1's block at 1038: b26ae1671eae6a3ced0777c0c89421b4ee68610db88833abf592cb0bd124e654
+CHECK ok    node 3, never told the height, stops below the first contract spend: 800
+the first contract spend is in block 801. Node 3's log for that block:
+19:22:59.083 WARN  [ref-critical-dispatcher-6] o.e.n.state.UtxoState - Error while applying full block with header 82aac633e54ab33387ff4355e6932de8f3afa4928794e126299dc60de1c601f5 to UTXOState with root 893847690ea03fefcbb1fccfc2c0998af4dc897a7e7bfcb73c771b62ad2ddd990b, reason: org.ergoplatform.validation.MalformedModifierError: Scripts of all transaction inputs should pass verification. 96ae16f5cb153992b7cc863d1f4901be7bfb49d84f52992bd170f4c1f8b79419: #0 => Failure(sigma.exceptions.InterpreterException: Script has not been recognized due to ValidationException, and it cannot be accepted as soft-fork.) 
+
+=== 12. the same contract with its proof beside the transaction (version 5) ===
+commitment 85d7908f05b317bbd77134cdc1ece38a7f444bf5e66547905fb373cfcbe018f8 rule 6345 B descriptor 293 B proof 113065 B raw, 14737 B deflated, proved in 9.1 ms
+fifth: transaction of 7004 bytes, id 5a7f82f773db5d7bd48a2be63643f226c014ce0f6a0f44da81ea85b9af686fd4
+the input names its proof: ab588c3fe6faf65cda9a79f8db0fc9aaee4afd716c5478e989d0fdec7e4a7385 
+beside the transaction: [113065] bytes
+CHECK ok    version 5, to another script, compiler: no derivation
+CHECK ok    version 5, to another script, node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 0770ca89101a43c731482ee6f31014dd47f09f40547f383964d6940cd2760261: #0 => Success((false,40734))
+sent to node 2, which must pass the proof on with the transaction:
+CHECK ok    fifth, admitted: 200
+CHECK ok    fifth, mined by node 1: 404
+fifth: in block 1057
+CHECK ok    fifth, node 2 took the block: the spent box is gone there: 404
+CHECK ok    fifth, node 2 holds the box it made: 200
+CHECK ok    remainder is under the same version 5 proposition: 0822bc0585d7908f05b317bbd77134cdc1ece38a7f444bf5e66547905fb373cfcbe018f8
+CHECK ok    remainder: 200000000
+CHECK FAIL  the chain goes on after a block that carries a proofs section: expected yes, saw no: node 1 is still at 1057
+node 1's log, the first of 157 failures to build the next block:
+19:27:11.679 INFO  [ref-critical-dispatcher-7] o.e.m.CandidateGenerator$ - Not included transaction ea4b3a8602198b38231f3556948546acc9a965103215dee4293c0b08d720ca5c due to requirement failed: preHeader.parentId should be id of the best header: 
+the header of block 1057 has unparsedBytes 019017dea91383fdead6538a3255d5131f52cc927e3081ed6cf34355ea03198dd2
+an ordinary payment from node 1's wallet, asked for now:
+  ... requirement failed: preHeader.parentId should be id of the best header"}
+
+
+=== SUMMARY ===
+blocks: first payment 801, twin 832, second 895, version 5 1057, last 1038
+checks that did not match: 1
+exit 1
+finished 2026-12-11 19:27:52 UTC

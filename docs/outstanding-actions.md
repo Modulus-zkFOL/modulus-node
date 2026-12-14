@@ -377,6 +377,63 @@ it is code that does not exist; it is decisions and operations.
 7. **No human has reviewed any of this.** `docs/review-guide.md` says which files
    decide and is the place to start.
 
+9. **Restart on the public compiler line.** Prepared, and not done, because a
+   network is restarted by the people who run it. The branch
+   `claude/testnet-public-line` makes `testnet.conf` name the verifier of
+   zkFOL's public line and other magic bytes (`DIVERGENCE.md` rows 75 and 76),
+   and read contracts from the chain's first block (row 77), and
+   `docs/testnet-run.md` section 9 is the runbook and the two rehearsals. The
+   library it names is built on the Modulus fork of the backend since row 79
+   (item 12). What it needs from a person: merge the branch; merge or tag zkFOL
+   `claude/public-line` so that a release has a commit to point at (item 2),
+   and keep `Modulus-zkFOL/zinc-plus` where that commit can fetch it; cut a
+   release; and have every operator start from an empty data directory with
+   the new jar and the new library. The first rehearsal ran without a
+   contract height and met what that costs on its second payment `[E]`: a
+   wallet puts its own change into what it spends, and the node refused the
+   payment whole. The owner named the height at 1 after it, and the second
+   rehearsal's wallet paid twice `[E]` (`docs/testnet-run.md` 9.5 and 9.7).
+
+10. **A mining node can leave the chain and stay off it** `[E]`. Seen once in
+    the rehearsal of item 9, with three nodes mining on one machine. A header
+    that arrives right behind its parent can be judged before the parent's
+    height is written, fail rule `hdrTooOld`, and be marked invalid for good.
+    The node then mines its own fork, and neither time nor a restart brings it
+    back, because its peer answers its sync message from the node's own fork
+    blocks. Deleting `history` and `state` under `.ergo` does `[E]`. The code
+    on both halves is upstream's as this fork took it, and unchanged here
+    `[S]` (`HistoryStorage.insert`, `HeadersProcessor`, `validateAndSetStatus`,
+    `ErgoHistoryReader.commonPoint`). Competing blocks at one height are what
+    open the window, and a chain with a 10s interval and several miners makes
+    more of them than one with 120s `[A]`. It is one node's liveness: no node
+    accepted what another refuses. Whether to fix it here is a decision,
+    because the fix is in `src/main` code this fork has so far left as
+    upstream wrote it. `docs/testnet-run.md` 9.5.
+
+11. **Several mining nodes meet item 4's fault** `[E]`. Item 4 says several
+    miners from genesis and one thread each. With three nodes at one thread
+    each, the candidate generator's fallback failed 1437, 1188 and 20 times in
+    70 minutes, a peer's block doing what a second thread did `[A]`. The chain
+    kept 14s a block. The advice stands, and a miner's log will show it.
+
+12. ~~**A crafted proof stops any node that verifies it**~~ **Fixed in the
+    testnet's library, 2026-12-14** `[E]`. The owner chose the fix in the
+    backend. `Modulus-zkFOL/zinc-plus` at `ad21f9e` is `55bf115` with three
+    commits: its decoders no longer reserve what a proof's counts declare, the
+    Merkle path walk no longer wraps a leaf count above 2^63 into a walk without
+    end, which eight bytes of any real proof reached, and a lookup group's
+    witness length is held to the trace's rows. zkFOL `claude/public-line` pins
+    it at `c3df89a`, the id moves to `zinc-plus-ad21f9e`, and `testnet.conf`
+    names it (`DIVERGENCE.md` row 79). The crafted proofs that ended the old
+    library answer 0 in the new one, and a node with it refused three spends
+    carrying them and stayed up, where a node with the old library died of one
+    (`docs/verifier-boundary.md` 6.3). Still open: the first chain's library is
+    not fixed and nothing names it; the work a crafted proof can ask for is
+    bounded by its size and was not measured; and the verifier does not hold a
+    Merkle leaf count to the codeword's length, which was not studied for
+    soundness. The guard against crafted statements is in the library since
+    zkFOL `05801cf` (6.2).
+
 Closed since this list was written: a real predicate spend is confirmed in a
 Modulus testnet block, with a tampered proof and an empty proof both refused
 against the same unspent box (`docs/testnet-run.md` section 8.5); and the

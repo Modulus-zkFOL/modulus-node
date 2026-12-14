@@ -82,8 +82,9 @@ object MempoolProof {
     * validation, by asking what this node holds rather than what is true.
     * `verify` is untouched and the block path stays byte-identical.
     *
-    * Empty for every ordinary transaction and for version 1 and 3 predicate
-    * spends, which carry their proof in the input. An input whose box cannot be
+    * Empty for every ordinary transaction and for the predicate spends that
+    * carry their proof in the input, versions 1, 3 and 4. Versions 2 and 5 name
+    * theirs by digest and are the ones asked about. An input whose box cannot be
     * found is not reported: that is a missing-input problem, and validation says
     * so far better than this could.
     */
@@ -93,8 +94,9 @@ object MempoolProof {
     tx.inputs.flatMap { input =>
       boxById(input.boxId).flatMap { box =>
         PredicateProposition.parseVersioned(box.ergoTree.bytes) match {
-          case Some((_, PredicateProposition.VersionReferenced))
-            if input.spendingProof.proof.length == PredicateCommitment.Length &&
+          case Some((_, version))
+            if PredicateProposition.isReferenced(version) &&
+              input.spendingProof.proof.length == PredicateCommitment.Length &&
               resolver.resolve(input.spendingProof.proof).isEmpty =>
             Some(input.spendingProof.proof)
           case _ => None

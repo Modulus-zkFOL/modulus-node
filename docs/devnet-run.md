@@ -6,6 +6,9 @@ admitted by the `PredicateVerifier` seam, and ErgoScript is out of that path.
 Evidence labels: `[E]` executed here, `[S]` read from source at the pinned
 commits, `[A]` argued.
 
+A later run on this devnet, of contract boxes with the zkFOL verifier in place
+of the stub, is `docs/contracts-devnet-run.md`.
+
 ## 1. What changed in the node
 
 Four one-line call-site changes and two new files. Nothing was deleted.

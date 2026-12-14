@@ -22,6 +22,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 PREFIX=48
 VERSION=2
 KEY="${API_KEY:-hello}"
+. "$REPO/testnet/fund.sh"
 export JAVA_HOME=${JAVA_HOME:-/usr/lib/jvm/java-8-openjdk-amd64}
 export PATH="$JAVA_HOME/bin:$PATH"
 export _JAVA_OPTIONS="-Dzkfol.library=${ZKFOL_LIBRARY:-$REPO/native/libzkfol_zinc_plus.so}"
@@ -62,8 +63,7 @@ echo "spendable  : $BAL nanoErg"
   exit 1
 }
 
-TXID=$(curl -sS -m 30 -X POST $API/wallet/payment/send -H "Content-Type: application/json" \
-  -H "api_key: $KEY" -d "[{\"address\":\"$ADDR\",\"value\":10000000000}]" | tr -d '"' | tr -d ' \n')
+TXID=$(fund "$ADDR")
 echo "funding tx : $TXID"
 case "$TXID" in *error*|"") echo "FAIL: funding refused"; exit 1;; esac
 
