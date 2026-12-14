@@ -365,6 +365,13 @@ it is code that does not exist; it is decisions and operations.
    speed rather than correctness; that is a judgement call and
    `docs/review-guide.md` records how to reverse it.
 
+   2026-12-14: after the testnet and header-race branches were merged, main
+   failed three CI attempts in a row, each on different tests. All four were
+   races inherited from upstream's tests, and a fifth with the same cause as
+   one of them showed under load; they are fixed in test code, `DIVERGENCE.md`
+   rows 80 to 83, and CI passed on `ff5767e` twice, run 49386476072
+   attempts 1 and 2.
+
 8. **The default branch is `upstream-master`, and should be `main`.** A repository
    setting, so it is yours. Three things follow from it. GitHub runs `schedule`
    triggers only from the default branch, so the container suites cannot be
@@ -384,11 +391,15 @@ it is code that does not exist; it is decisions and operations.
    and read contracts from the chain's first block (row 77), and
    `docs/testnet-run.md` section 9 is the runbook and the two rehearsals. The
    library it names is built on the Modulus fork of the backend since row 79
-   (item 12). What it needs from a person: merge the branch; merge or tag zkFOL
+   (item 12). What it needed from a person, and where each stands on
+   2026-12-14: merge the branch, done, into `main`; merge zkFOL
    `claude/public-line` so that a release has a commit to point at (item 2),
-   and keep `Modulus-zkFOL/zinc-plus` where that commit can fetch it; cut a
-   release; and have every operator start from an empty data directory with
-   the new jar and the new library. The first rehearsal ran without a
+   done, as `3c4a2c7` on zkFOL's `main`, with the backend's commit merged into
+   the fork's `base` as `d3374b9`, where a build fetches it; cut a release,
+   built and checked as `v0.2.0-testnet.1` at `ff5767e`, and still to be
+   published, which `docs/release.md` describes step by step; and have every
+   operator start from an empty data directory with the new jar and the new
+   library, still to do. The first rehearsal ran without a
    contract height and met what that costs on its second payment `[E]`: a
    wallet puts its own change into what it spends, and the node refused the
    payment whole. The owner named the height at 1 after it, and the second

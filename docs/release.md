@@ -60,19 +60,18 @@ stake is higher than the jar's, because which verifier a node runs is consensus:
 two operators whose libraries disagree about a spend have a chain split. What
 pins that is not the checksum but these two:
 
-| | `v0.1.0-testnet.1`, the first chain | the next release, the second chain |
+| | `v0.1.0-testnet.1`, the first chain | `v0.2.0-testnet.1`, the second chain |
 |---|---|---|
 | verifier id | `zkfol-native:zkfol-statement-v1/zinc-plus-66776a3` | `zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e` |
 | zkFOL commit | `1f710154ff80a4bc8320c45d45eaf368ebca419c` | `c3df89abb745c3e08652a45d16c76c9062b18cde` |
 | backend, as zkFOL's lockfile pins it | `mariari/zinc-plus` at `66776a3` | `Modulus-zkFOL/zinc-plus` at `ad21f9e522cdcc21e82e81963d636c27ccad5594` |
 | toolchain | rustc 1.91.0, cargo 1.91.0, pinned by `rust-toolchain.toml` | the same |
 
-The second column is section "The second chain" below. Its zkFOL commit is the
-head of the branch `claude/public-line`, which is not merged or tagged in that
-repository yet; a release should point at a commit that is. The same holds for
-the backend: its commit is the head of `claude/bound-proof-counts` in the fork,
-and a build fetches it from there, so the fork has to stay where the lockfile
-says, readable by whoever builds.
+The second column is section "The second chain" below. Its zkFOL commit is on
+zkFOL's `main`, merged there as `3c4a2c7`, and its backend commit is on the
+fork's `base`, merged there as `d3374b9`. A build fetches the backend from the
+fork, so the fork has to stay where the lockfile says, readable by whoever
+builds.
 
 The id is what the library reports about itself and what
 `chain.predicateVerifierId` in `src/main/resources/testnet.conf` must equal. A node
@@ -106,17 +105,17 @@ this is how you find out in the first minute rather than the first hour.
 
 ## The second chain
 
-`testnet.conf` on the branch `claude/testnet-public-line` names another
+`testnet.conf` on `main`, and so in `v0.2.0-testnet.1`, names another
 verifier and other magic bytes (`DIVERGENCE.md` rows 75 and 76), and a contract
-height (row 77). A release cut from it is a release for another chain than
-`v0.1.0-testnet.1`'s, starting at its own first block:
+height (row 77). It is a release for another chain than `v0.1.0-testnet.1`'s,
+starting at its own first block:
 
 - The verifier is the library zkFOL's public line builds. It reads statement
   version 2, and each library answers no to the other's statements, so a box
   locked on the first chain could not be opened here even if it were carried
   over. Nothing is carried over.
-- The magic is `MOT2`. A node of `v0.1.0-testnet.1` and a node of the next
-  release drop each other at the handshake `[E]`.
+- The magic is `MOT2`. A node of `v0.1.0-testnet.1` and a node of
+  `v0.2.0-testnet.1` drop each other at the handshake `[E]`.
 - Contracts are read from the first block: `contractsFromHeight = 1`. From
   the same block a wallet's own boxes can be spent and a contract can ask who
   signed. `v0.1.0-testnet.1` named no height and read none of it.
@@ -150,6 +149,57 @@ build `[E]`, and a node started from the branch's jar with that library and an
 empty data directory prints the three lines of the runbook's section 5 with
 that id `[E]`. Both libraries answer an honest proof the same, so this is the
 same second chain.
+
+## `v0.2.0-testnet.1`, built and checked `[E]`
+
+2026-12-14. The tag is on `ff5767e`, the merge that also carries the test fixes
+of `DIVERGENCE.md` rows 80 to 83. CI passed on that commit before it was tagged
+and again after: run 49386476072, every job, on both attempts.
+`bin/build-release.sh` against zkFOL `c3df89a` wrote `MANIFEST.txt`,
+`SHA256SUMS` and:
+
+| file | sha256 |
+|---|---|
+| `modulus-node-0.2.0-testnet.1.jar` | `35435ec1ac9815379f3aaa65810a7184f1479d86173da82f007ea7938e32daf8` |
+| `libzkfol_zinc_plus.so` | `75feb68314c9cb3df50ca87d450bef37b730b3e3dd8644e0620465675387550c` |
+
+The library is byte for byte the build that the verifier move rehearsal and
+the devnet's contract runs used (`docs/testnet-run.md` 9.8,
+`docs/contracts-devnet-run.md` section 18): cargo found it current and reused
+it, so the checksum is the one recorded above. The jar was assembled from the tag, version
+`0.2.0-testnet.1`, with OpenJDK 1.8.0_514 and sbt 1.11.1.
+
+A node started from those two files, with a config from
+`testnet/make-configs.sh` and an empty data directory, printed the three lines
+of the runbook's section 5:
+
+```
+Modulus predicate verifier registered from the zkFOL library,
+  as zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e.
+Modulus predicate verifier zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e
+  matches chainSettings.predicateVerifierId.
+Genesis UTXO state generated with hex digest
+  396c9b7fadbc4e2f96ab3a86bdef133f82617bca22481e3231d4d8f40e53d8b402
+```
+
+It logged no errors, and its `/info` reported `appVersion` `0.2.0-testnet.1`
+on network `testnet`.
+
+**Not yet on GitHub.** The session that built it could push branches but not
+tags, which the proxy refused with HTTP 403, and it may not create releases,
+also 403. So the tag and the artefacts exist where they were built, and
+publishing is the owner's:
+
+1. Disable the three workflows inherited from Ergo that run when a release is
+   published: `release.yml` publishes to Sonatype, `release-binaries.yml`
+   downloads release assets named `ergo*`, and `docker-publish.yml` pushes the
+   image `ergoplatform/ergo`. They were written for Ergo's artefacts and
+   accounts, and none has run on this repository.
+2. Push the tag `v0.2.0-testnet.1` at `ff5767e`, or let the release form
+   create it on that commit.
+3. Create the release from that tag as a prerelease, with
+   `docs/release-notes-v0.2.0-testnet.1.md` as its text and the four files
+   attached, and publish it.
 
 ## Running one
 
