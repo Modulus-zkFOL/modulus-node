@@ -406,9 +406,13 @@ it is code that does not exist; it is decisions and operations.
     `ErgoHistoryReader.commonPoint`). Competing blocks at one height are what
     open the window, and a chain with a 10s interval and several miners makes
     more of them than one with 120s `[A]`. It is one node's liveness: no node
-    accepted what another refuses. Whether to fix it here is a decision,
-    because the fix is in `src/main` code this fork has so far left as
-    upstream wrote it. `docs/testnet-run.md` 9.5.
+    accepted what another refuses. `docs/testnet-run.md` 9.5.
+
+    **The first half is fixed** on branch `claude/header-race`, after the
+    testnet branch, on the owner's word: rule `hdrTooOld` reads the parent's
+    height from the parent header (`DIVERGENCE.md` row 78), and a spec holds
+    the state that was refused `[E]`. Merging it is the owner's. The second
+    half, how a node answers a sync message from fork blocks, is unchanged.
 
 11. **Several mining nodes meet item 4's fault** `[E]`. Item 4 says several
     miners from genesis and one thread each. With three nodes at one thread

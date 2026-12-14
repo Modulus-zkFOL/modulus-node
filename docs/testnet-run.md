@@ -574,7 +574,10 @@ when this network opens to everyone.
    `testnet/spend-v2.sh` read, from whichever checkout it is run in.
 
 7. If a node falls behind its peers and its log calls a header they hold
-   `permanently invalid`, restarting it is not enough. See 9.5.
+   `permanently invalid`, restarting it is not enough: stop it, delete
+   `history` and `state` under `.ergo`, keep `wallet`, and start it again
+   (9.5). A node built with row 78, on the branch `claude/header-race`, does
+   not refuse a header that way.
 
 ### 9.3 What was rehearsed `[E]`
 
@@ -715,8 +718,19 @@ It happened once, in a rehearsal where three nodes mined on one machine for 70
 minutes and each logged 30 to 41 competing headers. A node that does not mine
 stays on the block it was on, and after a restart the first header its peer
 sends is the one it refused, whose parent it holds. So a restart should be
-enough there `[A]`. Nothing was fixed. It is a liveness fault of one node: the
-chain went on, and no node accepted anything the others refuse.
+enough there `[A]`. It is a liveness fault of one node: the chain went on, and
+no node accepted anything the others refuse.
+
+The first half is fixed on the branch after this one, `claude/header-race`
+(row 78): rule `hdrTooOld` takes the parent's height from the parent header,
+which the validator holds, where it read it back from the index written after
+the header. `HeaderParentHeightSpecification` builds the state the node was
+caught in, a parent stored and its index not yet, and against upstream's line
+it fails with the message node 2 logged, `None` included; with the fix it
+passes `[E]`. The second half, a peer answering from fork blocks it has seen,
+is unchanged. With the first half fixed, what put node 2 there is gone; a node
+that mined on past a header it never received could meet the second half
+still `[A]`, and deleting its history and state is the way back.
 
 **Several mining nodes meet the fault of 8.2a** `[E]`. Each node ran one miner
 thread, and with three nodes mining the same fallback failed:
@@ -737,7 +751,10 @@ with several miners comes with this noise in the miners' logs.
 - A contract box on this configuration, as 9.3 to 9.5 ran it. It had no
   contract height. 9.7 is the configuration with one, and it has them.
 - A reorganisation deeper than competing blocks at one height.
-- A fix for either upstream fault of 9.5.
+- A fix for the candidate generator's fault, or for the second half of the
+  race (9.5). The first half is fixed on `claude/header-race` (row 78), and
+  that fix was not run on a chain of several miners: the race came once in 70
+  minutes, and a rehearsal that does not meet it shows nothing.
 
 ### 9.7 The configuration with a contract height, rehearsed `[E]`
 
