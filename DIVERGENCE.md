@@ -930,11 +930,12 @@ the counts it had; and the node suite whole at 2.12.20, 819 passed, 0 failed,
 three lines of the runbook with the new id, and with the old library it says
 every predicate spend will be refused (`docs/testnet-run.md` 9.8).
 
-**Not run:** the devnet's four contract drivers with the new library. What was
-run in their place is the thirteen real spends, the compiler's proving
-examples, and the Modulus specs, which put the compiler's contract vectors
-through the node with the new library. Nor any network, CI, the wallet suite or
-the container suites.
+**The devnet's four contract drivers with the new library** `[E]`, on three
+fresh chains with the branch's jar and the compiler at `c3df89a`: vesting 81,
+ownership 34, signed 27 and escrow 76 checks, every one as expected, the counts
+they had with the old library (`docs/contracts-devnet-run.md` section 18).
+
+**Not run:** any network, CI, the wallet suite or the container suites.
 
 `docs/verifier-boundary.md` 6.3 has the audit, every check with its numbers,
 and what it leaves open.

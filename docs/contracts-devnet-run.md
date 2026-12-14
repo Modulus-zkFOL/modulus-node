@@ -820,3 +820,36 @@ The counts are section 16's, and node 3 stopped where it was untold, as there.
 One default moved: `signed-e2e.sh` and `escrow-e2e.sh` waited 20 seconds after
 a block with a proofs section before asking whether the chain went on, and now
 wait 30, as `vesting-e2e.sh` did. The outputs were kept outside the tree.
+
+## 18. The four runs again, on the library of the Modulus fork
+
+Branch `claude/testnet-public-line` at `609c1e2`, 2026-12-14. `[E]` throughout.
+The four scripts in their default mode, as in section 17, on three fresh devnet
+chains made the same way, from 16:16 to 17:16 UTC. Three things changed. The
+jar is the branch's own, `modulus-node-0.0.0-635-609c1e27`, sha256
+`9401a808...`; its node code is section 17's, and only `testnet.conf` moved,
+which a devnet does not read. The library is the one of zkFOL `c3df89a`, whose
+backend is `Modulus-zkFOL/zinc-plus` at `ad21f9e` (sha256 `75feb683...`), and
+every chain names its id, `zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e`,
+which all nine nodes registered and matched. The compiler is zkFOL at that
+commit, whose NIF reports the same backend (`DIVERGENCE.md` row 79). The
+scripts are section 17's.
+
+| Script | Chain | Checks | Blocks |
+|---|---|---|---|
+| `vesting-e2e.sh` | contracts from 800 on nodes 1 and 2, rule 312 off | 81, as expected | first payment 801, the twin 876, second 936, last 1074, version 5 1116 |
+| `ownership-e2e.sh` | contracts from 800 on nodes 1 and 2, rule 312 from 1 | 34, as expected | the wallet's own box 801, the contract's payment 825, the beneficiary's spend 837 |
+| `signed-e2e.sh` | contracts and rule 312 from 1, every node told | 27, as expected | signed 778, version 5 803 |
+| `escrow-e2e.sh` | the same chain, after it | 76, as expected | 1044, 1063, 1092, 1121, and 1166 after the timeout at 1114 |
+
+The counts are those of sections 16 and 17. Node 3 stopped at 800 where it was
+not told the height, and the chain went on after each block that carried a
+proofs section. The heights moved, as they do from run to run: they are where
+each transaction happened to be mined.
+
+One step of the harness went wrong and was repeated by hand. On the second
+chain node 1 was asked to create its wallet before its readers were up,
+answered 500, and mined nothing until the request was sent again at 16:45. The
+wrapper repeats that request since, and on the third chain it was taken the
+first time. The outputs were kept outside the tree, as in section 17, and no
+wallet's mnemonic was written to any of them.

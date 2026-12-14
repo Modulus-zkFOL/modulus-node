@@ -997,6 +997,11 @@ sent the leaf-count spend of a third box: no answer, the process gone, and the
 last line of its log `memory allocation of 8589934592 bytes failed`, at the
 12 GB cap each node ran under. Node 2 went on.
 
+The devnet's four contract scripts then ran on three fresh chains with the new
+library and the compiler at `c3df89a`: 81, 34, 27 and 76 checks, every one as
+expected, as with the old library (`docs/contracts-devnet-run.md` section 18)
+`[E]`.
+
 **What it does not settle.**
 
 - A crafted proof still costs the work its bytes ask for. That is bounded by
