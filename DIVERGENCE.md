@@ -94,6 +94,7 @@ as the binary artifact `org.scorexfoundation:sigma-state_2.12:6.0.6`.
 | 75 | CT | testnet config | **The testnet names the verifier of the public compiler line, and is a new chain from its first block. Supersedes row 38.** `chain.predicateVerifierId = "zkfol-native:zkfol-statement-v2/zinc-plus-55bf115"`, the id the library built from zkFOL `claude/public-line` reports of itself, where it was `zkfol-native:zkfol-statement-v1/zinc-plus-66776a3`. That library reads statement version 2, and its backend draws the projecting prime from the transcript where the old one fixed it `[S]` (`docs/contracts-design.md` section 11.1), which is what the move is for. Each library answers 0 to the other's statements `[E]` (row 74), and a box of versions 1 to 3 is locked to the digest of its statement, so no box made under the old id can be opened under this one. Nothing switches at a height and no node carries two libraries: the owner chose a restart from genesis over that (decision 16 of the design, answered 2026-12-13). Row 10 is the mechanism and is unchanged: a node whose library reports another id says so at startup and refuses every predicate spend. Rehearsed on one machine `[E]`: nodes with the new library carried a chain of 820 blocks with predicate boxes of versions 1, 2 and 3 spent in it, and a node with the old library followed for 726 blocks and refused block 727, the first that spends one (`docs/testnet-run.md` section 9). The genesis state digest is the one it was, because the verifier is not in the genesis state; it no longer tells the two chains apart, and row 76 is about that. `contractsFromHeight` is still unset. Changing the file restarts nothing: a network is restarted by its operators, with this jar, the new library and empty data directories. | yes: another verifier is another chain | [E] |
 | 76 | CT | testnet identity | **Other network magic for the testnet's second chain. Supersedes row 33.** `scorex.network.magicBytes = [77, 79, 84, 50]`, ASCII `MOT2`, where it was `[77, 79, 68, 84]`, `MODT`. Chosen with row 75 and not asked for by name, so it is a commit of its own for the owner to keep or drop. The two chains have one genesis state. So the first chain's blocks are valid on the second up to the first that spends a predicate box, and its headers are valid throughout, since a header is checked without a verifier. Two nodes with different verifiers therefore share a chain until the first predicate spend, which was seen with the libraries one way round `[E]` (row 75: 726 blocks). The other way round, a restarted node that peered with a node still on the first chain would be offered more work, follow it, and build on the first chain's opening blocks where it was meant to start from nothing `[A]`; that was not run. With other magic the two drop each other at the handshake: `NetworkController.handleHandshake` closes a connection whose `SessionIdPeerFeature` carries another network's magic `[S]`, and a node of the old release exchanged a handshake with a node of this one and was dropped, 14 times in a minute, at no height and with no peer, while two nodes of the old release peered with each other `[E]`. It does not cover a node of this release started on a first-chain data directory, which speaks the new magic: an empty directory is the operator's step for that. | no: nothing a node validates changes. It decides which nodes talk, which row 33 marked yes | [E] |
 | 77 | CT | testnet config | **The testnet reads contracts from its first block.** `chain.contractsFromHeight = 1` in `testnet.conf`, where it was unset. The owner's decision, asked by name after the rehearsal of rows 75 and 76 and answered 2026-12-13. It is the one height row 69 gates on, so three things are on together from block 1 of the testnet's second chain: a box of proposition version 4 or 5 is a contract (rows 64 to 67), rule 312 admits an input under a bare public key, which is what a wallet's change is (row 72), and a descriptor may ask who signed (row 73). The first chain named no height and read none of it; rows 69, 72 and 73 say of their day that no network had named one. No code changed. Both test configurations layer over this file, so both pin `contractsFromHeight = null` beside the pin row 61 put there for rule 312, and `TestnetChainSettingsSpec` now holds what the file itself says. The genesis state digest is the one it was `[E]`. Rehearsed on one machine, from genesis to block 908 `[E]` (`docs/testnet-run.md` 9.7): a wallet's second payment, which spends its own change, was mined where the configuration before this row refused it; predicate boxes of versions 3 and 2 were spent as before; and the devnet's three drivers for contracts under rule 312 ran with the testnet's ports and prefix, twice each, with 27, 29 and 76 checks as expected every time and boxes of versions 4 and 5 among them. A node of the jar built before this row, with the same verifier and magic and no height, followed 724 blocks and refused block 725, the first with an input under a public key. Every operator needs the same file. | yes | [E] |
+| 78 | CH | header rule | **Rule `hdrTooOld` reads a parent's height from the parent header, where upstream read it back from the height index.** `HeadersProcessor.validateChildBlockHeader`: `fullBlockHeight - parent.height < keepVersions`, where it was `heightOf(header.parentId).exists(h => fullBlockHeight - h < keepVersions)`. One line, on branch `claude/header-race`, which is separate from the testnet's restart. The index holds a header's own `height` and nothing else (`toInsert`), so the two agree wherever both exist `[S]`, and `HeaderParentHeightSpecification` holds that for headers on the best chain and off it `[E]`. They differ in one state. `HistoryStorage.insert` writes a header to one store and then its indexes to another, and the rule is also asked about a header that has just arrived, on the synchronizer's thread while the view holder writes (`ErgoNodeViewSynchronizer.validateAndSetStatus`). A child judged between the two writes found its parent and no height for it. The rule is fatal, so the child was marked invalid in the delivery tracker, for `invalidModifiersCacheExpiration`, four hours by default, and the peer that sent it was penalized. Seen once, in a rehearsal with three mining nodes: a header its peers held as valid was refused with `... <config.keepVersions>. None`, and that node then mined a fork of its own `[E]` (`docs/testnet-run.md` 9.5). The spec builds that state, a parent stored and its indexes not: against upstream's line the child is refused with that message, `None` included, and with this line it is applicable `[E]`. The boundary is where it was: a header whose parent is exactly `keepVersions` below the best full block is refused and one block nearer is not, before the change and after `[E]`. Rule 209 is fatal and not disableable, which upstream's registry calls consensus-critical, so this is a row and not a note. It reads the node's own best full block and its own `keepVersions`, so it never decided what is valid on a chain, and the mark it left was in memory and not in history: a node with this change and a node without it agree about every header and every block `[A]`. Not changed: why a restart did not bring that node back, `ErgoHistoryReader.commonPoint` (notes). | no: it is what one node will still take onto a fork, from that node's own height and setting `[A]` | [E] |
 
 ## Phase 0 notes
 
@@ -865,3 +866,54 @@ each is what it was.
 
 **Not run:** any network; CI, the wallet suite, the container suites; a contract
 box before the height on this configuration, which has no before.
+
+
+## Row 78 notes (2026-12-14)
+
+**Why it is a row.** Rule 209, `hdrTooOld`, is registered as fatal and not one
+a vote can switch off, and upstream's registry calls fatal rules
+consensus-critical. Row 78 changes where the rule reads one number from, so it
+is written down as a divergence, not as a test fix.
+
+**What the change rests on** `[S]`. The height index holds a header's own
+`height`: `toInsert` writes `headerHeightKey(h.id) -> h.height`, nothing else
+writes that key, and `ErgoHistory` removes it with the header. So where the
+parent's index exists it says `parent.height`, which is what the rule reads
+now. `HeaderParentHeightSpecification` holds that for every header of a chain
+with two forks `[E]`. The rule's boundary is where it was: a header whose
+parent is exactly `keepVersions` below the best full block is refused, and one
+block nearer is not, before the change and after `[E]`.
+
+**What it fixes.** The first half of what the first rehearsal of the testnet's
+restart saw (`docs/testnet-run.md` 9.5). `HistoryStorage.insert` writes a
+header to one store and its indexes to another, and
+`ErgoNodeViewSynchronizer.validateAndSetStatus` asks the validator about a
+header that has just arrived, on another thread than the one that writes. A
+child judged in between found its parent and no height. The spec builds that
+state by storing a parent without its indexes. Against upstream's line the
+child is refused with "A header height should not be older than current height
+minus <config.keepVersions>. None", the line node 2 logged; with row 78 it is
+applicable `[E]`.
+
+**What it does not fix.** The second half: a node on a fork of its own is
+answered, by a peer that has seen its fork's blocks, from those blocks
+(`ErgoHistoryReader.commonPoint`), and it is sent headers whose parents it does
+not hold. That is how upstream's sync v2 chooses where to continue from, and
+changing it changes what one node sends another. In the rehearsal the first
+half is what put node 2 on such a fork. A node that mined on past a header it
+never received could still end there `[A]`, and deleting its history and state
+is the way back `[E]`.
+
+**What was run** `[E]`. The spec's four properties: against upstream's line 3
+passed and 1 failed, the one that builds the window, with the message above;
+with row 78, 4 passed. The node suite at Scala 2.12.20 at `76fd8c9`, the fix on
+`b196e41`: 823 passed, 0 failed, 2 ignored, which is the suite of row 77 and
+the four new properties. The branch was then moved onto `3c7d100`, the record of
+row 77, and its source trees are identical to those of `76fd8c9` `[E]`. There,
+the spec and `NonVerifyADHistorySpecification`, the history's tests of sync
+comparison and continuation, ran again: 17 passed, 0 failed `[E]`.
+
+**Not run:** the fix on a chain of several mining nodes. The race came once in
+70 minutes of three mining nodes in the first rehearsal, and not at all in the
+94 minutes the second ran with three, without the fix; a rehearsal that does
+not meet it shows nothing. CI, the wallet suite and the container suites were not run either.
