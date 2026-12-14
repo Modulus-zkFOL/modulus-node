@@ -194,7 +194,9 @@ publishing is the owner's:
    published: `release.yml` publishes to Sonatype, `release-binaries.yml`
    downloads release assets named `ergo*`, and `docker-publish.yml` pushes the
    image `ergoplatform/ergo`. They were written for Ergo's artefacts and
-   accounts, and none has run on this repository.
+   accounts, and none has run on this repository. Done 2026-12-14 through the
+   API, at the owner's word: all three report `disabled_manually`, and `ci.yml`
+   stays active `[E]`. Enabling one again is a button in the Actions tab.
 2. Push the tag `v0.2.0-testnet.1` at `ff5767e`, or let the release form
    create it on that commit.
 3. Create the release from that tag as a prerelease, with
