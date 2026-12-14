@@ -1,6 +1,6 @@
 package org.ergoplatform.network
 
-import akka.actor.{ActorRef, ActorSystem, Cancellable, Props}
+import akka.actor.{ActorIdentity, ActorRef, ActorSystem, Cancellable, Identify, Props}
 import akka.testkit.TestProbe
 import org.ergoplatform.modifiers.history.header.{Header, HeaderSerializer}
 import org.ergoplatform.modifiers.{BlockSection, ErgoFullBlock}
@@ -163,6 +163,17 @@ class ErgoNodeViewSynchronizerSpecification extends AnyPropSpec
       pchProbe.ref,
       Some(peerInfo)
     )
+    // When the synchronizer starts, it asks the view holder for its history, and the answer,
+    // an empty history, replaces whatever history the synchronizer has by then. So the
+    // history below goes in only after that answer: once the synchronizer has started, it
+    // has asked, and once the view holder has answered a later question, it has answered
+    // the synchronizer's too. Whenever the answer landed after this history instead, a test
+    // compared the peer's chain with an empty one.
+    val startProbe = TestProbe("StartProbe")
+    startProbe.send(synchronizerMockRef, Identify(None))
+    startProbe.expectMsgType[ActorIdentity](10.seconds)
+    startProbe.send(nodeViewHolderMockRef, GetNodeViewChanges(history = true, state = false, vault = false, mempool = false))
+    startProbe.expectMsgType[ChangedHistory](10.seconds)
     synchronizerMockRef ! ChangedHistory(history)
     synchronizerMockRef ! ChangedMempool(pool)
     val serializer: ErgoSerializer[PM] = HeaderSerializer.asInstanceOf[ErgoSerializer[PM]]
