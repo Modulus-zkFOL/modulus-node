@@ -34,9 +34,10 @@ class TestnetChainSettingsSpec extends ErgoCorePropertyTest {
   }
 
   property("the testnet names a verifier, and it is the public compiler line's") {
-    // Rows 10 and 75. Not `unchecked`, and not the first chain's version 1 library.
+    // Rows 10, 75 and 79. Not `unchecked`, not the first chain's version 1 library,
+    // and not 55bf115, whose decoder a crafted proof could stop.
     testnet.predicateVerifierId shouldBe
-      Some("zkfol-native:zkfol-statement-v2/zinc-plus-55bf115")
+      Some("zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e")
   }
 
   property("rule 312 is on from the first block") {
