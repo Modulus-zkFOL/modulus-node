@@ -414,6 +414,19 @@ it is code that does not exist; it is decisions and operations.
     70 minutes, a peer's block doing what a second thread did `[A]`. The chain
     kept 14s a block. The advice stands, and a miner's log will show it.
 
+12. **A crafted proof stops any node that verifies it** `[E]`. **A blocker for
+    opening the testnet.** The backend's proof decoder, `zinc-plus` at both
+    pins, reserves memory from counts a proof declares, before reading what
+    they count. A real proof with one count changed ends the library with a
+    failed allocation, which it cannot catch, and a node sent a spend carrying
+    one died of it. The statement was real, so row 68's check let it through,
+    as it should. `docs/verifier-boundary.md` 6.2 has the measurements and
+    three fixes: in the backend, which moves the verifier id; in front of the
+    decoder in zkFOL; or out of process in the node. The choice is the
+    owner's. Until one is in, run the testnet only among operators who trust
+    each other, with the API and P2P ports closed to everyone else. The guard
+    against crafted statements is in the library since zkFOL `05801cf` (6.2).
+
 Closed since this list was written: a real predicate spend is confirmed in a
 Modulus testnet block, with a tampered proof and an empty proof both refused
 against the same unspent box (`docs/testnet-run.md` section 8.5); and the

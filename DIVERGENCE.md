@@ -382,6 +382,19 @@ without the phases or left out of them. It changes one file under `src/main`,
 `statement_shapes.py` still exits 1 after this row, correctly: it calls the
 library directly, and the library is as it was.
 
+**2026-12-14: the library has its own guard, and a proof can still end it.**
+The fix row 68 left wanted in the library is made in zkFOL, on the topic
+`claude/guard-public-cells` from the commit that introduced the reservation,
+and merged into `claude/public-line` at `05801cf`. The library of that commit
+answers 0 to all sixteen shapes of `statement_shapes.py` and reports the same
+id, and the node's Modulus specs pass against it `[E]`. Row 68 stays in
+front of it: the first chain's library does not have the guard. The same day
+showed that the backend's proof decoder reserves memory from counts the proof
+declares, and a node sent a spend whose real proof had one count changed died
+with `memory allocation of 103079215080 bytes failed` `[E]`. No check of the
+statement can see that, and this tree does not fix it. `docs/verifier-boundary.md`
+6.2 has both, and three ways to close the second.
+
 ## Row 69 notes (2026-12-11)
 
 Asked for by the project owner on reading the phase 4 report, which had left

@@ -294,3 +294,19 @@ changed between the lines, `rel :owned do` to `rel do`, so the script puts the
 rule's text together for whichever the checkout has. On each line the
 commitment it writes for the key whose secret is 1 is the `signed-whole`
 vector's commitment of that line.
+
+## The library guard, and a crafted proof
+
+`statement_shapes.py` exits 0 on the library built from zkFOL `05801cf`, the
+public line with the guard merged in: none of the sixteen shapes ends the
+process, and each is answered 0. On the libraries before it, both lines, the
+same four end it as before. `docs/verifier-boundary.md` 6.2.
+
+A crafted proof does end it, on every library this tree has used. The proof is
+a real one with one `u32` count in its combined sumcheck set to `2^32 - 1`,
+found by walking the framing `zinc-protocol` writes: three commitments of 40
+bytes, a little-endian length and the Zip+ bytes, then the ideal check, the
+resolver and the combined sumcheck, each a little-endian length and its bytes;
+inside the last, the field modulus of 32 bytes and then the group count and the
+variable count. The script that does it is kept out of this tree while what it
+reproduces is not fixed.

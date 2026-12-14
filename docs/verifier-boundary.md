@@ -816,3 +816,95 @@ not written.
 What remains for Phase 4 is therefore what it always was, minus the blocker: a
 canonical spec encoding, a digest the box can carry, one JNI entry point, and the
 public-column check on the spend.
+
+### 6.2 The library guard, and a crafted proof, 2026-12-14
+
+**The first fix of 6.1 is made, in the library** `[E]`. zkFOL topic
+`claude/guard-public-cells` at `b501917`, based on `1a2902b`, the commit that
+introduced the reservation, and merged into `claude/public-line` as `a583822`,
+with `05801cf` setting its test to version 2's seven sections. `parse` now holds
+the public cells to the bytes left after the sections before it reserves
+anything for them, and refuses a header that declares more. No verdict moves: a
+statement whose cells do not fill the rest exactly was refused before as well,
+whenever the reservation did not end the process first.
+
+| Check | Library of `38cca7b` | Library of `05801cf` |
+|---|---|---|
+| `statement_shapes.py`, sixteen shapes | four end the process | none does, every one answered 0 |
+| verifier id | `zkfol-statement-v2/zinc-plus-55bf115` | the same |
+| the thirteen real statements, from their wire form | verify | verify |
+| the node's Modulus specs | 321 of 321 | 321 of 321 |
+
+The id did not move because neither the statement format nor the backend did.
+At `05801cf` the crate's ten tests pass, run one at a time since they share the
+spec a run reads, and the compiler's 234 examples pass with and without
+proving, with dialyzer clean `[E]`.
+On the testnet line the same topic was run where it was made: before the guard
+its new test took the test binary down with `memory allocation of 17179869184
+bytes failed`, after it the test passes and that line's thirteen real
+statements still verify. `carriesItsCells` (row 68) stays: the first chain's
+library does not have the guard, and the node's check costs nothing.
+
+**A crafted proof ends the process, and a node with it** `[E]`. 6.1 left the
+work a crafted proof can ask for unmeasured. It is measured now, and the answer
+is not a cost. The backend's proof decoder reserves memory from counts that the
+proof itself declares. In `zinc-protocol` at both pins,
+`Proof::read_transcription_bytes_exact` decodes nested parts that each read a
+`u32` count and call `Vec::with_capacity` with it before reading a single
+element: the combined sumcheck's group count and variable count
+(`piop/src/sumcheck/multi_degree.rs`), a sumcheck's message count
+(`piop/src/sumcheck.rs`), and the lookup proof's group count, its parents and
+its chunk lifts (`piop/src/lookup/gkr_logup/structs.rs`) `[S]`. A panic in that
+decoder is caught and answered false. A failed reservation is not.
+
+The crafted proofs are a real one with one count changed and nothing else: the
+proof's framing walked to the combined sumcheck, past three commitments, the
+Zip+ bytes, the ideal check and the resolver, and its group or variable count
+set to `2^32 - 1`.
+
+| Proof | Library | Outcome |
+|---|---|---|
+| the real `hop(64)` proof | the public line's, `38cca7b` and `05801cf` | verdict 1 |
+| the same, the combined sumcheck's variable count `2^32 - 1` | both | the process aborts, `memory allocation of 103079215080 bytes failed` |
+| the same, its group count `2^32 - 1` | both | the process aborts, 34359738360 bytes |
+| a real `hop(64)` proof of the testnet line, the same two changes | `zkfol-statement-v1/zinc-plus-66776a3` | both abort, at the same sizes |
+
+Through a node: a devnet of two nodes, the jar of `b196e41`, the public line's
+library. A version 1 box was funded at the `hop(64)` commitment, and node 2 was
+sent a spend of it whose proof was the real one with the variable count
+changed. The HTTP call got no answer, node 2's process was gone, and the last
+line of its log was `memory allocation of 103079215080 bytes failed`. Node 1,
+which was not sent it, went on. The statement was the real one, so
+`ModulusStatement.pins` and `carriesItsCells` passed it to the library as they
+should. Every proposition version reaches the decoder, contracts among them,
+since the proof is the spender's in all of them `[A]`.
+
+**Why the bytes alone cannot bound it** `[S]`. Some elements decode from no
+bytes at all: a sumcheck message of degree 0 is zero field elements. A proof
+that declares four billion of them needs no more bytes than one that declares
+one, so holding each count to the bytes that remain, as the statement's
+sections are held, would still let it ask for 100 GB one element at a time.
+The bound has to come from the shape the statement fixes, which the decoder is
+not given: a variable count is at most 32, and the group count follows from
+the spec.
+
+**Not fixed.** Three ways, and which is the owner's to choose:
+
+1. Fix the decoders in the backend. Hold each count to what the bytes and the
+   statement's shape allow, and decode to an error where it reserves today.
+   That is where the bug was born. It needs a commit of `zinc-plus` the project
+   controls, so a fork of `mariari/zinc-plus`, and a new pin, which moves the
+   verifier id and with it `testnet.conf`. Before the testnet's restart is the
+   cheapest moment for that.
+2. A pre-check in zkFOL, in front of the decoder: walk the proof's framing at
+   this pin and refuse a count the statement's shape cannot need. The id
+   stays. It writes the backend's format down a second time, must accept every
+   proof the decoder accepts, and must move with every pin.
+3. Verify out of process in the node, so that a library that dies takes only
+   its helper with it. That covers every way the library can die and not only
+   this one, and it needs care that a crash on one node never becomes a
+   refusal of a block the others accept.
+
+Until one of them is in, any node an attacker can reach is stopped by one
+transaction. The script that made the crafted proofs is not in this tree,
+because what it reproduces is not fixed.

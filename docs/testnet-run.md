@@ -475,7 +475,7 @@ machine, every node a process on loopback (9.3).
 | statements | version 1, as zkFOL 0.5.0 writes them | version 2, as zkFOL 0.7.0 writes them | row 74 |
 | backend's projecting prime | fixed | drawn from the transcript | `[S]`, the design's section 11.1 |
 | network magic | `MODT` | `MOT2` | row 76 |
-| zkFOL commit the library is built from | `1f710154` | `38cca7b`, branch `claude/public-line` | |
+| zkFOL commit the library is built from | `1f710154` | `05801cf`, branch `claude/public-line` | |
 | genesis state digest | `396c9b7f...b402` | the same | |
 | address prefix, block interval, emission, rule 312 from height 1 | | the same | |
 | `contractsFromHeight` | unset | 1 | rows 69 and 77 |
@@ -522,10 +522,15 @@ rehearsed with it.
 Nothing in this tree restarts a network. These are the steps, and every
 operator takes them or is on another chain.
 
+**Not for an open network yet.** A crafted proof stops any node that verifies
+it, on this branch, today (`docs/verifier-boundary.md` 6.2). Until a fix for
+that is in, run the network only among operators who trust each other, with
+the API and P2P ports closed to everyone else.
+
 1. Build the verifier from the pinned zkFOL commit, and check the id.
 
    ```sh
-   bin/build-verifier.sh /path/to/zkFOL      # a checkout of 38cca7b
+   bin/build-verifier.sh /path/to/zkFOL      # a checkout of 05801cf
    # id : zkfol-native:zkfol-statement-v2/zinc-plus-55bf115
    ```
 
