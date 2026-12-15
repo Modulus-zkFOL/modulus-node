@@ -603,8 +603,11 @@ it is code that does not exist; it is decisions and operations.
     was. With the branch's jar on the chain of 9.12, two version 2 spends and
     three minutes of watching: no node logged the line, the four nodes without
     the proof were sent it once, and the second spend, with the same proof,
-    moved none (`docs/testnet-run.md` 9.13). Neither built release has it. The
-    second release is to be built again from the commit that does.
+    moved none (`docs/testnet-run.md` 9.13). It is merged into `main` as
+    `18176d4`, and `v0.2.0-testnet.2` was built again from that commit. In the
+    rehearsal of those files, with two version 2 spends and a version 5
+    contract spend, no node asked for a proof twice (9.14). The release
+    `v0.2.0-testnet.1` does not have it.
 
 15. **The proofs are not zero knowledge, and this tree said they were** `[S]`.
     The README opened with "a zkFOL zero knowledge proof". zkFOL's own
