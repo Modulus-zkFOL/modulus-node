@@ -1,0 +1,466 @@
+The internal miner mended, and three miners run four ways, on one machine
+=========================================================================
+
+2026-12-15, 12:51 to 15:03 UTC. Branch claude/internal-miner at 81852e0, on main 3c30c92.
+What this file is evidence for: DIVERGENCE.md rows 84 to 86 and their notes,
+docs/testnet-run.md 9.10, docs/outstanding-actions.md items 11 and 13.
+Nothing here ran on a network. Every node was a process on one machine, on loopback, where a
+peer's request reaches a miner in well under a millisecond.
+
+Machine  : Intel Xeon @ 2.30GHz, 4 cores, 15 GiB, Linux 6.18.44
+Software : OpenJDK 1.8.0_514, Scala 2.12.20, sbt 1.11.1
+
+release  : modulus-node-0.2.0-testnet.1.jar, as downloaded from the GitHub release
+           sha256 35435ec1ac9815379f3aaa65810a7184f1479d86173da82f007ea7938e32daf8
+branch   : modulus-node-0.2.0-testnet.1-14-81852e0c-SNAPSHOT.jar, sbt assembly at 81852e0, clean tree
+           sha256 9fe2c8290138eb2609ea2211f1f085db306a8e9477c33a4ee1ed048e6d3038ff
+experiment: modulus-node-0.2.0-testnet.1-14-81852e0c-20261215-1410-SNAPSHOT.jar, the branch with one
+           more change that is in no pushed branch: ErgoNodeViewSynchronizer announces a mined
+           block on LocalBlockApplied and not on NewBlockMined
+           sha256 8bc4277f87b7d926c8153ca68a835954e9fcd60ec765bc9e45a555972fc9f1f5
+library  : libzkfol_zinc_plus.so of the release, id zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e
+           sha256 75feb68314c9cb3df50ca87d450bef37b730b3e3dd8644e0620465675387550c
+scripts  : testnet/make-configs.sh, testnet/start-node.sh and testnet/stop-nodes.sh of the branch
+No wallet's mnemonic is in this file or anywhere in the tree: every /wallet/init answer was
+written to /dev/null.
+
+1. The new tests against the code as it was
+-------------------------------------------
+sbt -Denv=test ++2.12.20 "testOnly org.ergoplatform.mining.ErgoMiningThreadSpec
+  org.ergoplatform.mining.CandidateGeneratorSolutionSpec", production code at main 3c30c92:
+  [info] ErgoMiningThreadSpec:
+  [info] - should send a solution once, however many candidates came before it *** FAILED ***
+  [info] - should turn to a new candidate after one search at most, however many came before it *** FAILED ***
+  [info]   5 was not less than or equal to 1 (ErgoMiningThreadSpec.scala:124)
+  [info] - should search each nonce of a candidate once
+  [info] - should stop at a solution and search again when a new candidate comes
+  [info] - should send one solution for a candidate that replaced others while it searched *** FAILED ***
+  [info] CandidateGeneratorSolutionSpec:
+  [info] - should refuse a solution that fits no candidate it holds, and keep its candidate *** FAILED ***
+  [info] - should refuse a solution that comes again after its block was applied *** FAILED ***
+  [info] - should take a solution for the candidate before the current one
+  [info] - should refuse a solution that fits neither of its two candidates, and make a new one
+  [info] - should say that the block is solved to a solution that comes before the block is applied
+  [info] Total number of tests run: 10
+  [info] Tests: succeeded 5, failed 5, canceled 0, ignored 0, pending 0
+  [error] Failed tests:
+  [error] 	org.ergoplatform.mining.ErgoMiningThreadSpec
+  [error] 	org.ergoplatform.mining.CandidateGeneratorSolutionSpec
+  [error] (Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+  [error] Total time: 56 s, completed Dec 15, 2026 12:14:25 PM
+In that run's output: 'java.util.NoSuchElementException: None.get' 2 times, at
+CandidateGenerator.scala:259, and 'scala.MatchError: Vector(1797336842122)' 177,121 times,
+the first at 12:14:02.263 and the run over at 12:14:25. The output was 402,833,675 bytes
+and was not kept. The first of the MatchErrors:
+  [default-akka.actor.default-dispatcher-6] >> [ERROR] akka.actor.OneForOneStrategy >> 12:14:02.263 Vector(1797336842122) (of class scala.collection.immutable.Vector)
+  scala.MatchError: Vector(1797336842122) (of class scala.collection.immutable.Vector)
+  	at org.ergoplatform.mining.CandidateGenerator$.$anonfun$getBlockMiningTimeAvg$1(CandidateGenerator.scala:413)
+  	at org.ergoplatform.mining.CandidateGenerator$.$anonfun$getBlockMiningTimeAvg$1$adapted(CandidateGenerator.scala:413)
+  	at scala.collection.Iterator$$anon$10.next(Iterator.scala:461)
+
+The new property of CandidateGeneratorPropSpec, same production code:
+  [info] - it should calculate average block mining time from creation timestamps
+  [info] - the average block mining time of a chain with one block, or none, is zero *** FAILED ***
+  [info]   scala.MatchError: Vector(1797336977320) (of class scala.collection.immutable.Vector)
+  [info] Tests: succeeded 1, failed 1, canceled 0, ignored 0, pending 0
+
+2. The same tests, and the suites, with the three changes
+---------------------------------------------------------
+testOnly org.ergoplatform.mining.* at 81852e0:
+  [info] ErgoMiningThreadSpec:
+  [info] CandidateGeneratorSolutionSpec:
+  [info] CandidateGeneratorStartSpec:
+  [info] ModulusCandidateSpec:
+  [info] ErgoMinerSpec:
+  [info] CandidateGeneratorSpec:
+  [info] CandidateGeneratorPropSpec:
+  [info] Tests: succeeded 55, failed 0, canceled 0, ignored 0, pending 0
+  [info] All tests passed.
+The two specs the second commit can run, at 5b5f100 with the third change stashed:
+  [info] Tests: succeeded 10, failed 0, canceled 0, ignored 0, pending 0
+  [info] All tests passed.
+sbt -Denv=test ++2.12.20 test, the node suite whole, at 81852e0:
+  [info] - StateTests: apply modifier
+  [info] - StateTests: do not apply same valid modifier twice
+  [info] - StateTests: do not apply invalid modifier
+  [info] - StateTests: apply valid modifier after rollback
+  [info] - StateTests: application after rollback is possible
+  [info] - HistoryTests: applicable with valid modifier
+  [info] - HistoryTests: append valid modifier
+  [info] - HistoryTests: contain valid modifier after appending
+  [info] - HistoryTests: find valid modifier after appending by modifierId
+  [info] - HistoryTests: report semantically validation after appending valid modifier
+  [info] - HistoryTests: not applicable with invalid modifier
+  [info] - HistoryTests: not append invalid modifier
+  [info] - HistoryTests: not contain invalid modifier after appending
+  [info] - HistoryTests: not finds valid modifier after appending by modifierId
+  [info] - StateTests: apply modifier
+  [info] - StateTests: do not apply same valid modifier twice
+  [info] - StateTests: do not apply invalid modifier
+  [info] - StateTests: apply valid modifier after rollback
+  [info] - StateTests: application after rollback is possible
+  [info] - HistoryTests: applicable with valid modifier
+  [info] - HistoryTests: append valid modifier
+  [info] - HistoryTests: contain valid modifier after appending
+  [info] - HistoryTests: find valid modifier after appending by modifierId
+  [info] - HistoryTests: report semantically validation after appending valid modifier
+  [info] - HistoryTests: not applicable with invalid modifier
+  [info] - HistoryTests: not append invalid modifier
+  [info] - HistoryTests: not contain invalid modifier after appending
+  [info] - HistoryTests: not finds valid modifier after appending by modifierId
+  [info] Run completed in 10 minutes, 4 seconds.
+  [info] Total number of tests run: 835
+  [info] Tests: succeeded 835, failed 0, canceled 0, ignored 2, pending 0
+  [info] All tests passed.
+
+3. The cold start every run began from
+--------------------------------------
+The published release on nodes 1, 2 and 3, node 1 mining alone, stopped when blocks 513 and
+514 existed so that the difficulty of 513 to 640 was already in the chain:
+  started 2026-12-15 12:51:57 UTC
+  wallet init on node 1: HTTP 200
+  node 1 stopped at 13:00:12 UTC
+  nodes 2 and 3 at heights 513 and 513
+  java processes left: 0
+Each run copied the three directories, started nodes 1, 2 and 3 one at a time, unlocked node
+1's wallet, started nodes 5 and 6 with nothing and gave each a wallet. Nodes 1, 5 and 6 mine.
+Nodes 2 and 3 ran the published release in every run.
+
+4. The published release on all five nodes
+------------------------------------------
+  miners (nodes 1, 5, 6): modulus-node-0.2.0-testnet.1.jar  sha256 35435ec1ac981537
+  others (nodes 2, 3):    modulus-node-0.2.0-testnet.1.jar  sha256 35435ec1ac981537
+  library:                sha256 75feb68314c9cb3d
+  scorex.network.deliveryTimeout: default
+  started 2026-12-15 14:24:39 UTC
+  wallet unlock on node 1: HTTP 200, at height 514
+  wallet init on port 9066: HTTP 200
+  wallet init on port 9067: HTTP 200
+  miners added at 14:25:01 UTC, node 1 at height 515
+  measured at 15:02:42 UTC, node 1 at height 643
+  load average: 3.80 3.69 3.62; java processes: 5
+  stopped at 15:02:48 UTC
+
+  From the nodes' APIs, heights 531 to 640 (110 heights), node 1's chain as the best chain
+    full height of nodes 1, 2, 3, 5, 6 when read: 643, 643, 643, 644, 647
+    nodes whose block at height 640 is node 1's: 5 of 5
+    heights with more than one block: 53 of 110 (48%); with two: 44, with three or more: 9
+    blocks off the best chain: 62 (36% of the 172 blocks made); built on the best chain's block below: 33, on another: 29; headers not served: 1
+    best chain by miner: node 1 8, node 5 40, node 6 62
+    off the chain by miner: node 1 23, node 5 25, node 6 14
+    first best-chain block of each miner in the range: node 1 at 533, node 5 at 532, node 6 at 531
+    seconds per block by the headers' timestamps: 17.93 (from 14:28:48 to 15:01:41 UTC)
+    difficulty: 19911 for 110 heights
+    gap between best-chain blocks, seconds: median 14.2, 90th percentile 34.4, longest 66.9
+  
+  From the nodes' logs, between node 1 appending block 530 (14:29:27) and block 640 (15:02:21): 1974 s
+  node 1 (mining)
+    a peer's header became its best header, and the full block came: 96 times; within 0.5 s: 37, 0.5 to 2 s: 1, 2 to 9 s: 3, 9 to 11 s: 20, 11 to 19 s: 3, 19 to 21 s: 18, later: 14; 2 s or more: 58 (60%); median 10.01 s, longest 100.2 s; never: 0
+    'has not delivered network object ... on time': 730; 'Rescheduling request': 730
+    reorganisations: 17; removing 1 block: 9, 2: 3, 3: 3, 4 or more: 2; the deepest removed 4
+    'is marked as invalid' or 'Error while applying full block': 0
+    miner: 'Found solution, sending it for validation' 555 times; blocks completed 31; batches of 1000 nonces that found nothing 1823 (924 nonces a second)
+    miner: solutions sent with no new nonce tried in between, as runs: of length 1: 10, 2: 9, 3 to 5: 12, 6 to 10: 10, longer: 23; the longest 49
+    miner: generator ended on None.get 493 times, on MatchError 0; solutions refused as fitting no candidate 0, as 'Block already solved' 31, as 'Invalid block mined' 0, otherwise 0
+    ERROR lines: 524 (493 x a.actor.OneForOneStrategy - None.get
+  , 31 x o.e.m.ErgoMiningThread - Accepting solution or preparing candidate did not succeed
+  )
+  node 2
+    a peer's header became its best header, and the full block came: 110 times; within 0.5 s: 39, 0.5 to 2 s: 0, 2 to 9 s: 4, 9 to 11 s: 25, 11 to 19 s: 5, 19 to 21 s: 18, later: 19; 2 s or more: 71 (65%); median 10.02 s, longest 60.1 s; never: 0
+    'has not delivered network object ... on time': 981; 'Rescheduling request': 981
+    reorganisations: 15; removing 1 block: 8, 2: 3, 3: 3, 4 or more: 1; the deepest removed 4
+    'is marked as invalid' or 'Error while applying full block': 0
+    ERROR lines: 0
+  node 3
+    a peer's header became its best header, and the full block came: 110 times; within 0.5 s: 31, 0.5 to 2 s: 1, 2 to 9 s: 6, 9 to 11 s: 30, 11 to 19 s: 1, 19 to 21 s: 24, later: 17; 2 s or more: 78 (71%); median 10.03 s, longest 70.1 s; never: 0
+    'has not delivered network object ... on time': 975; 'Rescheduling request': 975
+    reorganisations: 17; removing 1 block: 11, 2: 3, 3: 2, 4 or more: 1; the deepest removed 4
+    'is marked as invalid' or 'Error while applying full block': 0
+    ERROR lines: 0
+  node 5 (mining)
+    a peer's header became its best header, and the full block came: 53 times; within 0.5 s: 35, 0.5 to 2 s: 1, 2 to 9 s: 0, 9 to 11 s: 9, 11 to 19 s: 0, 19 to 21 s: 4, later: 4; 2 s or more: 17 (32%); median 0.03 s, longest 30.1 s; never: 0
+    'has not delivered network object ... on time': 204; 'Rescheduling request': 204
+    reorganisations: 15; removing 1 block: 8, 2: 2, 3: 1, 4 or more: 4; the deepest removed 6
+    'is marked as invalid' or 'Error while applying full block': 0
+    miner: 'Found solution, sending it for validation' 406 times; blocks completed 66; batches of 1000 nonces that found nothing 1940 (983 nonces a second)
+    miner: solutions sent with no new nonce tried in between, as runs: of length 1: 13, 2: 13, 3 to 5: 19, 6 to 10: 25, longer: 7; the longest 25
+    miner: generator ended on None.get 308 times, on MatchError 0; solutions refused as fitting no candidate 0, as 'Block already solved' 32, as 'Invalid block mined' 0, otherwise 0
+    ERROR lines: 340 (308 x a.actor.OneForOneStrategy - None.get
+  , 32 x o.e.m.ErgoMiningThread - Accepting solution or preparing candidate did not succeed
+  )
+  node 6 (mining)
+    a peer's header became its best header, and the full block came: 45 times; within 0.5 s: 24, 0.5 to 2 s: 0, 2 to 9 s: 0, 9 to 11 s: 10, 11 to 19 s: 0, 19 to 21 s: 5, later: 6; 2 s or more: 21 (47%); median 0.08 s, longest 60.2 s; never: 0
+    'has not delivered network object ... on time': 194; 'Rescheduling request': 194
+    reorganisations: 12; removing 1 block: 9, 2: 1, 3: 2, 4 or more: 0; the deepest removed 3
+    'is marked as invalid' or 'Error while applying full block': 0
+    miner: 'Found solution, sending it for validation' 385 times; blocks completed 78; batches of 1000 nonces that found nothing 1986 (1006 nonces a second)
+    miner: solutions sent with no new nonce tried in between, as runs: of length 1: 12, 2: 22, 3 to 5: 35, 6 to 10: 17, longer: 5; the longest 13
+    miner: generator ended on None.get 284 times, on MatchError 0; solutions refused as fitting no candidate 0, as 'Block already solved' 23, as 'Invalid block mined' 0, otherwise 0
+    ERROR lines: 307 (284 x a.actor.OneForOneStrategy - None.get
+  , 23 x o.e.m.ErgoMiningThread - Accepting solution or preparing candidate did not succeed
+  )
+
+  node 2: best-chain blocks 111; from the miner completing a block to this node holding it: median 20.050 s, 10th percentile 0.038, 90th 40.086, longest 80.17; within 0.1 s: 22, within 0.5 s: 25
+  node 3: best-chain blocks 111; from the miner completing a block to this node holding it: median 20.048 s, 10th percentile 0.068, 90th 40.092, longest 70.14; within 0.1 s: 12, within 0.5 s: 14
+
+5. The branch on the three miners
+---------------------------------
+  miners (nodes 1, 5, 6): modulus-node-0.2.0-testnet.1-14-81852e0c-SNAPSHOT.jar  sha256 9fe2c8290138eb26
+  others (nodes 2, 3):    modulus-node-0.2.0-testnet.1.jar  sha256 35435ec1ac981537
+  library:                sha256 75feb68314c9cb3d
+  scorex.network.deliveryTimeout: default
+  started 2026-12-15 13:00:44 UTC
+  wallet unlock on node 1: HTTP 200, at height 514
+  wallet init on port 9066: HTTP 200
+  wallet init on port 9067: HTTP 200
+  miners added at 13:01:06 UTC, node 1 at height 514
+  measured at 13:23:21 UTC, node 1 at height 641
+  load average: 3.20 3.33 3.01; java processes: 5
+  stopped at 13:23:26 UTC
+
+  From the nodes' APIs, heights 531 to 640 (110 heights), node 1's chain as the best chain
+    full height of nodes 1, 2, 3, 5, 6 when read: 641, 639, 640, 642, 642
+    nodes whose block at height 640 is node 1's: 5 of 5
+    heights with more than one block: 74 of 110 (67%); with two: 50, with three or more: 24
+    blocks off the best chain: 98 (47% of the 208 blocks made); built on the best chain's block below: 39, on another: 59; headers not served: 1
+    best chain by miner: node 1 37, node 5 22, node 6 51
+    off the chain by miner: node 1 35, node 5 43, node 6 20
+    first best-chain block of each miner in the range: node 1 at 540, node 5 at 531, node 6 at 545
+    seconds per block by the headers' timestamps: 10.24 (from 13:03:55 to 13:22:42 UTC)
+    difficulty: 19911 for 110 heights
+    gap between best-chain blocks, seconds: median 6.9, 90th percentile 22.3, longest 41.4
+  
+  From the nodes' logs, between node 1 appending block 530 (13:04:11) and block 640 (13:23:08): 1138 s
+  node 1 (mining)
+    a peer's header became its best header, and the full block came: 62 times; within 0.5 s: 21, 0.5 to 2 s: 2, 2 to 9 s: 5, 9 to 11 s: 14, 11 to 19 s: 2, 19 to 21 s: 9, later: 9; 2 s or more: 39 (63%); median 9.88 s, longest 57.5 s; never: 0
+    'has not delivered network object ... on time': 721; 'Rescheduling request': 721
+    reorganisations: 17; removing 1 block: 8, 2: 3, 3: 0, 4 or more: 6; the deepest removed 6
+    'is marked as invalid' or 'Error while applying full block': 0
+    miner: 'Found solution, sending it for validation' 72 times; blocks completed 72; batches of 1000 nonces that found nothing 1400 (1231 nonces a second)
+    miner: solutions sent with no new nonce tried in between, as runs: of length 1: 66, 2: 3, 3 to 5: 0, 6 to 10: 0, longer: 0; the longest 2
+    miner: generator ended on None.get 0 times, on MatchError 0; solutions refused as fitting no candidate 0, as 'Block already solved' 0, as 'Invalid block mined' 0, otherwise 0
+    ERROR lines: 0
+  node 2
+    a peer's header became its best header, and the full block came: 109 times; within 0.5 s: 30, 0.5 to 2 s: 4, 2 to 9 s: 13, 9 to 11 s: 27, 11 to 19 s: 4, 19 to 21 s: 16, later: 15; 2 s or more: 75 (69%); median 10.01 s, longest 50.1 s; never: 1
+    'has not delivered network object ... on time': 1246; 'Rescheduling request': 1246
+    reorganisations: 19; removing 1 block: 9, 2: 5, 3: 0, 4 or more: 5; the deepest removed 6
+    'is marked as invalid' or 'Error while applying full block': 0
+    ERROR lines: 0
+  node 3
+    a peer's header became its best header, and the full block came: 110 times; within 0.5 s: 28, 0.5 to 2 s: 3, 2 to 9 s: 4, 9 to 11 s: 33, 11 to 19 s: 4, 19 to 21 s: 20, later: 18; 2 s or more: 79 (72%); median 10.03 s, longest 40.1 s; never: 0
+    'has not delivered network object ... on time': 1142; 'Rescheduling request': 1142
+    reorganisations: 28; removing 1 block: 14, 2: 9, 3: 2, 4 or more: 3; the deepest removed 6
+    'is marked as invalid' or 'Error while applying full block': 0
+    ERROR lines: 0
+  node 5 (mining)
+    a peer's header became its best header, and the full block came: 65 times; within 0.5 s: 36, 0.5 to 2 s: 0, 2 to 9 s: 2, 9 to 11 s: 12, 11 to 19 s: 1, 19 to 21 s: 10, later: 4; 2 s or more: 29 (45%); median 0.07 s, longest 30.1 s; never: 0
+    'has not delivered network object ... on time': 338; 'Rescheduling request': 338
+    reorganisations: 22; removing 1 block: 9, 2: 6, 3: 2, 4 or more: 5; the deepest removed 11
+    'is marked as invalid' or 'Error while applying full block': 0
+    miner: 'Found solution, sending it for validation' 67 times; blocks completed 65; batches of 1000 nonces that found nothing 1409 (1239 nonces a second)
+    miner: solutions sent with no new nonce tried in between, as runs: of length 1: 62, 2: 1, 3 to 5: 1, 6 to 10: 0, longer: 0; the longest 3
+    miner: generator ended on None.get 0 times, on MatchError 0; solutions refused as fitting no candidate 2, as 'Block already solved' 0, as 'Invalid block mined' 0, otherwise 0
+    ERROR lines: 2 (2 x o.e.m.ErgoMiningThread - Accepting solution or preparing candidate did not succeed
+  )
+  node 6 (mining)
+    a peer's header became its best header, and the full block came: 54 times; within 0.5 s: 30, 0.5 to 2 s: 2, 2 to 9 s: 2, 9 to 11 s: 8, 11 to 19 s: 1, 19 to 21 s: 8, later: 3; 2 s or more: 22 (41%); median 0.05 s, longest 30.1 s; never: 0
+    'has not delivered network object ... on time': 280; 'Rescheduling request': 280
+    reorganisations: 14; removing 1 block: 5, 2: 8, 3: 1, 4 or more: 0; the deepest removed 3
+    'is marked as invalid' or 'Error while applying full block': 0
+    miner: 'Found solution, sending it for validation' 73 times; blocks completed 71; batches of 1000 nonces that found nothing 1406 (1236 nonces a second)
+    miner: solutions sent with no new nonce tried in between, as runs: of length 1: 71, 2: 1, 3 to 5: 0, 6 to 10: 0, longer: 0; the longest 2
+    miner: generator ended on None.get 0 times, on MatchError 0; solutions refused as fitting no candidate 2, as 'Block already solved' 0, as 'Invalid block mined' 0, otherwise 0
+    ERROR lines: 2 (2 x o.e.m.ErgoMiningThread - Accepting solution or preparing candidate did not succeed
+  )
+
+  node 2: best-chain blocks 110; from the miner completing a block to this node holding it: median 20.054 s, 10th percentile 2.130, 90th 40.071, longest 67.19; within 0.1 s: 10, within 0.5 s: 10
+  node 3: best-chain blocks 111; from the miner completing a block to this node holding it: median 20.050 s, 10th percentile 0.038, 90th 40.083, longest 70.15; within 0.1 s: 15, within 0.5 s: 16
+
+6. The branch on the three miners, and scorex.network.deliveryTimeout = 2s in all five configs
+----------------------------------------------------------------------------------------------
+  miners (nodes 1, 5, 6): modulus-node-0.2.0-testnet.1-14-81852e0c-SNAPSHOT.jar  sha256 9fe2c8290138eb26
+  others (nodes 2, 3):    modulus-node-0.2.0-testnet.1.jar  sha256 35435ec1ac981537
+  library:                sha256 75feb68314c9cb3d
+  scorex.network.deliveryTimeout: 2s
+  started 2026-12-15 13:52:22 UTC
+  wallet unlock on node 1: HTTP 200, at height 514
+  wallet init on port 9066: HTTP 200
+  wallet init on port 9067: HTTP 200
+  miners added at 13:52:45 UTC, node 1 at height 514
+  measured at 14:09:00 UTC, node 1 at height 643
+  load average: 3.25 3.24 2.28; java processes: 5
+  stopped at 14:09:04 UTC
+
+  From the nodes' APIs, heights 531 to 640 (110 heights), node 1's chain as the best chain
+    full height of nodes 1, 2, 3, 5, 6 when read: 643, 643, 643, 643, 643
+    nodes whose block at height 640 is node 1's: 5 of 5
+    heights with more than one block: 23 of 110 (21%); with two: 22, with three or more: 1
+    blocks off the best chain: 24 (18% of the 134 blocks made); built on the best chain's block below: 22, on another: 2; headers not served: 0
+    best chain by miner: node 1 35, node 5 38, node 6 37
+    off the chain by miner: node 1 10, node 5 4, node 6 10
+    first best-chain block of each miner in the range: node 1 at 537, node 5 at 531, node 6 at 532
+    seconds per block by the headers' timestamps: 7.50 (from 13:54:59 to 14:08:44 UTC)
+    difficulty: 19911 for 110 heights
+    gap between best-chain blocks, seconds: median 5.8, 90th percentile 16.9, longest 29.3
+  
+  From the nodes' logs, between node 1 appending block 530 (13:55:03) and block 640 (14:08:50): 826 s
+  node 1 (mining)
+    a peer's header became its best header, and the full block came: 73 times; within 0.5 s: 34, 0.5 to 2 s: 1, 2 to 9 s: 37, 9 to 11 s: 0, 11 to 19 s: 1, 19 to 21 s: 0, later: 0; 2 s or more: 38 (52%); median 2.01 s, longest 12.1 s; never: 0
+    'has not delivered network object ... on time': 709; 'Rescheduling request': 708
+    reorganisations: 9; removing 1 block: 8, 2: 1, 3: 0, 4 or more: 0; the deepest removed 2
+    'is marked as invalid' or 'Error while applying full block': 0
+    miner: 'Found solution, sending it for validation' 49 times; blocks completed 45; batches of 1000 nonces that found nothing 940 (1138 nonces a second)
+    miner: solutions sent with no new nonce tried in between, as runs: of length 1: 47, 2: 1, 3 to 5: 0, 6 to 10: 0, longer: 0; the longest 2
+    miner: generator ended on None.get 0 times, on MatchError 0; solutions refused as fitting no candidate 4, as 'Block already solved' 0, as 'Invalid block mined' 0, otherwise 0
+    ERROR lines: 6 (4 x o.e.m.ErgoMiningThread - Accepting solution or preparing candidate did not succeed
+  , 1 x o.e.m.CandidateGenerator$ - Failed to produce proofs for transactions, but emission box is found: , 1 x o.e.n.ErgoNodeViewSynchronizer - Exceeded max delivery attempts(100) limit for <id>
+  )
+  node 2
+    a peer's header became its best header, and the full block came: 110 times; within 0.5 s: 32, 0.5 to 2 s: 6, 2 to 9 s: 70, 9 to 11 s: 0, 11 to 19 s: 2, 19 to 21 s: 0, later: 0; 2 s or more: 72 (65%); median 2.03 s, longest 12.1 s; never: 0
+    'has not delivered network object ... on time': 955; 'Rescheduling request': 954
+    reorganisations: 8; removing 1 block: 7, 2: 1, 3: 0, 4 or more: 0; the deepest removed 2
+    'is marked as invalid' or 'Error while applying full block': 0
+    ERROR lines: 1 (1 x o.e.n.ErgoNodeViewSynchronizer - Exceeded max delivery attempts(100) limit for <id>
+  )
+  node 3
+    a peer's header became its best header, and the full block came: 110 times; within 0.5 s: 33, 0.5 to 2 s: 3, 2 to 9 s: 70, 9 to 11 s: 3, 11 to 19 s: 1, 19 to 21 s: 0, later: 0; 2 s or more: 74 (67%); median 2.02 s, longest 16.1 s; never: 0
+    'has not delivered network object ... on time': 876; 'Rescheduling request': 875
+    reorganisations: 5; removing 1 block: 4, 2: 1, 3: 0, 4 or more: 0; the deepest removed 2
+    'is marked as invalid' or 'Error while applying full block': 0
+    ERROR lines: 1 (1 x o.e.n.ErgoNodeViewSynchronizer - Exceeded max delivery attempts(100) limit for <id>
+  )
+  node 5 (mining)
+    a peer's header became its best header, and the full block came: 69 times; within 0.5 s: 51, 0.5 to 2 s: 1, 2 to 9 s: 17, 9 to 11 s: 0, 11 to 19 s: 0, 19 to 21 s: 0, later: 0; 2 s or more: 17 (25%); median 0.02 s, longest 8.1 s; never: 0
+    'has not delivered network object ... on time': 127; 'Rescheduling request': 127
+    reorganisations: 8; removing 1 block: 7, 2: 1, 3: 0, 4 or more: 0; the deepest removed 2
+    'is marked as invalid' or 'Error while applying full block': 0
+    miner: 'Found solution, sending it for validation' 44 times; blocks completed 42; batches of 1000 nonces that found nothing 930 (1126 nonces a second)
+    miner: solutions sent with no new nonce tried in between, as runs: of length 1: 38, 2: 3, 3 to 5: 0, 6 to 10: 0, longer: 0; the longest 2
+    miner: generator ended on None.get 0 times, on MatchError 0; solutions refused as fitting no candidate 2, as 'Block already solved' 0, as 'Invalid block mined' 0, otherwise 0
+    ERROR lines: 2 (2 x o.e.m.ErgoMiningThread - Accepting solution or preparing candidate did not succeed
+  )
+  node 6 (mining)
+    a peer's header became its best header, and the full block came: 69 times; within 0.5 s: 50, 0.5 to 2 s: 3, 2 to 9 s: 16, 9 to 11 s: 0, 11 to 19 s: 0, 19 to 21 s: 0, later: 0; 2 s or more: 16 (23%); median 0.03 s, longest 8.1 s; never: 0
+    'has not delivered network object ... on time': 146; 'Rescheduling request': 146
+    reorganisations: 10; removing 1 block: 8, 2: 2, 3: 0, 4 or more: 0; the deepest removed 2
+    'is marked as invalid' or 'Error while applying full block': 0
+    miner: 'Found solution, sending it for validation' 47 times; blocks completed 47; batches of 1000 nonces that found nothing 945 (1144 nonces a second)
+    miner: solutions sent with no new nonce tried in between, as runs: of length 1: 45, 2: 1, 3 to 5: 0, 6 to 10: 0, longer: 0; the longest 2
+    miner: generator ended on None.get 0 times, on MatchError 0; solutions refused as fitting no candidate 0, as 'Block already solved' 0, as 'Invalid block mined' 0, otherwise 0
+    ERROR lines: 1 (1 x o.e.m.CandidateGenerator$ - Failed to produce proofs for transactions, but emission box is found: )
+
+  node 2: best-chain blocks 111; from the miner completing a block to this node holding it: median 4.044 s, 10th percentile 0.035, 90th 6.077, longest 14.13; within 0.1 s: 28, within 0.5 s: 28
+  node 3: best-chain blocks 111; from the miner completing a block to this node holding it: median 4.041 s, 10th percentile 0.046, 90th 6.074, longest 15.67; within 0.1 s: 24, within 0.5 s: 26
+
+7. The experiment's jar on the three miners
+-------------------------------------------
+  miners (nodes 1, 5, 6): modulus-node-0.2.0-testnet.1-14-81852e0c-20261215-1410-SNAPSHOT.jar  sha256 8bc4277f87b7d926
+  others (nodes 2, 3):    modulus-node-0.2.0-testnet.1.jar  sha256 35435ec1ac981537
+  library:                sha256 75feb68314c9cb3d
+  scorex.network.deliveryTimeout: default
+  started 2026-12-15 14:11:55 UTC
+  wallet unlock on node 1: HTTP 200, at height 514
+  wallet init on port 9066: HTTP 200
+  wallet init on port 9067: HTTP 200
+  miners added at 14:12:17 UTC, node 1 at height 515
+  measured at 14:24:01 UTC, node 1 at height 643
+  load average: 3.37 3.44 3.02; java processes: 5
+  stopped at 14:24:06 UTC
+
+  From the nodes' APIs, heights 531 to 640 (110 heights), node 1's chain as the best chain
+    full height of nodes 1, 2, 3, 5, 6 when read: 645, 645, 645, 645, 645
+    nodes whose block at height 640 is node 1's: 5 of 5
+    heights with more than one block: 1 of 110 (1%); with two: 1, with three or more: 0
+    blocks off the best chain: 1 (1% of the 111 blocks made); built on the best chain's block below: 1, on another: 0; headers not served: 0
+    best chain by miner: node 1 38, node 5 25, node 6 47
+    off the chain by miner: node 5 1
+    first best-chain block of each miner in the range: node 1 at 531, node 5 at 533, node 6 at 532
+    seconds per block by the headers' timestamps: 5.35 (from 14:13:46 to 14:23:34 UTC)
+    difficulty: 19911 for 110 heights
+    gap between best-chain blocks, seconds: median 3.7, 90th percentile 12.7, longest 32.9
+  
+  From the nodes' logs, between node 1 appending block 530 (14:13:48) and block 640 (14:23:36): 589 s
+  node 1 (mining)
+    a peer's header became its best header, and the full block came: 72 times; within 0.5 s: 72, 0.5 to 2 s: 0, 2 to 9 s: 0, 9 to 11 s: 0, 11 to 19 s: 0, 19 to 21 s: 0, later: 0; 2 s or more: 0 (0%); median 0.02 s, longest 0.1 s; never: 0
+    'has not delivered network object ... on time': 0; 'Rescheduling request': 0
+    reorganisations: 1; removing 1 block: 1, 2: 0, 3: 0, 4 or more: 0; the deepest removed 1
+    'is marked as invalid' or 'Error while applying full block': 0
+    miner: 'Found solution, sending it for validation' 40 times; blocks completed 38; batches of 1000 nonces that found nothing 670 (1138 nonces a second)
+    miner: solutions sent with no new nonce tried in between, as runs: of length 1: 34, 2: 3, 3 to 5: 0, 6 to 10: 0, longer: 0; the longest 2
+    miner: generator ended on None.get 0 times, on MatchError 0; solutions refused as fitting no candidate 2, as 'Block already solved' 0, as 'Invalid block mined' 0, otherwise 0
+    ERROR lines: 2 (2 x o.e.m.ErgoMiningThread - Accepting solution or preparing candidate did not succeed
+  )
+  node 2
+    a peer's header became its best header, and the full block came: 110 times; within 0.5 s: 110, 0.5 to 2 s: 0, 2 to 9 s: 0, 9 to 11 s: 0, 11 to 19 s: 0, 19 to 21 s: 0, later: 0; 2 s or more: 0 (0%); median 0.02 s, longest 0.0 s; never: 0
+    'has not delivered network object ... on time': 0; 'Rescheduling request': 0
+    reorganisations: 1; removing 1 block: 1, 2: 0, 3: 0, 4 or more: 0; the deepest removed 1
+    'is marked as invalid' or 'Error while applying full block': 0
+    ERROR lines: 0
+  node 3
+    a peer's header became its best header, and the full block came: 110 times; within 0.5 s: 110, 0.5 to 2 s: 0, 2 to 9 s: 0, 9 to 11 s: 0, 11 to 19 s: 0, 19 to 21 s: 0, later: 0; 2 s or more: 0 (0%); median 0.02 s, longest 0.1 s; never: 0
+    'has not delivered network object ... on time': 0; 'Rescheduling request': 0
+    reorganisations: 1; removing 1 block: 1, 2: 0, 3: 0, 4 or more: 0; the deepest removed 1
+    'is marked as invalid' or 'Error while applying full block': 0
+    ERROR lines: 0
+  node 5 (mining)
+    a peer's header became its best header, and the full block came: 84 times; within 0.5 s: 84, 0.5 to 2 s: 0, 2 to 9 s: 0, 9 to 11 s: 0, 11 to 19 s: 0, 19 to 21 s: 0, later: 0; 2 s or more: 0 (0%); median 0.01 s, longest 0.1 s; never: 0
+    'has not delivered network object ... on time': 0; 'Rescheduling request': 0
+    reorganisations: 1; removing 1 block: 1, 2: 0, 3: 0, 4 or more: 0; the deepest removed 1
+    'is marked as invalid' or 'Error while applying full block': 0
+    miner: 'Found solution, sending it for validation' 28 times; blocks completed 26; batches of 1000 nonces that found nothing 677 (1150 nonces a second)
+    miner: solutions sent with no new nonce tried in between, as runs: of length 1: 24, 2: 2, 3 to 5: 0, 6 to 10: 0, longer: 0; the longest 2
+    miner: generator ended on None.get 0 times, on MatchError 0; solutions refused as fitting no candidate 2, as 'Block already solved' 0, as 'Invalid block mined' 0, otherwise 0
+    ERROR lines: 2 (2 x o.e.m.ErgoMiningThread - Accepting solution or preparing candidate did not succeed
+  )
+  node 6 (mining)
+    a peer's header became its best header, and the full block came: 63 times; within 0.5 s: 63, 0.5 to 2 s: 0, 2 to 9 s: 0, 9 to 11 s: 0, 11 to 19 s: 0, 19 to 21 s: 0, later: 0; 2 s or more: 0 (0%); median 0.01 s, longest 0.1 s; never: 0
+    'has not delivered network object ... on time': 0; 'Rescheduling request': 0
+    reorganisations: 0; removing 1 block: 0, 2: 0, 3: 0, 4 or more: 0; the deepest removed 0
+    'is marked as invalid' or 'Error while applying full block': 0
+    miner: 'Found solution, sending it for validation' 50 times; blocks completed 47; batches of 1000 nonces that found nothing 658 (1118 nonces a second)
+    miner: solutions sent with no new nonce tried in between, as runs: of length 1: 44, 2: 3, 3 to 5: 0, 6 to 10: 0, longer: 0; the longest 2
+    miner: generator ended on None.get 0 times, on MatchError 0; solutions refused as fitting no candidate 3, as 'Block already solved' 0, as 'Invalid block mined' 0, otherwise 0
+    ERROR lines: 3 (3 x o.e.m.ErgoMiningThread - Accepting solution or preparing candidate did not succeed
+  )
+
+  node 2: best-chain blocks 111; from the miner completing a block to this node holding it: median 0.051 s, 10th percentile 0.034, 90th 0.121, longest 2.60; within 0.1 s: 95, within 0.5 s: 110
+  node 3: best-chain blocks 111; from the miner completing a block to this node holding it: median 0.049 s, 10th percentile 0.032, 90th 0.071, longest 0.13; within 0.1 s: 108, within 0.5 s: 111
+
+8. One late block, from the log of the earlier rehearsal of the release
+-----------------------------------------------------------------------
+docs/testnet-run.md 9.9, node 3, block 611 mined by node 1 (node 1's log: 'New block
+98d164ea... w. nonce 5069' at 10:29:46.904, 'Full block ... appended' at 10:29:46.923):
+  10:29:46.919 INFO  o.e.n.ErgoNodeViewSynchronizer - Got 1 modifiers of type 101 from /127.0.0.1:9031
+  10:29:46.921 INFO  o.e.n.h.ErgoHistory$$anon$1 - New best header 98d164eac0d35db024920f9f73cb621057c2d1cce3b786fecd7d4e40103ba58b with score 2132980. New height 611, old height 610
+  10:29:46.926 INFO  o.e.n.ErgoNodeViewSynchronizer - Got 1 modifiers of type 102 from /127.0.0.1:9031
+  10:29:46.930 INFO  o.e.n.ErgoNodeViewSynchronizer - Got 1 modifiers of type 101 from /127.0.0.1:9031
+  10:29:56.930 INFO  o.e.n.ErgoNodeViewSynchronizer - Peer /127.0.0.1:9031 has not delivered network object 104 : 70cf26bc9851101e2ddbace9731ff98968e378b7f3370eb7ac272b5204996481 on time
+  10:29:56.930 INFO  o.e.n.ErgoNodeViewSynchronizer - Rescheduling request for 70cf26bc9851101e2ddbace9731ff98968e378b7f3370eb7ac272b5204996481 , new peer /127.0.0.1:9031
+  10:29:56.930 INFO  o.e.n.ErgoNodeViewSynchronizer - Peer /127.0.0.1:9031 has not delivered network object 108 : fee61f2aef3da31f30a58a2f092b8e0b7546f660cb668f829581d569aac13db8 on time
+  10:29:56.930 INFO  o.e.n.ErgoNodeViewSynchronizer - Rescheduling request for fee61f2aef3da31f30a58a2f092b8e0b7546f660cb668f829581d569aac13db8 , new peer /127.0.0.1:9031
+  10:29:56.936 INFO  o.e.n.ErgoNodeViewSynchronizer - Got 1 modifiers of type 104 from /127.0.0.1:9031
+  10:29:56.945 INFO  o.e.n.ErgoNodeViewSynchronizer - Got 1 modifiers of type 108 from /127.0.0.1:9031
+  10:29:56.950 INFO  o.e.n.h.ErgoHistory$$anon$1 - Full block 98d164eac0d35db024920f9f73cb621057c2d1cce3b786fecd7d4e40103ba58b appended, going to apply 1 modifiers. New best block is 98d164eac0d35db0249
+
+The same measure as in sections 4 to 7 for that rehearsal, from its logs: from nodes 1 and 5
+completing a block to nodes 3 and 4 holding it (node 6's log of that time was overwritten):
+  three nodes mining, from 10:09 on, node 3: 348 blocks; median 10.055 s, 10th percentile 0.051, 90th 41.127, longest 157.6; within 0.5 s: 67
+  three nodes mining, from 10:09 on, node 4: 350 blocks; median 10.055 s, 10th percentile 0.068, 90th 40.425, longest 157.1; within 0.5 s: 54
+  node 1 mining alone, 10:03:00 to 10:08:50, node 3: 82 blocks; median 10.028 s, 10th percentile 2.840, 90th 10.050, longest 12.7; within 0.5 s: 8
+  node 1 mining alone, 10:03:00 to 10:08:50, node 4: 82 blocks; median 10.025 s, 10th percentile 0.016, 90th 11.610, longest 52.7; within 0.5 s: 14
+
+9. Two nodes started in the same instant
+----------------------------------------
+The first attempt at the second of these runs started nodes 5 and 6 together. Node 6:
+  12:44:53.655 INFO  [main] o.e.s.ErgoSettingsReader$ - Running in testnet network mode
+  12:44:54.825 INFO  [main] org.ergoplatform.ErgoApp$ - Modulus predicate verifier zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e matches chainSettings.predicateVerifierId.
+  12:44:55.706 INFO  [ref-critical-dispatcher-6] o.e.n.state.ErgoState$ - Genesis UTXO state generated with hex digest 396c9b7fadbc4e2f96ab3a86bdef133f82617bca22481e3231d4d8f40e53d8b402
+Node 5, from the same jar and a config that differs in its directory and ports:
+  12:44:53.625 INFO  [main] o.e.s.ErgoSettingsReader$ - Running in testnet network mode
+  12:44:54.894 WARN  [main] org.ergoplatform.ErgoApp$ - chainSettings.predicateVerifierId is unset, so every Modulus predicate spend will be rejected.
+  12:44:55.983 INFO  [ref-critical-dispatcher-7] o.e.n.state.ErgoState$ - Genesis UTXO state generated with hex digest cb63aa99a3060f341781d8662b58bf18b9ad258db4fe88d09f8f71cb668cad4502
+Node 1, each time node 5 dialled it:
+  12:45:00.747 INFO  [tor.default-dispatcher-16] s.c.n.PeerConnectionHandler - Enforced to abort communication with: ConnectionId(remote=/127.0.0.1:36988, local=/127.0.0.1:9031, direction=Incoming)
+  12:45:00.747 INFO  [tor.default-dispatcher-12] o.e.n.peer.PeerManager - /192.0.2.2:9035 removed from peers database
+That run was stopped and thrown away, as was one more whose cold start had been stopped
+before block 513, which let the pause before the restart into the difficulty of 513 to 640.

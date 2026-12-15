@@ -302,6 +302,8 @@ it is code that does not exist; it is decisions and operations.
    reach for `internalMinersCount`**: three threads produced 76 candidate
    generator crashes for 3 blocks against one thread's 0 crashes and 10 blocks,
    because Ergo's internal miner races itself. `docs/testnet-run.md` 8.2 and 8.2a.
+   The crash is mended on branch `claude/internal-miner` (item 11). The setting
+   still buys nothing: every thread of a node searches the same nonces `[S]`.
 5. ~~**Cost calibration under load.**~~ **Measured** `[E]`. Two things were
    wanted: whether block validation is parallel, and what a full block of
    predicate spends actually costs.
@@ -471,6 +473,20 @@ it is code that does not exist; it is decisions and operations.
     which is a change to production code and a release of its own, and
     changes no rule of the chain, so nodes with and without it share one.
 
+    **The owner had the two places fixed** `[E]`, on branch
+    `claude/internal-miner`: `DIVERGENCE.md` rows 84 and 85, and row 86 for a
+    third fault the new tests turned up, a generator that could not start on a
+    chain of exactly one block. Each has tests that fail on the code as it was.
+    On a chain of three miners every solution was sent once, and no generator
+    ended (`docs/testnet-run.md` 9.10). The branch is not merged, and the
+    release `v0.2.0-testnet.1` does not have it.
+
+    **And the paragraph before last gave the wrong cause for the ragged
+    chain** `[E]`. The miner's fault was why solutions were sent again and why
+    the generator failed. It was not why blocks competed: that is item 13, and
+    with the miner mended and nothing else changed there were more competing
+    blocks, 74 of 110 heights.
+
 12. ~~**A crafted proof stops any node that verifies it**~~ **Fixed in the
     testnet's library, 2026-12-14** `[E]`. The owner chose the fix in the
     backend. `Modulus-zkFOL/zinc-plus` at `ad21f9e` is `55bf115` with three
@@ -488,6 +504,40 @@ it is code that does not exist; it is decisions and operations.
     Merkle leaf count to the codeword's length, which was not studied for
     soundness. The guard against crafted statements is in the library since
     zkFOL `05801cf` (6.2).
+
+13. **A mined block is announced before it is stored, and its body often
+    comes 10 seconds late** `[E]` `[S]`. Found while item 11 was being fixed,
+    and it is what makes the competing blocks of items 10 and 11. A node sends
+    the announcement of a block it has mined, header and sections, before its
+    own node view has written them (`NewBlockMined`, upstream's `82d7f87`, in
+    the fork base). A peer asks at once, gets the sections the miner holds by
+    then, and asks for the others again only after
+    `scorex.network.deliveryTimeout`, 10 seconds, on a chain whose blocks are
+    10 seconds apart. On one machine, from a miner completing a block to
+    another node holding it took a median of 20 seconds with the miner mended,
+    and 10 seconds in the rehearsal of the release even while one node mined
+    alone (`docs/testnet-run.md` 9.10).
+
+    Two things were tried on a chain of three miners, and neither is in the
+    tree. `scorex.network.deliveryTimeout = 2s` in each node's own file, which
+    needs no new jar: heights with more than one block fell from 74 of 110 to
+    23, and the median from 20 seconds to 4. And a jar in which a mined block
+    is announced once it is applied, as it was before `82d7f87`: 1 height of
+    110 with a second block, a median of 0.05 seconds, and the same miners at
+    the same difficulty made a block every 5.35 seconds where they had made one
+    every 10.24. Upstream's unreleased `v6.0.9` mends it a third way, by
+    having the synchronizer answer for a mined block from a copy until history
+    has it.
+
+    One machine is the worst case, since a peer's request reaches the miner
+    before the miner's own disk does; between machines it should be met less
+    often `[A]`, and that was not measured.
+
+    What a person decides: leave it, with one mining node at the start, which
+    makes no competing blocks and leaves the other nodes about 10 seconds
+    behind; or put the config line in every operator's file, which is no code
+    and no release; or have the synchronizer changed, in one of the two ways,
+    which is production network code and a release, and no rule of the chain.
 
 Closed since this list was written: a real predicate spend is confirmed in a
 Modulus testnet block, with a tampered proof and an empty proof both refused
