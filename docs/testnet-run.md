@@ -1362,3 +1362,40 @@ Not run on these files: more than one machine; the contract runs of 9.9 (four
 source files differ between the releases, in the miner and the block
 announcement, and none of them is contract code); a node on OpenJDK 21; crafted
 proofs; a restart.
+
+### 9.13 The proof request mended, rehearsed `[E]`
+
+2026-12-15, 17:21 to 17:27 UTC, on the machine of 9.12. The jar of branch
+`claude/mempool-proof-delivery` at `7313609`
+(`modulus-node-0.2.0-testnet.2-1-73136099-SNAPSHOT.jar`, sha256
+`7061b463bfe1a4c6f46c0862e96f19bac5d22a86c3de53d2160593ad6cf16a70`), which is
+the node of 9.12 with `DIVERGENCE.md` row 89, and the same verifier library.
+The outputs are in `docs/devnet-evidence/testnet-proof-request-rehearsal.txt`.
+
+Nodes 1, 2, 3, 5 and 6 were started on the data directories 9.12 had left at
+height 741, and the three miners' wallets were unlocked. They were mining again
+15 seconds later. That is also a restart, and a newer jar continuing what the
+first build wrote, neither of which 9.12 had.
+
+Two version 2 spends followed, each of a new box, with the same `hop(64)`
+proof. For each, a tampered proof and an absent proof were refused with HTTP
+400 and the real one was mined. The nodes were then left to mine for three
+minutes.
+
+| | 9.12, first build | this jar |
+|---|---|---|
+| `has not delivered network object 3`, each node | 13, 12, 12, 12, 12 in two minutes, and going on | 0 in the four minutes to the end |
+| times node 1 was sent the proof | 15 | 0 |
+| times each other node was sent the proof | 13 | 1, at the first spend |
+| proofs sent for the second spend | not run | none: every node held it |
+
+Node 1 took both spends from its API and never asked for the proof. The second
+transaction entered the pools of nodes 2 and 3 as the first had, with no line
+of failure, on the proof they had kept from the first. No node logged `Spam
+attempt`, `is marked as invalid` or `Error while applying full block`. The only
+`ERROR` lines were two of the mining thread's line for a refused solution, on
+node 5. At the end the five nodes were at height 772 on the same block.
+
+Not run: a proof that does not come, and a proof that comes late. Both are in
+`MempoolProofDeliverySpec` and in no rehearsal. A version 5 contract spend
+takes the same path as a version 2 spend `[S]` and was not run here.

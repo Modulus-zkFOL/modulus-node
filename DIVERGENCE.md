@@ -1268,3 +1268,58 @@ seconds, so a request that goes unanswered for another reason still waits that
 long. Three miners were not run on blocks that carry predicate spends, where
 the miner's own application of a block, and so its announcement, takes longer.
 A block received from a peer is announced on `RemoteBlockApplied`, as it was.
+
+## Mempool proof delivery notes (2026-12-15)
+
+Row 89. Found by the rehearsal of the second release's first build
+(`docs/testnet-run.md` 9.12, `docs/outstanding-actions.md` item 14), and
+present since row 47 gave a proof beside a transaction a network object of its
+own.
+
+What was wrong `[S]`, with the logs of two rehearsals behind it `[E]`:
+`proofsFromRemote` kept a delivered proof and left its request open in the
+delivery tracker. `CheckDelivery` then treated it as a block section that had
+not come: it logged `has not delivered network object 3` and asked again. The
+count that ends a block section's retries is only raised when no network
+object at all has arrived since the request, and here the proof itself arrived
+each time, so the count stayed where it was. One node of the first release's
+rehearsal asked for one proof 283 times in 47 minutes. And the first request
+of all was often for a proof the node held: the `Inv` branch looked in
+`stagedProofs`, and a proof that had come with its transaction was in the pool.
+
+What changed, all in `ErgoNodeViewSynchronizer`:
+
+- `proofsFromRemote` closes the request, whether the proof was usable or not.
+- `CheckDelivery` forgets a mempool proof that did not come, as it forgets a
+  transaction, and penalizes nobody.
+- The `Inv` branch does not ask for a proof that is staged or already asked
+  for, and `announceProofs` stages the proofs of a transaction the pool takes.
+- `processSpam` drops a mempool proof nobody asked for and penalizes nobody.
+  Before the change no delivered proof could be one, since no request ever
+  closed. After it, a proof that comes later than `deliveryTimeout` is one, and
+  a slow peer is not a spammer.
+
+`[E]` `MempoolProofDeliverySpec`, 6 properties: on the code as it was 1 passes
+and 5 fail, and with the change all pass. `ErgoNodeViewSynchronizerSpecification`,
+26 of 26. The node suite on the branch: 841 passed, 0 failed, 2 ignored.
+
+`[E]` Rehearsed on the chain of 9.12 with the branch's jar
+(`docs/testnet-run.md` 9.13): two version 2 spends with the same proof, then
+three minutes of watching. No node asked twice. The four nodes that did not
+hold the proof were sent it once, the node that took the spends from its API
+was never sent it, and the second spend moved no proof at all.
+
+Seen while reading, and not changed `[S]`:
+
+- A transaction that is parsed before its proof has arrived goes to the pool
+  without it and fails there, and its sender is penalized as misbehaving. The
+  announcing node sends the proof's `Inv` first to make that unlikely. Not
+  exercised.
+- A proof that did not come is no longer asked for from another peer. It is
+  asked for again when another peer announces it, which every peer that takes
+  the transaction does. Before the change it was asked for again without end.
+- To answer a request for a proof, `modifiersReq` hashes every proof in the
+  pool.
+- A staged proof is kept until 50 newer ones, or `evictStagedProofs`'s byte
+  ceiling, push it out, also after its transaction is mined. That is what let
+  the second spend above find its proof on every node.

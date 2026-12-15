@@ -292,6 +292,14 @@ and may not create releases, as with `v0.2.0-testnet.1`. Publishing is the
 owner's, and so is the decision whether this release goes out as built or
 waits for item 14. The release text is `docs/release-notes-v0.2.0-testnet.2.md`.
 
+**Not the build to publish** `[E]`, 2026-12-15. The owner chose to have item
+14 mended first. It is, on branch `claude/mempool-proof-delivery`
+(`DIVERGENCE.md` row 89, `docs/testnet-run.md` 9.13), and the release is to be
+built again from the commit that carries it, under the same name: no tag of
+this name was pushed and nothing was published. The checksums above are the
+first build's and will not be the release's, and the release text will be
+written again for the new build.
+
 ## Running one
 
 `docs/testnet-run.md`. Section 1 is the four things every operator must have
@@ -316,8 +324,10 @@ Four things that are not code, and two that are:
    other nodes late. Both are mended in `v0.2.0-testnet.2`
    (`docs/outstanding-actions.md` items 11 and 13), which is built and
    rehearsed and not published. Every measurement of it was one machine.
-6. **A proof beside a transaction is asked for again without end.** Both
-   releases do it after a version 2 or version 5 spend. It costs traffic and
-   log lines and breaks no rule (`docs/outstanding-actions.md` item 14).
+6. **A proof beside a transaction is asked for again without end.** The
+   published release and the second release's first build do it after a
+   version 2 or version 5 spend. It costs traffic and log lines and breaks no
+   rule. It is mended on a branch, and the second release is to be built again
+   with it (`docs/outstanding-actions.md` item 14).
 
 `docs/outstanding-actions.md` section 1b is the live version of this list.

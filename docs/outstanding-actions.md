@@ -594,6 +594,18 @@ it is code that does not exist; it is decisions and operations.
     code and a release, and no rule of the chain. Whether `v0.2.0-testnet.2`
     waits for it is the owner's decision.
 
+    **The owner had it mended before publishing** `[E]`, on branch
+    `claude/mempool-proof-delivery`: `DIVERGENCE.md` row 89. A delivered proof
+    closes its request, one that does not come is forgotten as a transaction
+    is, a node stages the proofs of a transaction its pool takes and does not
+    ask for a proof it holds or has asked for, and a proof nobody asked for is
+    dropped without a penalty. Six tests, five of which fail on the code as it
+    was. With the branch's jar on the chain of 9.12, two version 2 spends and
+    three minutes of watching: no node logged the line, the four nodes without
+    the proof were sent it once, and the second spend, with the same proof,
+    moved none (`docs/testnet-run.md` 9.13). Neither built release has it. The
+    second release is to be built again from the commit that does.
+
 15. **The proofs are not zero knowledge, and this tree said they were** `[S]`.
     The README opened with "a zkFOL zero knowledge proof". zkFOL's own
     documentation of its prover says otherwise (`lib/zkfol/zinc_plus.ex` at
