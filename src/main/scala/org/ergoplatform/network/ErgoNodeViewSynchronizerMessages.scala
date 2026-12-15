@@ -118,8 +118,7 @@ object ErgoNodeViewSynchronizerMessages {
 
     /**
       * Signal sent when a locally mined full block is applied to state.
-      * The block was already broadcast via NewBlockMined, so no additional
-      * inv broadcast is needed.
+      * Modulus: this is when the block is announced to our peers.
       */
     case class LocalBlockApplied(header: Header, txIds: Seq[ModifierId]) extends FullBlockApplied
 
@@ -132,8 +131,8 @@ object ErgoNodeViewSynchronizerMessages {
     /**
       * Signal sent by CandidateGenerator when a new block is mined locally.
       * Unlike FullBlockApplied, this is sent immediately upon mining, before
-      * the block is applied by NodeViewHolder. This allows fast propagation
-      * of newly mined blocks to peers.
+      * the block is applied by NodeViewHolder. Modulus: nothing is announced on it,
+      * the block not being stored yet. See LocalBlockApplied.
       *
       * @param header - header of the newly mined block
       */
