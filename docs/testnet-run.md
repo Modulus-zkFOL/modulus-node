@@ -16,7 +16,7 @@ on any of these four are running two chains.
 |---|---|---|
 | network config | `src/main/resources/testnet.conf`, compiled into the jar | selected by the `--testnet` flag, **not** by `networkType` in your own file |
 | genesis state digest | `396c9b7fadbc4e2f96ab3a86bdef133f82617bca22481e3231d4d8f40e53d8b402` | derived from the genesis boxes; printed at startup |
-| verifier | `zkfol-native:zkfol-statement-v2/zinc-plus-55bf115` | the zkFOL library reports it; the config names it; the node checks |
+| verifier | `zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e` | the zkFOL library reports it; the config names it; the node checks |
 | network magic | `[77, 79, 84, 50]`, ASCII `MOT2` | `testnet.conf`; a peer with another value is dropped at the handshake |
 
 **This is the testnet's second chain.** The first named the verifier
@@ -35,10 +35,37 @@ A node whose registered verifier does not match `chain.predicateVerifierId`
 refuses every predicate spend rather than substituting its own answer. That is
 deliberate: a node that guesses is a node that can split the chain.
 
-## 2. Build
+## 2. Get the node and the verifier, or build them
 
-Java 8 and a Rust toolchain. The Rust compiler version is pinned inside the zkFOL
-tree by `native/zkfol_zinc_plus/rust-toolchain.toml`; do not override it.
+**The release.** `v0.2.0-testnet.1` on the repository's releases page carries
+the two files a node of the second chain runs, with their checksums and a
+manifest of what built them:
+
+```sh
+sha256sum -c SHA256SUMS
+# modulus-node-0.2.0-testnet.1.jar: OK
+# libzkfol_zinc_plus.so: OK
+```
+
+The four files as GitHub serves them were downloaded again on 2026-12-15, they
+are byte for byte the files built from the tag, and a chain was run on them
+(9.9) `[E]`. The node needs a Java runtime: Java 8 is what it is built and
+tested with, and one node of 9.9 ran on Java 21 `[E]`.
+
+The library is for Linux on x86_64 and asks for glibc 2.34 or newer `[E]`, the
+highest symbol version in it; by their published versions that is Ubuntu 22.04,
+Debian 12 or RHEL 9 and later. It is built for the plain x86_64 instruction
+set: the only wider code in it is BLAKE3's three AVX routines, which BLAKE3
+picks at run time `[E]`. Where it cannot be loaded, the node says
+`No zkFOL library ...` at startup (section 5) and refuses every predicate
+spend, and the way out is to build the library on that system, below. With the
+two files in hand, go to section 3.
+
+**Building them yourself** needs Java 8, sbt and a Rust toolchain. The Rust
+compiler version is pinned inside the zkFOL tree by
+`native/zkfol_zinc_plus/rust-toolchain.toml`; do not override it. The zkFOL
+commit of the release is `c3df89abb745c3e08652a45d16c76c9062b18cde`, and the
+node's is the tag.
 
 ```sh
 # 1. the verifier. Needs a zkFOL checkout; prints the id and the SHA-256.
@@ -55,7 +82,7 @@ prints three lines that belong in your notes:
 ```
 library    : .../native/libzkfol_zinc_plus.so
 sha256     : <64 hex>
-id         : zkfol-native:zkfol-statement-v2/zinc-plus-55bf115
+id         : zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e
 ```
 
 If the id differs from the table in section 1, your library is not this network's
@@ -96,6 +123,17 @@ real deployment across machines, set `declaredAddress` to your reachable address
 and put the other operators in `knownPeers`.
 
 **Change the API key.** The template ships `blake2b256("hello")`, which is public.
+The node holds the hash and not the key: put the Blake2b-256 of a key of your own
+in `scorex.restApi.apiKeyHash`, and send the key itself in the `api_key` header.
+
+```sh
+python3 -c "import hashlib, sys; print(hashlib.blake2b(sys.argv[1].encode(), digest_size=32).hexdigest())" '<your key>'
+```
+
+For `hello` that prints the template's value, `324dcf02...72cf`, and so does the
+node's own `/utils/hash/blake2b` `[E]`. The scripts under `testnet/` send `hello`
+unless `API_KEY` is set. The template binds the API to `127.0.0.1`; a config of
+your own that leaves `restApi.bindAddress` out binds it to every interface.
 
 ## 4. Bootstrapping: there are no seed nodes
 
@@ -110,6 +148,40 @@ scorex.network.knownPeers = ["1.2.3.4:9023", "5.6.7.8:9023"]
 Once the network has a stable node, its address can go into `testnet.conf` and be
 released as a seed. Until then, a node with no peers and no `offlineGeneration`
 sits at height 0 and looks broken. It is not; it has nobody to talk to.
+
+**One node starts the chain, and only one** `[E]`. `offlineGeneration = true`
+lets a node mine with nobody to hear it, which the first node needs and no
+other node does. Two nodes that each began a chain that way do not come
+together: started apart from the release's files, they were at blocks 401 and
+384 of two chains when one was told of the other, and four minutes later at 458
+and 418 of the same two, each counting the other as its peer (section 12 of the
+evidence file of 9.9). Neither log holds an error. The node with more work
+logs `Extension is empty while comparison is younger` for as long as it lasts,
+86 times in those four minutes: a node answers a peer from a header the two
+share, and two chains with different first blocks share none `[S]`.
+
+So one operator starts the first node with `offlineGeneration = true`, and
+every other node, mining or not, starts with it `false` and with a node of the
+chain among its `knownPeers`. The two extra mining nodes of each rehearsal were
+started that way and mined on the one chain `[E]`. A node that began a chain of
+its own is brought back by stopping it, deleting its `.ergo` directory and
+starting it with the setting off.
+
+To tell, compare `genesisBlockId` in `/info`: it is the id of the node's block
+1, and every node of one chain reports the same one `[E]`. The genesis state
+digest of section 1 cannot tell, since it is the same before any block exists.
+So the id of the first block is worth publishing to every operator as soon as
+the first node has mined it.
+
+**How many nodes mine** `[E]`. A chain with one mining node wastes none of its
+work: as the only miner, node 1 of 9.9 sent 513 solutions for 513 blocks. With
+three nodes mining, most solutions were thrown away by a fault of Ergo's
+internal miner, 162 of 379 heights held more than one block, a node went 68
+blocks without making one, and nodes reorganised up to 14 blocks deep (9.9).
+It stayed one chain and every transaction sent was mined. So mining beside
+others works and is not smooth: an operator who does should expect stretches
+with no block of their own and a log full of `None.get`, and nobody should
+read much into a few confirmations.
 
 ## 5. Start, and check the three lines that matter
 
@@ -166,6 +238,17 @@ To mine, the wallet must exist and be unlocked:
 curl -sS -X POST http://127.0.0.1:9062/wallet/init \
   -H "Content-Type: application/json" -H "api_key: hello" \
   -d '{"pass":"<yours>","mnemonicPass":""}'
+```
+
+The answer is the wallet's mnemonic, once: keep it, and keep it out of any log.
+After every restart the wallet is locked again, and a mining node does not mine
+until it is unlocked `[E]` (9.9): its log says `Miner can't load secret key from
+wallet: Wallet is locked` every four seconds until then.
+
+```sh
+curl -sS -X POST http://127.0.0.1:9062/wallet/unlock \
+  -H "Content-Type: application/json" -H "api_key: hello" \
+  -d '{"pass":"<yours>"}'
 ```
 
 Stop with `bash testnet/stop-nodes.sh /home/user/testnet`, which kills by pid file
@@ -329,6 +412,11 @@ are the interpreter it builds and the proofs section, and on a chain with no
 predicate spends the header bytes it emits are byte-identical to upstream's. Use
 an external miner to go wider; `internalMinersCount` stays at 1.
 
+One thread on each of several nodes meets the same fault, since a peer's block
+replaces a candidate as a second thread's does, and 9.9 has where the late
+solutions come from: the mining thread sends each solution once for every
+candidate it was handed since its last one.
+
 ### 8.3 The predicate address at prefix 48
 
 ```
@@ -467,6 +555,10 @@ keep the chain and carry both verifier libraries on every node.
 Nothing in this section restarted a network. What was run is a rehearsal: one
 machine, every node a process on loopback (9.3).
 
+Since 2026-12-15 the second chain's node and verifier are release
+`v0.2.0-testnet.1`, cut from `main` at `ff5767e` (`docs/release.md`), and 9.9
+is the rehearsal of the files as published.
+
 ### 9.1 What changed, and what did not
 
 | | First chain | Second chain | `DIVERGENCE.md` |
@@ -530,7 +622,9 @@ proofs and its node stays up (6.3, and 9.8 here). What 6.3 leaves open, the
 work a crafted proof's bytes can ask for among it, is there for whoever decides
 when this network opens to everyone.
 
-1. Build the verifier from the pinned zkFOL commit, and check the id.
+1. Take the verifier of release `v0.2.0-testnet.1`, `libzkfol_zinc_plus.so`,
+   and check it against the release's `SHA256SUMS` (section 2). Or build it
+   from the pinned zkFOL commit, and check the id.
 
    ```sh
    bin/build-verifier.sh /path/to/zkFOL      # a checkout of c3df89a
@@ -540,9 +634,11 @@ when this network opens to everyone.
    cargo fetches the backend from `Modulus-zkFOL/zinc-plus`. While that
    repository is private, cargo needs credentials that can read it, for
    instance `CARGO_NET_GIT_FETCH_WITH_CLI=true` and a git credential helper
-   with access to the organization's repositories.
+   with access to the organization's repositories. A library of your own build
+   has another checksum than the published one and the same id (section 2).
 
-2. Build the node from this branch, or take the release cut from it.
+2. Take the node of the same release, `modulus-node-0.2.0-testnet.1.jar`, and
+   check it the same way. Or build it from the tag `v0.2.0-testnet.1`.
 
    ```sh
    . ./env8.sh
@@ -750,11 +846,13 @@ with several miners comes with this noise in the miners' logs.
   Making that chain is 720 blocks of mining before its first spend.
 - A contract box on this configuration, as 9.3 to 9.5 ran it. It had no
   contract height. 9.7 is the configuration with one, and it has them.
-- A reorganisation deeper than competing blocks at one height.
+- A reorganisation deeper than competing blocks at one height. 9.9 has them
+  since, up to 14 blocks deep.
 - A fix for the candidate generator's fault, or for the second half of the
   race (9.5). The first half is fixed by row 78, now on `main`, and that fix
   was not run on a chain of several miners: the race came once in 70
-  minutes, and a rehearsal that does not meet it shows nothing.
+  minutes, and a rehearsal that does not meet it shows nothing. 9.9 is that
+  run, and says what it does and does not show.
 
 ### 9.7 The configuration with a contract height, rehearsed `[E]`
 
@@ -848,3 +946,110 @@ genesis digest `396c9b7f...b402` with the library of `c3df89a`. With the library
 of `05801cf` it printed `predicateVerifierId is ...-ad21f9e but this node
 registered {...-55bf115}, so every Modulus predicate spend will be` refused.
 Both are in the same evidence file.
+
+### 9.9 The release as published, rehearsed `[E]`
+
+2026-12-15, 09:59:02 to 11:50:14 UTC, on the machine of 9.3. Nothing before
+this had run the release itself as a chain. 9.7 ran the jar of `b196e41` with
+the library of zkFOL `38cca7b`, and 9.8 and the contract runs of
+`docs/contracts-devnet-run.md` section 18 ran the new library on a devnet. The
+release is `main` at `ff5767e`, which has rows 78 and 79 together.
+
+The jar and the library are the files the GitHub release serves: downloaded
+through its API, checked against its `SHA256SUMS`, and byte for byte the files
+`bin/build-release.sh` wrote. The scripts are the tag's. The statement and the
+proof of 9.4 were written again by `testnet/hop-spend.exs` in a checkout of
+zkFOL `c3df89a`, and came out byte for byte as `38cca7b` wrote them. The log
+lines and every run's output are in
+`docs/devnet-evidence/testnet-release-rehearsal.txt`.
+
+Node 1 mined from genesis and held the wallet every run paid from. Nodes 2 and
+3 validated, node 3 under a 12 GB address-space cap. Node 4 validated on
+OpenJDK 21, where every other node ran OpenJDK 8. Nodes 5 and 6 joined as
+miners at block 513. Node 9 ran the same jar with the library of zkFOL
+`05801cf`, the one this chain named before row 79. Node 7 was started with
+nothing at the end.
+
+| What ran | What it did |
+|---|---|
+| Seven nodes of the release | Each registered `zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e`, logged that it matches `chainSettings.predicateVerifierId`, and generated the genesis digest `396c9b7f...b402`. The chain reached block 892, and at the last reading all seven were at 892 on one best block. No log holds a block marked invalid. |
+| The node on OpenJDK 21 | It took the chain from block 1 to block 892, every spend below among it, with no `ERROR` line. |
+| The node with the older library | At startup: `predicateVerifierId is ...-ad21f9e but this node registered {...-55bf115}, so every Modulus predicate spend will be rejected`. It followed the chain for 732 blocks and refused block 733, the first that spends a predicate box. It was still at 732 at the end. |
+| The wallet paid itself 1 ERG, and then again | The second payment's three inputs held two of the first payment's outputs under the wallet's key, and it was mined in block 727. |
+| `testnet/spend.sh`, `testnet/spend-v2.sh`, and `spend.sh` with `VERSION=1` | As in 9.4, for each of the three: a tampered proof refused at `(false,21627)`, an empty one at `(false,10000)`, the real one mined, in blocks 733, 738 and 743. Block 738 carries a proofs section of 46506 bytes that its header commits to. |
+| `devnet/signed-e2e.sh` | 27 checks, 27 as expected. |
+| `devnet/ownership-e2e.sh` | 29 checks, 29 as expected. |
+| `devnet/escrow-e2e.sh` | 76 checks, 76 as expected: settlements in blocks 790, 792, 795 and 798, and the buyer's box taken back in block 822, the timeout being 820. |
+| Three crafted proofs against one more box at the `hop(64)` commitment, sent to node 3 and then to node 1, the miner: a Merkle leaf count of `2^63 + 1`, and a variable count and a group count of `2^32 - 1` | HTTP 400 each of the six times, within 0.13 s, "Scripts of all transaction inputs should pass verification". Both nodes stayed up and the box stayed unspent. The honest proof, sent to node 3, was mined in block 827. |
+| A node with an empty directory, started with node 1 at 827 | At 827 after 57 seconds. It held the three proofs sections the chain had by then, of blocks 738, 754 and 798. |
+| Node 2 stopped and started again on its directory | With the chain again 9 seconds after it was started, 4 blocks on. |
+| Node 6, a mining node, stopped and started again | It logged `Miner can't load secret key from wallet: Wallet is locked` every four seconds and mined none of the next 21 blocks. After `/wallet/unlock` it mined 10 of the next 20. A mining node that is restarted does not mine until its wallet is unlocked. |
+
+Difficulty from the cold start, from node 1:
+
+| height | difficulty | seconds per block | mining nodes |
+|---|---|---|---|
+| 1 to 256 | 1 | 0.22 | 1 |
+| 257 to 384 | 45 | 0.22 | 1 |
+| 385 to 512 | 4047 | 3.46 | 1 |
+| 513 to 640 | 16252 | 13.22 | 3 |
+| 641 to 768 | 18118 | 15.97 | 3 |
+| 769 to 892 | 17338 | 19.21 | 3 |
+
+Block 721 came 59 minutes 4 seconds after block 1. The machine was also
+building the jar, running the two nodes of section 4's experiment, proving for
+the contract runs and answering the scripts that read it, so the pace is this
+machine under that load and says nothing of three machines. At the end a node
+held 390 to 1265 MB of resident memory under `-Xmx2G` and 11 to 18 MB of data.
+
+**Row 78 on a chain of several miners.** 9.6 had this as not run. Three nodes
+mined for 101 minutes, 162 of the 379 heights from 513 hold more than one
+block, and the nodes that ran throughout reorganised 43 to 48 times each, 5 or
+6 blocks deep at the deepest and 14 on node 5. The verdict of 9.5's race,
+`... <config.keepVersions>. None`, is in no log, the synchronizer marked no
+modifier invalid on any node, and all seven ended on one block. The race came
+once in 70 minutes before the fix, so a run without it is weak evidence about
+the race. What the run does show is the changed rule on a chain with more
+competing headers than any before it, refusing none.
+
+**Three miners make far more competing blocks than two rehearsals suggested**
+`[E]`, and why `[S]`. In the rehearsal of 9.7, read back from its data, 37 of
+396 heights hold more than one block, and one key mined 357 of blocks 519 to
+908: two of its three mining nodes had all but stopped making blocks by block
+579. Here the three mined 147, 117 and 114 of blocks 514 to 891, in bursts: in
+stretches of 20 blocks one node often made nearly all, and node 6 made none of
+blocks 764 to 831. 202 blocks ended off the best chain, 85 of them built on
+another such block.
+
+The cause is in Ergo's internal miner, unchanged in this tree.
+`ErgoMiningThread` sends itself one more `MineCmd` each time a candidate
+replaces the one it is working on, and withdraws none. A solution ends only the
+`MineCmd` that found it, so each of the others finds the same solution again
+and sends it again. A copy that arrives after the block is applied meets a
+generator with a new candidate and no previous one, and that is the
+`cachedPreviousCandidate.get` on `None` of 8.2a. A peer's block replaces a
+candidate as a second thread's did there. Node 1 as the only miner sent 513
+solutions for 513 blocks and its generator never failed. As one of three it
+sent 1113 for 204 blocks, in runs of up to 22 with no new nonce tried in
+between, and its generator failed 822 times; node 5's numbers are 1327, 186
+and 1039.
+
+It is a waste of work and a ragged chain, and not a fault of validity: every
+node took every block of the best chain and every spend above was mined. A
+chain with one mining node does not meet it. A fix would be two small changes
+to mining code that is the node's own business and no rule of the chain; it is
+not made here.
+
+**One script's check failed, and the node had not.** `testnet/spend-v2.sh`
+printed `block : not found` for its spend, which was in block 738 with its
+proofs section. The script walked down from the height `/info` gave and the
+block was one above, as it would be if `/info` trailed the UTXO set the box had
+just left `[A]`. The script now starts two heights higher and looks at every
+block of a height. Run again at the end, it found its spend in block 891.
+
+**Two first miners.** Section 4 has what two nodes that each start a chain do,
+run beside this rehearsal from the same two files.
+
+Not run: more than one machine; a Docker image; a JDK other than 8 and 21; the
+library on another distribution; an external miner; a fix for the internal
+miner.

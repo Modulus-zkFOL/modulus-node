@@ -132,12 +132,22 @@ import sys,json
 try: print(json.load(sys.stdin).get('blockId',''))
 except Exception: print('')")
 if [ -z "$BLOCKID" ]; then
-  # no indexer: walk back a few heights for the transaction
+  # No indexer: walk back a few heights for the transaction. The walk starts above
+  # the height /info gives. Started at that height it missed the block once, on a
+  # chain with three miners (docs/testnet-run.md 9.9): the block was one above, as
+  # it would be if /info trailed the UTXO set the box had just left. Every block
+  # at a height is looked at, the best chain's first, since miners can make more
+  # than one.
   TOP=$(curl -sS -m 10 $API/info | python3 -c "import sys,json;print(json.load(sys.stdin)['fullHeight'])")
-  for h in $(seq "$TOP" -1 $((TOP - 10))); do
-    ID=$(curl -sS -m 10 "$API/blocks/at/$h" | python3 -c "import sys,json;print((json.load(sys.stdin) or [''])[0])")
-    [ -n "$ID" ] || continue
-    if curl -sS -m 20 "$API/blocks/$ID" | grep -q "$SPENDID"; then BLOCKID=$ID; break; fi
+  for h in $(seq $((TOP + 2)) -1 $((TOP - 10))); do
+    for ID in $(curl -sS -m 10 "$API/blocks/at/$h" 2>/dev/null | python3 -c "
+import sys,json
+try:
+  ids = json.load(sys.stdin)
+  print(' '.join(ids) if isinstance(ids, list) else '')
+except Exception: print('')"); do
+      if curl -sS -m 20 "$API/blocks/$ID" 2>/dev/null | grep -q "$SPENDID"; then BLOCKID=$ID; break 2; fi
+    done
   done
 fi
 echo "block      : ${BLOCKID:-not found}"

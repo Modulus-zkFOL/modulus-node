@@ -49,9 +49,15 @@ named `-SNAPSHOT` should not reach anyone.
 
 **The node jar** is Scala 2.12.20 on JDK 8. Its checksum identifies the file you
 were handed, so check it against the one published beside the artefact rather
-than against a build of your own. Whether it is byte reproducible is unmeasured:
-two builds here agreed, but they had identical compiled inputs, which is weak
-evidence and not a claim.
+than against a build of your own. Whether it is byte reproducible was unmeasured
+for the first release: two builds here agreed, but they had identical compiled
+inputs, which is weak evidence and not a claim. For `v0.2.0-testnet.1` it was
+measured once `[E]`: a fresh clone of the tag from GitHub, built with
+`sbt -batch "++2.12.20" assembly` on 2026-12-15, a day after the release and in
+another directory of the machine that built it (OpenJDK 1.8.0_514, sbt 1.11.1),
+gave the published jar byte for byte, sha256 `35435ec1...2daf8`. No other
+machine or JDK was tried. So a build of your own that matches is evidence the
+jar is the tag's, and one that differs is not evidence of anything yet.
 
 **The verifier library** is not byte reproducible, and that is measured: two
 builds of the same commit, same toolchain, same lockfile, differ in `.strtab` and
@@ -203,6 +209,17 @@ Sonatype, `release-binaries.yml` downloads release assets named `ergo*`, and
 `docker-publish.yml` pushes the image `ergoplatform/ergo`. All three report
 `disabled_manually`, `ci.yml` stays active, and no workflow ran on the release
 `[E]`. Enabling one again is a button in the Actions tab.
+
+**Rehearsed as published** `[E]`, 2026-12-15. The four files were downloaded
+back from the release and are byte for byte the files built above. Seven nodes
+ran the jar and the library as a chain from genesis on the testnet's
+configuration for 111 minutes: three mining, one on OpenJDK 21, one started
+with nothing at the end. The wallet's payments, predicate spends in each of the
+three ways a proof travels, the signed, ownership and escrow contract runs (27,
+29 and 76 checks, every one as expected), three crafted proofs refused with the
+nodes left standing, and two nodes restarted are in `docs/testnet-run.md` 9.9,
+with what the run found about several nodes mining at once. It was one
+machine. No network has run this release.
 
 ## Running one
 
