@@ -16,7 +16,7 @@ on any of these four are running two chains.
 |---|---|---|
 | network config | `src/main/resources/testnet.conf`, compiled into the jar | selected by the `--testnet` flag, **not** by `networkType` in your own file |
 | genesis state digest | `396c9b7fadbc4e2f96ab3a86bdef133f82617bca22481e3231d4d8f40e53d8b402` | derived from the genesis boxes; printed at startup |
-| verifier | `zkfol-native:zkfol-statement-v2/zinc-plus-55bf115` | the zkFOL library reports it; the config names it; the node checks |
+| verifier | `zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e` | the zkFOL library reports it; the config names it; the node checks |
 | network magic | `[77, 79, 84, 50]`, ASCII `MOT2` | `testnet.conf`; a peer with another value is dropped at the handshake |
 
 **This is the testnet's second chain.** The first named the verifier
@@ -35,10 +35,37 @@ A node whose registered verifier does not match `chain.predicateVerifierId`
 refuses every predicate spend rather than substituting its own answer. That is
 deliberate: a node that guesses is a node that can split the chain.
 
-## 2. Build
+## 2. Get the node and the verifier, or build them
 
-Java 8 and a Rust toolchain. The Rust compiler version is pinned inside the zkFOL
-tree by `native/zkfol_zinc_plus/rust-toolchain.toml`; do not override it.
+**The release.** `v0.2.0-testnet.1` on the repository's releases page carries
+the two files a node of the second chain runs, with their checksums and a
+manifest of what built them:
+
+```sh
+sha256sum -c SHA256SUMS
+# modulus-node-0.2.0-testnet.1.jar: OK
+# libzkfol_zinc_plus.so: OK
+```
+
+The four files as GitHub serves them were downloaded again on 2026-12-15, they
+are byte for byte the files built from the tag, and a chain was run on them
+(9.9) `[E]`. The node needs a Java runtime: Java 8 is what it is built and
+tested with, and one node of 9.9 ran on Java 21 `[E]`.
+
+The library is for Linux on x86_64 and asks for glibc 2.34 or newer `[E]`, the
+highest symbol version in it; by their published versions that is Ubuntu 22.04,
+Debian 12 or RHEL 9 and later. It is built for the plain x86_64 instruction
+set: the only wider code in it is BLAKE3's three AVX routines, which BLAKE3
+picks at run time `[E]`. Where it cannot be loaded, the node says
+`No zkFOL library ...` at startup (section 5) and refuses every predicate
+spend, and the way out is to build the library on that system, below. With the
+two files in hand, go to section 3.
+
+**Building them yourself** needs Java 8, sbt and a Rust toolchain. The Rust
+compiler version is pinned inside the zkFOL tree by
+`native/zkfol_zinc_plus/rust-toolchain.toml`; do not override it. The zkFOL
+commit of the release is `c3df89abb745c3e08652a45d16c76c9062b18cde`, and the
+node's is the tag.
 
 ```sh
 # 1. the verifier. Needs a zkFOL checkout; prints the id and the SHA-256.
@@ -55,7 +82,7 @@ prints three lines that belong in your notes:
 ```
 library    : .../native/libzkfol_zinc_plus.so
 sha256     : <64 hex>
-id         : zkfol-native:zkfol-statement-v2/zinc-plus-55bf115
+id         : zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e
 ```
 
 If the id differs from the table in section 1, your library is not this network's
@@ -96,6 +123,17 @@ real deployment across machines, set `declaredAddress` to your reachable address
 and put the other operators in `knownPeers`.
 
 **Change the API key.** The template ships `blake2b256("hello")`, which is public.
+The node holds the hash and not the key: put the Blake2b-256 of a key of your own
+in `scorex.restApi.apiKeyHash`, and send the key itself in the `api_key` header.
+
+```sh
+python3 -c "import hashlib, sys; print(hashlib.blake2b(sys.argv[1].encode(), digest_size=32).hexdigest())" '<your key>'
+```
+
+For `hello` that prints the template's value, `324dcf02...72cf`, and so does the
+node's own `/utils/hash/blake2b` `[E]`. The scripts under `testnet/` send `hello`
+unless `API_KEY` is set. The template binds the API to `127.0.0.1`; a config of
+your own that leaves `restApi.bindAddress` out binds it to every interface.
 
 ## 4. Bootstrapping: there are no seed nodes
 
@@ -110,6 +148,40 @@ scorex.network.knownPeers = ["1.2.3.4:9023", "5.6.7.8:9023"]
 Once the network has a stable node, its address can go into `testnet.conf` and be
 released as a seed. Until then, a node with no peers and no `offlineGeneration`
 sits at height 0 and looks broken. It is not; it has nobody to talk to.
+
+**One node starts the chain, and only one** `[E]`. `offlineGeneration = true`
+lets a node mine with nobody to hear it, which the first node needs and no
+other node does. Two nodes that each began a chain that way do not come
+together: started apart from the release's files, they were at blocks 401 and
+384 of two chains when one was told of the other, and four minutes later at 458
+and 418 of the same two, each counting the other as its peer (section 12 of the
+evidence file of 9.9). Neither log holds an error. The node with more work
+logs `Extension is empty while comparison is younger` for as long as it lasts,
+86 times in those four minutes: a node answers a peer from a header the two
+share, and two chains with different first blocks share none `[S]`.
+
+So one operator starts the first node with `offlineGeneration = true`, and
+every other node, mining or not, starts with it `false` and with a node of the
+chain among its `knownPeers`. The two extra mining nodes of each rehearsal were
+started that way and mined on the one chain `[E]`. A node that began a chain of
+its own is brought back by stopping it, deleting its `.ergo` directory and
+starting it with the setting off.
+
+To tell, compare `genesisBlockId` in `/info`: it is the id of the node's block
+1, and every node of one chain reports the same one `[E]`. The genesis state
+digest of section 1 cannot tell, since it is the same before any block exists.
+So the id of the first block is worth publishing to every operator as soon as
+the first node has mined it.
+
+**How many nodes mine** `[E]`. A chain with one mining node wastes none of its
+work: as the only miner, node 1 of 9.9 sent 513 solutions for 513 blocks. With
+three nodes mining, most solutions were thrown away by a fault of Ergo's
+internal miner, 162 of 379 heights held more than one block, a node went 68
+blocks without making one, and nodes reorganised up to 14 blocks deep (9.9).
+It stayed one chain and every transaction sent was mined. So mining beside
+others works and is not smooth: an operator who does should expect stretches
+with no block of their own and a log full of `None.get`, and nobody should
+read much into a few confirmations.
 
 ## 5. Start, and check the three lines that matter
 
@@ -166,6 +238,17 @@ To mine, the wallet must exist and be unlocked:
 curl -sS -X POST http://127.0.0.1:9062/wallet/init \
   -H "Content-Type: application/json" -H "api_key: hello" \
   -d '{"pass":"<yours>","mnemonicPass":""}'
+```
+
+The answer is the wallet's mnemonic, once: keep it, and keep it out of any log.
+After every restart the wallet is locked again, and a mining node does not mine
+until it is unlocked `[E]` (9.9): its log says `Miner can't load secret key from
+wallet: Wallet is locked` every four seconds until then.
+
+```sh
+curl -sS -X POST http://127.0.0.1:9062/wallet/unlock \
+  -H "Content-Type: application/json" -H "api_key: hello" \
+  -d '{"pass":"<yours>"}'
 ```
 
 Stop with `bash testnet/stop-nodes.sh /home/user/testnet`, which kills by pid file
@@ -472,6 +555,10 @@ keep the chain and carry both verifier libraries on every node.
 Nothing in this section restarted a network. What was run is a rehearsal: one
 machine, every node a process on loopback (9.3).
 
+Since 2026-12-15 the second chain's node and verifier are release
+`v0.2.0-testnet.1`, cut from `main` at `ff5767e` (`docs/release.md`), and 9.9
+is the rehearsal of the files as published.
+
 ### 9.1 What changed, and what did not
 
 | | First chain | Second chain | `DIVERGENCE.md` |
@@ -535,7 +622,9 @@ proofs and its node stays up (6.3, and 9.8 here). What 6.3 leaves open, the
 work a crafted proof's bytes can ask for among it, is there for whoever decides
 when this network opens to everyone.
 
-1. Build the verifier from the pinned zkFOL commit, and check the id.
+1. Take the verifier of release `v0.2.0-testnet.1`, `libzkfol_zinc_plus.so`,
+   and check it against the release's `SHA256SUMS` (section 2). Or build it
+   from the pinned zkFOL commit, and check the id.
 
    ```sh
    bin/build-verifier.sh /path/to/zkFOL      # a checkout of c3df89a
@@ -545,9 +634,11 @@ when this network opens to everyone.
    cargo fetches the backend from `Modulus-zkFOL/zinc-plus`. While that
    repository is private, cargo needs credentials that can read it, for
    instance `CARGO_NET_GIT_FETCH_WITH_CLI=true` and a git credential helper
-   with access to the organization's repositories.
+   with access to the organization's repositories. A library of your own build
+   has another checksum than the published one and the same id (section 2).
 
-2. Build the node from this branch, or take the release cut from it.
+2. Take the node of the same release, `modulus-node-0.2.0-testnet.1.jar`, and
+   check it the same way. Or build it from the tag `v0.2.0-testnet.1`.
 
    ```sh
    . ./env8.sh
