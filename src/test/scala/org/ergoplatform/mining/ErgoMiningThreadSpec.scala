@@ -116,11 +116,13 @@ class ErgoMiningThreadSpec extends AnyFlatSpec with Matchers with ErgoTestHelper
     pow.searchMillis = 40
     (1 to 6).foreach(serveAndWait)
 
-    val searchesBefore = pow.searches.size
-    serveAndWait(7)
+    serve(7)
+    // Counted once the candidate is in the mailbox. A search that starts after this is one
+    // whose MineCmd was in the mailbox ahead of the candidate, and the thread holds one.
+    val startedBefore = pow.searches.size
+    eventually(pow.searches.lastOption.map(_.timestamp) shouldBe Some(timestampOf(7)))
     val onTheOldCandidate =
-      pow.searches.drop(searchesBefore).takeWhile(_.timestamp == timestampOf(6))
-    // the one that was already waiting to run when the candidate came, and no more
+      pow.searches.drop(startedBefore).takeWhile(_.timestamp == timestampOf(6))
     onTheOldCandidate.size should be <= 1
   }
 
