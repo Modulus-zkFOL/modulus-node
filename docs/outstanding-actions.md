@@ -280,10 +280,11 @@ it is code that does not exist; it is decisions and operations.
    Ergo's seeds point at a chain with different magic bytes. The first operators
    name each other by hand; once one node is stable and reachable, its address
    belongs in the config and in a release. `docs/testnet-run.md` section 4.
-2. **Publish the verifier.** The library is not in the repository. An operator
-   either builds it with `bin/build-verifier.sh` from the pinned zkFOL commit or
-   receives a published one and checks the sha256. Which zkFOL commit is the
-   pinned one has to be written down somewhere a release points at.
+2. ~~**Publish the verifier.**~~ **Done for `v0.2.0-testnet.1`** `[E]`: the
+   library is an asset of that release beside the jar, with its sha256 in
+   `SHA256SUMS`, and the zkFOL commit it is built from is in `MANIFEST.txt`
+   and the release text. An operator can still build it with
+   `bin/build-verifier.sh` from that commit and compare the id.
 3. **Change the API key.** Every config in this tree ships `blake2b256("hello")`.
 4. **Difficulty from a cold start** `[E]`. `initialDifficultyHex = "01"` with one
    CPU miner overshoots: measured here difficulty went 1, 45, 3687, 11884 across
@@ -372,7 +373,8 @@ it is code that does not exist; it is decisions and operations.
    rows 80 to 83, and CI passed on `ff5767e` twice, run 49386476072
    attempts 1 and 2.
 
-8. **The default branch is `upstream-master`, and should be `main`.** A repository
+8. ~~**The default branch is `upstream-master`, and should be `main`.**~~ **Done**:
+   the owner made `main` the default branch on 2026-12-14 `[E]`. A repository
    setting, so it is yours. Three things follow from it. GitHub runs `schedule`
    triggers only from the default branch, so the container suites cannot be
    nightly and have to be asked for by hand. A workflow file added on `main` is
@@ -396,8 +398,8 @@ it is code that does not exist; it is decisions and operations.
    `claude/public-line` so that a release has a commit to point at (item 2),
    done, as `3c4a2c7` on zkFOL's `main`, with the backend's commit merged into
    the fork's `base` as `d3374b9`, where a build fetches it; cut a release,
-   built and checked as `v0.2.0-testnet.1` at `ff5767e`, and still to be
-   published, which `docs/release.md` describes step by step; and have every
+   done, as `v0.2.0-testnet.1` at `ff5767e`, built and checked here and
+   published by the owner on 2026-12-15 (`docs/release.md`); and have every
    operator start from an empty data directory with the new jar and the new
    library, still to do. The first rehearsal ran without a
    contract height and met what that costs on its second payment `[E]`: a

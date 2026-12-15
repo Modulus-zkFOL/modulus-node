@@ -185,23 +185,24 @@ Genesis UTXO state generated with hex digest
 It logged no errors, and its `/info` reported `appVersion` `0.2.0-testnet.1`
 on network `testnet`.
 
-**Not yet on GitHub.** The session that built it could push branches but not
-tags, which the proxy refused with HTTP 403, and it may not create releases,
-also 403. So the tag and the artefacts exist where they were built, and
-publishing is the owner's:
+**Published** `[E]`, 2026-12-15, by the owner, as a prerelease:
+https://github.com/Modulus-zkFOL/modulus-node/releases/tag/v0.2.0-testnet.1.
+The tag `v0.2.0-testnet.1` is on `ff5767e`. The four files GitHub holds have the
+checksums of the files built above, as GitHub reports them: the jar and the
+library as in the table, `MANIFEST.txt`
+`bc704da9b11e5d6e45ef17693c1272ac90c2a071527a749b7136980cf239b903` and
+`SHA256SUMS` `005e656dd302b57bb520d59e6fbc4ce00af1e30f548e20adc90d6de8eee77563`.
+The release text is `docs/release-notes-v0.2.0-testnet.1.md`, word for word.
 
-1. Disable the three workflows inherited from Ergo that run when a release is
-   published: `release.yml` publishes to Sonatype, `release-binaries.yml`
-   downloads release assets named `ergo*`, and `docker-publish.yml` pushes the
-   image `ergoplatform/ergo`. They were written for Ergo's artefacts and
-   accounts, and none has run on this repository. Done 2026-12-14 through the
-   API, at the owner's word: all three report `disabled_manually`, and `ci.yml`
-   stays active `[E]`. Enabling one again is a button in the Actions tab.
-2. Push the tag `v0.2.0-testnet.1` at `ff5767e`, or let the release form
-   create it on that commit.
-3. Create the release from that tag as a prerelease, with
-   `docs/release-notes-v0.2.0-testnet.1.md` as its text and the four files
-   attached, and publish it.
+The owner published it because the session that built it could not: that
+session could push branches but not tags, which the proxy refused with HTTP 403,
+and it may not create releases, also 403. Before publishing, the three
+workflows inherited from Ergo that run when a release is published were
+disabled through the API, at the owner's word: `release.yml` publishes to
+Sonatype, `release-binaries.yml` downloads release assets named `ergo*`, and
+`docker-publish.yml` pushes the image `ergoplatform/ergo`. All three report
+`disabled_manually`, `ci.yml` stays active, and no workflow ran on the release
+`[E]`. Enabling one again is a button in the Actions tab.
 
 ## Running one
 
@@ -217,8 +218,8 @@ Four things, none of them code:
 1. **Seed nodes.** `knownPeers` is empty on purpose, because Ergo's seeds point at
    a chain with different magic bytes. The first operators name each other by
    hand, and once one node is stable its address belongs in the config.
-2. **A published verifier.** The library is not in the repository. Publish it
-   beside the jar with its checksum, or every operator builds it and compares ids.
+2. **A published verifier.** Done for `v0.2.0-testnet.1`: the library is
+   published beside the jar with its checksum.
 3. **A real API key.** Every config in this tree ships `blake2b256("hello")`.
 4. **A human review.** See above.
 
