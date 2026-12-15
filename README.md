@@ -13,10 +13,11 @@ holds.
 
 ## Where the difference lives
 
-The surgery is deliberately small. Ten new files in one package,
-`org.ergoplatform.modulus`, and about 1,200 lines of production code against a
-tree of 299 Scala files. Seventeen existing files are touched and twenty lines
-are deleted. It is a bypass, not a rewrite.
+The surgery is contained. Measured against `upstream-master` on 2026-12-15, in
+production Scala: 20 new files of 3,250 lines, 19 of them in one package,
+`org.ergoplatform.modulus`, and 38 of upstream's files touched, with 815 lines
+added to them and 116 deleted. No upstream file is deleted, and 58 of the
+tree's 355 files differ from upstream at all. It is a bypass, not a rewrite.
 
 The one file to read first is
 `ergo-core/src/main/scala/org/ergoplatform/modulus/ModulusInterpreter.scala`:
@@ -29,7 +30,11 @@ it is where ErgoScript stops being consulted.
 - **`docs/verifier-boundary.md`** is the contract the proof verifier answers to.
 - **`docs/outstanding-actions.md`** is what is left.
 - **`docs/review-guide.md`** is the five files where a mistake changes whether a
-  spend is valid, and the three mistakes this work has already made.
+  spend is valid, and six mistakes this work has already made.
+- **`docs/contracts-design.md`** is the design of box contracts, and
+  **`docs/contracts-devnet-run.md`** is what was run of them.
+- **`docs/testnet-run.md`** is how to run a testnet node, and
+  **`docs/release.md`** is what the published release is and is not.
 - **`branch upstream-master`** is Ergo at `5528ef56`, untouched, so
   `git diff upstream-master..main` is exactly what Modulus is and nothing else.
 
@@ -57,10 +62,25 @@ full table.
   the cell as a claim lifts it into a public column the verifier reads in the
   clear, and the box commits to spec and claim together.
 
-Past that ceiling, proofs have to travel in the block's own section rather than
-in the input, which is designed (`PredicateProposition` version `0x02`,
-`BlockProofs`, `ProofResolver`) and not wired end to end. Nothing that exists
-today needs it.
+Past that ceiling, a proof travels in the block's own section rather than in
+the input: `PredicateProposition` version `0x02`, where the input carries the
+proof's digest and the block's header commits to the section (`BlockProofs`,
+`ProofResolver`). That works end to end. A spend of that form is in a block of
+the testnet's first chain, and a node started with nothing synced past it
+(`docs/testnet-run.md` 8.7).
+
+## Box contracts
+
+A box can also be locked by a contract: proposition versions `0x04` and `0x05`
+commit to a rule and to a descriptor of the facts the rule reads, and the node
+assembles the statement the proof must open from the spending transaction
+itself, so a rule can depend on the height, on what the transaction pays, and
+on who signed it. Vesting, ownership, signed payments and escrow have run end
+to end on a devnet, refusals included. A chain reads contracts from the height
+it names in `contractsFromHeight` and not before; the testnet's second chain
+names 1. `docs/contracts-design.md` is the design and its decisions,
+`docs/contracts-devnet-run.md` the runs, and `DIVERGENCE.md` rows 62 to 77
+every change it made to the node.
 
 ## The Ergo names in this tree
 
@@ -74,9 +94,16 @@ agent name, the node name and the artifact, say Modulus.
 
 ## Building and running
 
-Ergo's instructions below still apply. For a local multi node network see
-`docs/devnet-run.md`, which also records the two things a modern Docker needs
-that are not discoverable from the errors it gives you.
+To run a node of the testnet, start at `docs/testnet-run.md`: the release
+`v0.2.0-testnet.1` carries the node's jar and the verifier library, and the
+runbook says what every operator must have identical and which three log lines
+tell you a node came up on the right chain. It is a testnet release: not
+audited, not a mainnet, and a chain that can be restarted from genesis
+(`docs/release.md`).
+
+Ergo's instructions below still apply to building. For a local multi node
+network see `docs/devnet-run.md`, which also records the two things a modern
+Docker needs that are not discoverable from the errors it gives you.
 
 ---
 
