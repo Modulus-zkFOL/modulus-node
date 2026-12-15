@@ -231,6 +231,10 @@ before its miner has stored it, which is not mended
 a rule of the chain: nodes of this release and nodes of the branch were on one
 chain in every run.
 
+That second cause is mended on branch `claude/announce-when-applied`
+(`DIVERGENCE.md` row 87, `docs/testnet-run.md` 9.11), which this release does
+not have either.
+
 ## Running one
 
 `docs/testnet-run.md`. Section 1 is the four things every operator must have
@@ -251,8 +255,9 @@ Four things that are not code, and a fifth that may be:
 4. **A human review.** See above.
 5. **More than one mining node.** With one, the chain is smooth. With three on
    one machine it was not: this release's miner sends a solution several times
-   and its generator fails on the copies, which a branch mends, and a mined
-   block reaches the other nodes late, which nothing mends yet
-   (`docs/outstanding-actions.md` items 11 and 13).
+   and its generator fails on the copies, and a mined block reaches the other
+   nodes late. Both are mended since this release, the first on `main` and the
+   second on a branch (`docs/outstanding-actions.md` items 11 and 13), and a
+   release with them has not been built.
 
 `docs/outstanding-actions.md` section 1b is the live version of this list.
