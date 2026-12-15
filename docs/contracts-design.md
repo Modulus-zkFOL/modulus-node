@@ -453,7 +453,9 @@ costs eight facts.
 Not closed: binding is not ownership. If a rule's witness is not secret, anyone
 can prove afresh for their own transaction. Only a rule that constrains the
 transaction (pay here, recreate there) or requires a signature controls who
-benefits.
+benefits. A witness cannot be counted on to stay secret either: Zinc+ is not
+zero knowledge, and zkFOL's own documentation says a proof reveals part of the
+witness `[S]` (`docs/outstanding-actions.md` item 15).
 
 Not closed: a proof is not bound to the whole transaction, only to the listed
 facts. Two transactions that agree on every listed fact share proofs. That is

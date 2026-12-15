@@ -292,6 +292,7 @@ it is code that does not exist; it is decisions and operations.
    `SHA256SUMS`, and the zkFOL commit it is built from is in `MANIFEST.txt`
    and the release text. An operator can still build it with
    `bin/build-verifier.sh` from that commit and compare the id.
+   `v0.2.0-testnet.2` carries the same file, byte for byte.
 3. **Change the API key.** Every config in this tree ships `blake2b256("hello")`.
 4. **Difficulty from a cold start** `[E]`. `initialDifficultyHex = "01"` with one
    CPU miner overshoots: measured here difficulty went 1, 45, 3687, 11884 across
@@ -478,7 +479,8 @@ it is code that does not exist; it is decisions and operations.
     third fault the new tests turned up, a generator that could not start on a
     chain of exactly one block. Each has tests that fail on the code as it was.
     On a chain of three miners every solution was sent once, and no generator
-    ended (`docs/testnet-run.md` 9.10). The branch is not merged, and the
+    ended (`docs/testnet-run.md` 9.10). The branch is merged into `main` as
+    `572275d`, and `v0.2.0-testnet.2` is built with it (`docs/release.md`). The
     release `v0.2.0-testnet.1` does not have it.
 
     **And the paragraph before last gave the wrong cause for the ragged
@@ -545,9 +547,79 @@ it is code that does not exist; it is decisions and operations.
     start at the same difficulty: 1 height of 110 with a second block, no block
     late on any node, a median of 0.05 seconds from a miner to another node,
     and a block every 5.87 seconds (`docs/testnet-run.md` 9.11). The branch is
-    not merged, and the release `v0.2.0-testnet.1` has neither it nor item
-    11's. Still open: all of it was one machine, and three miners were not run
-    on blocks that carry predicate spends.
+    merged into `main` as `194e3d0`, and `v0.2.0-testnet.2` is built with it
+    and with item 11's. The release `v0.2.0-testnet.1` has neither. Three
+    miners have since mined blocks that carry predicate spends, on the second
+    release's own files (9.12). Still open: all of it was one machine.
+
+14. **A proof beside a transaction is asked for again every 10 seconds, and
+    nothing ends it** `[E]`. Found by the rehearsal of `v0.2.0-testnet.2`
+    (`docs/testnet-run.md` 9.12), and `v0.2.0-testnet.1` has it too. A version
+    2 spend entered the pools at 16:34:45. From 16:34:55 every node logged
+    `has not delivered network object 3 : 6377450a...` and `Rescheduling
+    request` every 10 seconds until the nodes were stopped two minutes later:
+    13 times on node 1 and 12 on each of the other four. Object 3 is
+    `MempoolProof` (`DIVERGENCE.md` row 47) and the id is that spend's proof.
+    The proof did arrive each time: node 2 logged `Got 1 modifiers of type 3`
+    13 times, 10 seconds apart, and went on doing so after the spend was mined.
+    Node 4, started after that, logged none. In the logs of 9.9, on the first
+    release as published, nodes 1 and 3 each have the line 716 times for three
+    proofs. Node 1 asked for the first of them 283 times, from 11:03:05 to the
+    end of the run at 11:50:14. That is 47 minutes, and the 100 checks of
+    `maxDeliveryChecks` would have ended it after 17.
+
+    Why `[S]`: `ErgoNodeViewSynchronizer.proofsFromRemote` keeps a delivered
+    proof in `stagedProofs` and never tells the delivery tracker, so the
+    request stays open and `CheckDelivery` asks again. The count of checks
+    that would end it only grows when no network object at all has arrived
+    since the request, and the proof itself arrives every time. The first
+    request comes from a node that already holds the proof: the `Inv` branch
+    for `MempoolProof` asks for every id that is not in `stagedProofs`, and a
+    proof that came with its transaction is in the pool instead. A peer answers
+    from its pool or from its own `stagedProofs`, where a proof stays after its
+    transaction is mined.
+
+    What it costs: for each such proof, each node sends one request and
+    receives one copy every 10 seconds, 46,506 bytes for `hop(64)`, serves a
+    copy to each peer that asks it, and writes two `INFO` lines each time,
+    until it is restarted `[S]`. Versions 1, 3 and 4 carry their proof in the
+    transaction and announce none `[S]`, and the version 3 and version 1
+    spends of 9.12 left no such line `[E]`. No rule of the chain is involved,
+    and no peer is penalised while the proof keeps arriving `[S]`.
+
+    Not mended. It would be three small changes in the synchronizer `[A]`:
+    close the request when a mempool proof is delivered, do not ask for a
+    proof the pool already holds, and forget an undelivered mempool proof the
+    way an undelivered transaction is forgotten. That is production network
+    code and a release, and no rule of the chain. Whether `v0.2.0-testnet.2`
+    waits for it is the owner's decision.
+
+    **The owner had it mended before publishing** `[E]`, on branch
+    `claude/mempool-proof-delivery`: `DIVERGENCE.md` row 89. A delivered proof
+    closes its request, one that does not come is forgotten as a transaction
+    is, a node stages the proofs of a transaction its pool takes and does not
+    ask for a proof it holds or has asked for, and a proof nobody asked for is
+    dropped without a penalty. Six tests, five of which fail on the code as it
+    was. With the branch's jar on the chain of 9.12, two version 2 spends and
+    three minutes of watching: no node logged the line, the four nodes without
+    the proof were sent it once, and the second spend, with the same proof,
+    moved none (`docs/testnet-run.md` 9.13). Neither built release has it. The
+    second release is to be built again from the commit that does.
+
+15. **The proofs are not zero knowledge, and this tree said they were** `[S]`.
+    The README opened with "a zkFOL zero knowledge proof". zkFOL's own
+    documentation of its prover says otherwise (`lib/zkfol/zinc_plus.ex` at
+    `c3df89a`: "Zinc+ is not zero-knowledge: the proof reveals part of the
+    witness"), and the backend's README calls itself a SNARK and claims no
+    hiding. The owner caught it in the public docs on 2026-12-15. The node is
+    not affected: it relies on a proof being sound and never on its hiding
+    anything, and what moves coins under a contract is a constraint on the
+    transaction or a signature the node checks itself (rows 62 to 74), not a
+    secret witness. What is affected is what may be said: no document or
+    announcement should call these proofs zero knowledge or promise that a
+    witness stays private, and a contract must not rest on a secret witness.
+    The README and `docs/contracts-design.md` (binding is not ownership) now
+    say so. What a proof reveals, exactly, has not been measured here.
 
 Closed since this list was written: a real predicate spend is confirmed in a
 Modulus testnet block, with a tampered proof and an empty proof both refused

@@ -16,7 +16,8 @@ ergo {
     # validation, and the fallback does `cachedPreviousCandidate.get` on a None.
     # Measured there at 3 threads: 76 such crashes for 3 blocks mined, roughly
     # ten times slower than the same node at 1 thread. DIVERGENCE.md rows 84 and
-    # 85 remove the crash. Use an external miner to go wider.
+    # 85 remove the crash from v0.2.0-testnet.2 on. Use an external miner to go
+    # wider.
     internalMinersCount = __MINERS__
     # A lone node makes blocks with no peers. Only node 1 does this, and only
     # because a fresh network has nobody to receive work from.

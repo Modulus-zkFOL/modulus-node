@@ -1,0 +1,157 @@
+Rehearsal of the mended proof request (DIVERGENCE.md row 89), 2026-12-15
+(docs/testnet-run.md 9.13, docs/outstanding-actions.md item 14)
+
+Machine: Intel Xeon at 2.30 GHz, 4 cores, 15 GiB, Linux 6.18.44, OpenJDK 1.8.0_514. Every node a process on loopback.
+Nodes 1, 2, 3, 5 and 6 of the rehearsal in testnet-release-2-rehearsal.txt, restarted on their data directories
+with the jar of branch claude/mempool-proof-delivery and the same verifier library. Nodes 1, 5 and 6 mine.
+
+==== the tests, on the synchronizer as it was ====
+[info] - an announced proof the node does not have is asked for, once
+[info] - a delivered proof ends its request, and the delivery check asks nobody again *** FAILED ***
+[info] - a proof that is not delivered is forgotten, as a transaction is, and not asked for again *** FAILED ***
+[info] - a proof already asked for is not asked for again while the first request is open *** FAILED ***
+[info] - a proof nobody asked for is dropped, and its sender is not penalized *** FAILED ***
+[info] - a node that took a transaction with its proof does not ask a peer for that proof *** FAILED ***
+[info] Tests: succeeded 1, failed 5, canceled 0, ignored 0, pending 0
+
+==== the tests, with the change (MempoolProofDeliverySpec and ErgoNodeViewSynchronizerSpecification) ====
+[info] Suites: completed 2, aborted 0
+[info] Tests: succeeded 32, failed 0, canceled 0, ignored 0, pending 0
+
+==== progress, UTC ====
+17:21:19 jar modulus-node-0.2.0-testnet.2-1-73136099-SNAPSHOT.jar sha256 7061b463bfe1a4c6f46c0862e96f19bac5d22a86c3de53d2160593ad6cf16a70, commit 7313609
+17:21:38 wallet unlock on port 9062: HTTP 200
+17:21:38 wallet unlock on port 9066: HTTP 200
+17:21:39 wallet unlock on port 9067: HTTP 200
+17:21:39 five nodes restarted on the release rehearsal's directories, node 1 at height 741
+17:21:54 mining again, node 1 at height 744
+17:22:42 first version 2 spend done
+17:23:44 second version 2 spend done, same proof, another transaction
+17:26:44 watched 180 s more, node 1 at height 772
+17:26:48 done; java processes left: 0
+
+==== first version 2 spend ====
+17:21:54 UTC start, node 1 at height 744
+commitment : 26d78155cd0ce0607caf1aa66a32043d7ba8dab88ca715c37ca65048800923b8
+address    : CC8CBwDMDSUov6GNtc5VfaCwiroqjpdZEdDugxhST6x4V8y6dF5Lh4Wy   (network prefix 48, proposition version 2)
+proof      : 46506 bytes, carried beside the transaction, not in it
+spendable  : 1799994000000 nanoErg
+funding tx : 9f7626417354e2f6bb168cb5fc50babbb135d16cd2301bd33f147eaea80a79e3
+box        : a834e1eecf4bde7bff01c5d5a12b4c3940aeda7dd0adfd30463b4470d68bba88
+
+=== 1. tampered proof, box unspent ===
+HTTP 400
+{
+  "error" : 400,
+  "reason" : "bad.request",
+  "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. 9f08971d8b70ddd650e360a9ca789348f58c1fa6323ce920ce9a9733b52fe383: #0 => Success((false,21627))"
+}
+box still unspent: 1
+
+=== 2. no proof at all, same box ===
+HTTP 400
+{
+  "error" : 400,
+  "reason" : "bad.request",
+  "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. 9f08971d8b70ddd650e360a9ca789348f58c1fa6323ce920ce9a9733b52fe383: #0 => Success((false,10000))"
+}
+
+=== 3. the real proof, same box ===
+HTTP 200
+"9f08971d8b70ddd650e360a9ca789348f58c1fa6323ce920ce9a9733b52fe383"
+
+=== the block that carried it ===
+block      : e4e719192d6a9d2187bb5b4d389df9b306c671f08d137de56bc588fd1a33b073
+header unparsedBytes : 01fb9f0697698a84ad11a1a16996c45eb5c68e3cf520abf6978b5844a8786c97d9
+proofs section       : 1 proof(s), 46506 bytes
+section digest       : fb9f0697698a84ad11a1a16996c45eb5c68e3cf520abf6978b5844a8786c97d9
+transactions         : 3
+
+=== every node's view ===
+node1: height 748 peers 4
+node2: height 748 peers 1
+node3: height 748 peers 2
+
+=== SUMMARY ===
+tampered proof : HTTP 400 (expect 400)
+no proof       : HTTP 400 (expect 400)
+real proof     : HTTP 200 (expect 200)
+box spent      : yes
+spend tx       : 9f08971d8b70ddd650e360a9ca789348f58c1fa6323ce920ce9a9733b52fe383
+in block       : e4e719192d6a9d2187bb5b4d389df9b306c671f08d137de56bc588fd1a33b073
+17:22:42 UTC end, node 1 at height 748
+
+==== second version 2 spend, the same proof in another transaction ====
+17:22:42 UTC start, node 1 at height 748
+commitment : 26d78155cd0ce0607caf1aa66a32043d7ba8dab88ca715c37ca65048800923b8
+address    : CC8CBwDMDSUov6GNtc5VfaCwiroqjpdZEdDugxhST6x4V8y6dF5Lh4Wy   (network prefix 48, proposition version 2)
+proof      : 46506 bytes, carried beside the transaction, not in it
+spendable  : 2249992000000 nanoErg
+funding tx : 1a5e387dbffea6a405f5d8bde1c5e91fbe52dde9e193189372fcaf4c999e88c7
+box        : e891eb7225ea5e9b6525e8c664f1f96c8591f22f794daed1e38a7a4a2b2035fe
+
+=== 1. tampered proof, box unspent ===
+HTTP 400
+{
+  "error" : 400,
+  "reason" : "bad.request",
+  "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. 081bd422ccd8a42b915e7a01040219794543e6e1e1e71d67e735b0bdc64bfce7: #0 => Success((false,21627))"
+}
+box still unspent: 1
+
+=== 2. no proof at all, same box ===
+HTTP 400
+{
+  "error" : 400,
+  "reason" : "bad.request",
+  "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. 081bd422ccd8a42b915e7a01040219794543e6e1e1e71d67e735b0bdc64bfce7: #0 => Success((false,10000))"
+}
+
+=== 3. the real proof, same box ===
+HTTP 200
+"081bd422ccd8a42b915e7a01040219794543e6e1e1e71d67e735b0bdc64bfce7"
+
+=== the block that carried it ===
+block      : 4fcbe953001bbb7713062ef157371e857b188e44586bd75f123bd9c079b72e99
+header unparsedBytes : 01fb9f0697698a84ad11a1a16996c45eb5c68e3cf520abf6978b5844a8786c97d9
+proofs section       : 1 proof(s), 46506 bytes
+section digest       : fb9f0697698a84ad11a1a16996c45eb5c68e3cf520abf6978b5844a8786c97d9
+transactions         : 3
+
+=== every node's view ===
+node1: height 755 peers 4
+node2: height 755 peers 1
+node3: height 755 peers 2
+
+=== SUMMARY ===
+tampered proof : HTTP 400 (expect 400)
+no proof       : HTTP 400 (expect 400)
+real proof     : HTTP 200 (expect 200)
+box spent      : yes
+spend tx       : 081bd422ccd8a42b915e7a01040219794543e6e1e1e71d67e735b0bdc64bfce7
+in block       : 4fcbe953001bbb7713062ef157371e857b188e44586bd75f123bd9c079b72e99
+17:23:44 UTC end, node 1 at height 755
+
+==== after three more minutes ====
+node 1: height 772; 'has not delivered network object 3' 0; 'Rescheduling request' 0; 'Got 1 modifiers of type 3' 0 at ; 'has not delivered' of any type 0; 'Spam attempt' 0; ERROR lines 0; 'is marked as invalid' or 'Error while applying full block' 0; log ends 17:26:44
+node 2: height 772; 'has not delivered network object 3' 0; 'Rescheduling request' 0; 'Got 1 modifiers of type 3' 1 at 17:22:31 ; 'has not delivered' of any type 0; 'Spam attempt' 0; ERROR lines 0; 'is marked as invalid' or 'Error while applying full block' 0; log ends 17:26:44
+node 3: height 772; 'has not delivered network object 3' 0; 'Rescheduling request' 0; 'Got 1 modifiers of type 3' 1 at 17:22:31 ; 'has not delivered' of any type 0; 'Spam attempt' 0; ERROR lines 0; 'is marked as invalid' or 'Error while applying full block' 0; log ends 17:26:44
+node 5: height 772; 'has not delivered network object 3' 0; 'Rescheduling request' 0; 'Got 1 modifiers of type 3' 1 at 17:22:31 ; 'has not delivered' of any type 0; 'Spam attempt' 0; ERROR lines 2; 'is marked as invalid' or 'Error while applying full block' 0; log ends 17:26:44
+node 6: height 772; 'has not delivered network object 3' 0; 'Rescheduling request' 0; 'Got 1 modifiers of type 3' 1 at 17:22:31 ; 'has not delivered' of any type 0; 'Spam attempt' 0; ERROR lines 0; 'is marked as invalid' or 'Error while applying full block' 0; log ends 17:26:44
+transactions with a proof beside them entering node 1's pool:
+2
+node 1 ERROR lines by kind:
+node 5 ERROR lines by kind:
+      2 ERROR o.e.m.ErgoMiningThread - Accepting solution or preparing candidate did not succeed
+node 6 ERROR lines by kind:
+9062 height 772 best 63b0bad6f35b0e5f genesis 848521f122c7930b peers 4 version 0.2.0-testnet.2-1-73136099-SNAPSHOT
+9063 height 772 best 63b0bad6f35b0e5f genesis 848521f122c7930b peers 1 version 0.2.0-testnet.2-1-73136099-SNAPSHOT
+9064 height 772 best 63b0bad6f35b0e5f genesis 848521f122c7930b peers 2 version 0.2.0-testnet.2-1-73136099-SNAPSHOT
+9066 height 772 best 63b0bad6f35b0e5f genesis 848521f122c7930b peers 2 version 0.2.0-testnet.2-1-73136099-SNAPSHOT
+9067 height 772 best 63b0bad6f35b0e5f genesis 848521f122c7930b peers 1 version 0.2.0-testnet.2-1-73136099-SNAPSHOT
+
+==== both spends in the pools of nodes 2 and 3 ====
+node 2, tx 9f08971d8b70ddd6: 'Processing mempool transaction' 1 at 17:22:31.776; lines naming it with fail, invalid, malformed or penal: 0
+node 2, tx 081bd422ccd8a42b: 'Processing mempool transaction' 1 at 17:23:24.203; lines naming it with fail, invalid, malformed or penal: 0
+node 3, tx 9f08971d8b70ddd6: 'Processing mempool transaction' 1 at 17:22:31.797; lines naming it with fail, invalid, malformed or penal: 0
+node 3, tx 081bd422ccd8a42b: 'Processing mempool transaction' 1 at 17:23:24.198; lines naming it with fail, invalid, malformed or penal: 0

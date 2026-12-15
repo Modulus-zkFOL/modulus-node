@@ -1,8 +1,9 @@
 # Modulus
 
 A layer one chain whose contracts are first order logic predicates, and whose
-state transitions are admitted by a zkFOL zero knowledge proof rather than by a
-script.
+state transitions are admitted by a zkFOL proof rather than by a script. The
+proofs are Zinc+ proofs: succinct, and not zero knowledge. A proof can reveal
+part of its witness (`docs/outstanding-actions.md` item 15).
 
 Modulus is a fork of the [Ergo](https://ergoplatform.org/) reference client. It
 keeps everything Ergo ships that has nothing to do with scripting: Autolykos v2
@@ -95,7 +96,8 @@ agent name, the node name and the artifact, say Modulus.
 ## Building and running
 
 To run a node of the testnet, start at `docs/testnet-run.md`: the release
-`v0.2.0-testnet.1` carries the node's jar and the verifier library, and the
+`v0.2.0-testnet.1` carries the node's jar and the verifier library
+(`v0.2.0-testnet.2` is built and awaits publishing, `docs/release.md`), and the
 runbook says what every operator must have identical and which three log lines
 tell you a node came up on the right chain. It is a testnet release: not
 audited, not a mainnet, and a chain that can be restarted from genesis

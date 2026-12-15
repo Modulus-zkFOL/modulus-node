@@ -105,6 +105,7 @@ as the binary artifact `org.scorexfoundation:sigma-state_2.12:6.0.6`.
 | 86 | MI | miner | **`CandidateGenerator.getBlockMiningTimeAvg` gives zero for fewer than two timestamps, where upstream's threw `MatchError` for exactly one.** The generator calls it once, when it starts, for a line in its log. A chain of one block gives one window of one timestamp, upstream's pattern wanted two, and a generator that throws while it starts is restarted to throw again. So a mining node whose chain holds exactly one block could not start its generator until another miner made the second block, and for the first miner of a network nobody does. Not met in a rehearsal: the first blocks of a chain come a fraction of a second apart. Met by row 85's test run against upstream's handler, which restarts the generator on a chain of one block: 177,121 `MatchError`s and about 400 MB of log before the test gave up `[E]`. The change is the one on upstream's unreleased branch `v6.0.10`. `CandidateGeneratorPropSpec`, upstream's file, gains a property for one timestamp and for none, which fails with the `MatchError` against upstream's code, and `CandidateGeneratorStartSpec` stops the generator of a chain of one block, starts another as a restart would, and gets a candidate on that block `[E]`. | no: the value goes into a log line and nowhere else | [E] |
 | 87 | AN | network | **A node announces a block it has mined once it has applied it, where upstream announces it the moment it is mined.** `ErgoNodeViewSynchronizer` sends the `Inv` for a mined block's header and sections on `LocalBlockApplied`, and nothing on `NewBlockMined`, which `CandidateGenerator` still publishes. Upstream has sent them on `NewBlockMined` since its `82d7f87` ("immediately announce a new block before validation", in the fork base), which is before the node's own view has written the block. A peer asks for the sections as soon as it has the header, `modifiersReq` answers with what history holds by then and leaves the rest out, and the peer asks again only after `scorex.network.deliveryTimeout`, 10 seconds, on a chain whose blocks are 10 seconds apart. Before `82d7f87` upstream announced every block when it was applied, under `FullBlockApplied` `[S]`, so this is upstream's earlier order for a node's own blocks. Three nodes mining on one machine, heights 531 to 640 at one difficulty: with upstream's order 74 of 110 heights held a second block and a block took a median of 20.05 seconds from its miner to another node; with this one, 1 of 110 and 0.05 seconds, and the same miners made a block every 5.87 seconds where they had made one every 10.24 `[E]` (`docs/testnet-run.md` 9.11). What it costs: the announcement waits for the miner to apply its own block, a median of 13 ms and at most 116 ms in that run, whose blocks held one transaction; a block of many predicate spends will wait longer `[A]`. A block that loses its race at its own miner is not announced by it, as before `82d7f87`. Five of upstream's properties in `ErgoNodeViewSynchronizerSpecification` said the old order and now say this one, and three of them fail against upstream's handler `[E]`. Upstream's unreleased `v6.0.9` keeps the early announcement and answers from a copy of the mined block until history has it; that is more code and not released, and was not taken. | no: it is when a node tells its peers of its own block; no header, block or transaction is judged differently, and nodes of the release ran beside nodes with it on one chain `[E]` | [E] |
 | 88 | AN | test | `CandidateGeneratorSpec`'s "ignore cached candidate when forced = true" asks for its first candidate until it is the one built on the block the test mined, where it asked once after its probe had seen that block applied. The generator hears of an applied block on a subscription of its own and can come to it after the probe has seen its copy. A request that arrived in between was answered with the old candidate, which the generator then cleared, so the next request got a new one and "the exact same cached candidate" compared two. CI on `main` at `572275d` failed on that once: `1797348082715 was not equal to 1797348082691 (CandidateGeneratorSpec.scala:983)` `[E]`. Nothing of rows 84 to 87 is on that path `[S]`. An earlier commit of this fork, `5b573fc`, had the test wait for the probe's copy, which narrowed the window and left it open. Test-only, no assertion weakened. The spec is 20 of 20 with it `[E]`; the race was not reproduced here. | no | [E] |
+| 89 | PD | network | **A request for a `MempoolProof` ends when the proof is delivered and when it is not, and a node does not ask for a proof it has.** In `ErgoNodeViewSynchronizer`: `proofsFromRemote` closes the request in the delivery tracker; `CheckDelivery` forgets an undelivered mempool proof the way upstream forgets an undelivered transaction, where it took the block section path and asked again; the `Inv` branch asks only for a proof that is neither staged nor already asked for, and `announceProofs` stages the proofs of a transaction the pool takes, so that a proof the node took with its transaction counts as held; and `processSpam` drops a mempool proof nobody asked for without penalizing its sender, as it drops such a transaction. Before, a delivered proof left its request open and every node asked a peer for it again every `deliveryTimeout` without end, because the count of checks only grows while nothing arrives and the proof arrived each time (`docs/outstanding-actions.md` item 14). Upstream has no mempool proof (row 47), and its `CheckDelivery` and `processSpam` gain one case each. No rule of the chain and no change to the wire format. `MempoolProofDeliverySpec`: 6 properties, 5 of which fail without the change. |
 
 ## Phase 0 notes
 
@@ -1267,3 +1268,58 @@ seconds, so a request that goes unanswered for another reason still waits that
 long. Three miners were not run on blocks that carry predicate spends, where
 the miner's own application of a block, and so its announcement, takes longer.
 A block received from a peer is announced on `RemoteBlockApplied`, as it was.
+
+## Mempool proof delivery notes (2026-12-15)
+
+Row 89. Found by the rehearsal of the second release's first build
+(`docs/testnet-run.md` 9.12, `docs/outstanding-actions.md` item 14), and
+present since row 47 gave a proof beside a transaction a network object of its
+own.
+
+What was wrong `[S]`, with the logs of two rehearsals behind it `[E]`:
+`proofsFromRemote` kept a delivered proof and left its request open in the
+delivery tracker. `CheckDelivery` then treated it as a block section that had
+not come: it logged `has not delivered network object 3` and asked again. The
+count that ends a block section's retries is only raised when no network
+object at all has arrived since the request, and here the proof itself arrived
+each time, so the count stayed where it was. One node of the first release's
+rehearsal asked for one proof 283 times in 47 minutes. And the first request
+of all was often for a proof the node held: the `Inv` branch looked in
+`stagedProofs`, and a proof that had come with its transaction was in the pool.
+
+What changed, all in `ErgoNodeViewSynchronizer`:
+
+- `proofsFromRemote` closes the request, whether the proof was usable or not.
+- `CheckDelivery` forgets a mempool proof that did not come, as it forgets a
+  transaction, and penalizes nobody.
+- The `Inv` branch does not ask for a proof that is staged or already asked
+  for, and `announceProofs` stages the proofs of a transaction the pool takes.
+- `processSpam` drops a mempool proof nobody asked for and penalizes nobody.
+  Before the change no delivered proof could be one, since no request ever
+  closed. After it, a proof that comes later than `deliveryTimeout` is one, and
+  a slow peer is not a spammer.
+
+`[E]` `MempoolProofDeliverySpec`, 6 properties: on the code as it was 1 passes
+and 5 fail, and with the change all pass. `ErgoNodeViewSynchronizerSpecification`,
+26 of 26. The node suite on the branch: 841 passed, 0 failed, 2 ignored.
+
+`[E]` Rehearsed on the chain of 9.12 with the branch's jar
+(`docs/testnet-run.md` 9.13): two version 2 spends with the same proof, then
+three minutes of watching. No node asked twice. The four nodes that did not
+hold the proof were sent it once, the node that took the spends from its API
+was never sent it, and the second spend moved no proof at all.
+
+Seen while reading, and not changed `[S]`:
+
+- A transaction that is parsed before its proof has arrived goes to the pool
+  without it and fails there, and its sender is penalized as misbehaving. The
+  announcing node sends the proof's `Inv` first to make that unlikely. Not
+  exercised.
+- A proof that did not come is no longer asked for from another peer. It is
+  asked for again when another peer announces it, which every peer that takes
+  the transaction does. Before the change it was asked for again without end.
+- To answer a request for a proof, `modifiersReq` hashes every proof in the
+  pool.
+- A staged proof is kept until 50 newer ones, or `evictStagedProofs`'s byte
+  ceiling, push it out, also after its transaction is mined. That is what let
+  the second spend above find its proof on every node.
