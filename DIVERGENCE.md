@@ -100,6 +100,9 @@ as the binary artifact `org.scorexfoundation:sigma-state_2.12:6.0.6`.
 | 81 | CR | test | The node tests' generated states, `boxesHolderGen` and `boxesHolderGenOfSize`, give every box at least `BoxUtils.sufficientAmount(extendedParameters)`, 1,351,680 nanoERG under the test parameters, which is what `validUnsignedTransactionFromBoxes` gives each output; they drew from `validValueGen`, whose floor is 800. A generated state holds no emission box, so the first transaction of each block built from it spends one or two of its boxes and nothing else, and when that was a single box below the minimum (about one box in 7,000), building the block threw `IllegalArgumentException: requirement failed` from the generator's unnamed `require(inputSum >= minValue)`. That is CI attempt 2's failure of `ErgoSanityUTXO` "StateTests: application after rollback is possible", and any test building blocks from these states could meet it. With such a box first by id, 11 of 20 builds threw exactly that `[E]`; after the change, 0 of 50,000 sampled boxes are below the minimum `[E]`. The generators are upstream's, unchanged at the fork base `[E]`. Test-only: no production code, no assertion weakened. | no | [E] |
 | 82 | CR | test | In `ErgoNodeViewSynchronizerSpecification`, the second fixture waits until the view holder has started before a test runs, and two tests have the view holder apply their chains itself, "receiving out-of-order header should request it again" and "apply continuation header from syncV2 and download its block", where they appended them to a second `ErgoHistory` opened over the holder's directory. The two histories share one LevelDB through `StoreRegistry`, but each `HistoryStorage` caches an index value once it has read one, so whenever the holder read its best header id between two appends, it kept the older id. The out-of-order test's holder then set the header aside in its headers cache instead of trying it, and the header stayed `Received`, CI attempt 1's failure; the continuation test's synchronizer, which looks for the continuation by the holder's best header id, found none and asked for no block sections, which a loaded run here showed. Forced, the holder reports height 1 after both appends while a fresh history reports 2, and the header stays `Received` for 5 seconds `[E]`. Waiting for the holder also means it always starts from the empty directory the fixture leaves, where before it could find the test's files and restore from them. The tests and the fixture are upstream's, unchanged at the fork base `[E]`. Test-only: no production code, no assertion weakened. | no | [E] |
 | 83 | CR | test | The same spec's `withFixture` hands the synchronizer its 1000-header history only after the view holder has answered the synchronizer's start-up request, which it makes sure of with an `Identify` to the synchronizer and one `GetNodeViewChanges` of its own to the holder. On start the synchronizer asks the holder for its history and keeps whichever history arrives last, and the holder's answer is its own empty history, so whenever that answer arrived after the fixture's history, a test compared the peer's chain with an empty one. "SyncInfoSpec V2 - forked peer" then sent no `Inv` and timed out, CI attempt 2's other failure. Forced, history first and answer after: 3 of 3 runs time out with CI's message; answer first: 3 of 3 send the `Inv` `[E]`. The fixture is upstream's, unchanged at the fork base `[E]`, and every `withFixture` test in the spec now starts in this order. Test-only: no production code, no assertion weakened. | no | [E] |
+| 84 | MI | miner | **The internal miner keeps one search going, where upstream's thread kept one more for every candidate it had been given since its last solution.** `ErgoMiningThread.mining` takes a fourth argument, `searching`: whether a `MineCmd` of the thread is on its way. A candidate that replaces another sends a `MineCmd` only if none is, a search that finds a solution ends, and the next candidate starts one. Upstream sent a `MineCmd` for every new candidate, beside the one already going round. Each one searches a batch of 1000 nonces and the actor takes one message at a time, so more of them add no hash rate. Each stood in the mailbox ahead of the poll's answer that carries the next candidate, and each found and sent again a solution that another had found, since a `MineCmd` that finds one leaves the nonce where it was. `ErgoMiningThreadSpec` plays the generator to a thread: against upstream's file a solution arrives more than once after six candidates, and a seventh candidate waits behind five searches of the sixth; with this change it arrives once and the seventh waits behind one search at most `[E]`. On a chain of three mining nodes, the release's node 1 sent 1113 solutions for 204 blocks in runs of up to 22 (`docs/testnet-run.md` 9.9), and with this change the three miners sent 72, 67 and 73 for 72, 65 and 71 blocks, the other four refused once each as stale `[E]` (9.10). The file is upstream's, and the same on upstream's master `c1a69f6` and its branches `v6.0.9`, `v6.0.10` and `v6.0.11` as fetched on 2026-12-15 `[E]`. | no: the thread chooses which nonces a node tries and how often it sends what it found, and judges nothing | [E] |
+| 85 | MI | miner | **A solution that fits no candidate the generator holds is refused with an error, where upstream's handler ended on `cachedPreviousCandidate.get`.** `CandidateGenerator`'s handler for an `AutolykosSolution` completes a block from its current candidate and, if that block's proof of work fails, from the candidate before. There is none once a block has been applied, since `FullBlockApplied` clears both, and upstream took it with `.get`: `NoSuchElementException` in `receive`, the actor restarted without its candidate, the sender unanswered. The reply is now `StatusReply.error("Invalid solution for current candidate and no previous candidate available")` and the state is kept. The wording is upstream's on its unreleased branch `v6.0.10` (`0053467`), which treats this case the same way inside a larger rewrite of the handler; nothing else of that rewrite is taken, and the branch that drops both candidates when a solution fits neither of two is as it was. `CandidateGeneratorSolutionSpec` runs a generator under `CandidateBoundPowScheme`, a proof of work for tests in which a solution fits one candidate only, where the fake scheme of the test settings takes any solution for any candidate: against upstream's handler two of its five tests end on `None.get` at `CandidateGenerator.scala:259` and get no answer, and with this change all five pass `[E]`. On a chain of three mining nodes the release's node 1 ended this way 822 times in 101 minutes (9.9); with this change no generator did, and four stale solutions were refused `[E]` (9.10). `/mining/solution` hands a solution to this handler without the API key, but only on a node with `useExternalMiner = true` `[S]`, which a node that mines with its own thread is not. | no: it is how a node answers its own miner; no header, block or transaction is judged differently | [E] |
+| 86 | MI | miner | **`CandidateGenerator.getBlockMiningTimeAvg` gives zero for fewer than two timestamps, where upstream's threw `MatchError` for exactly one.** The generator calls it once, when it starts, for a line in its log. A chain of one block gives one window of one timestamp, upstream's pattern wanted two, and a generator that throws while it starts is restarted to throw again. So a mining node whose chain holds exactly one block could not start its generator until another miner made the second block, and for the first miner of a network nobody does. Not met in a rehearsal: the first blocks of a chain come a fraction of a second apart. Met by row 85's test run against upstream's handler, which restarts the generator on a chain of one block: 177,121 `MatchError`s and about 400 MB of log before the test gave up `[E]`. The change is the one on upstream's unreleased branch `v6.0.10`. `CandidateGeneratorPropSpec`, upstream's file, gains a property for one timestamp and for none, which fails with the `MatchError` against upstream's code, and `CandidateGeneratorStartSpec` stops the generator of a chain of one block, starts another as a restart would, and gets a candidate on that block `[E]`. | no: the value goes into a log line and nowhere else | [E] |
 
 ## Phase 0 notes
 
@@ -1073,3 +1076,155 @@ staleness row 82 forced could arise in a running node in principle, though only
 while the key is missing from the cache, which after the first header only
 eviction allows, and the next header clears it. Not observed, upstream's code,
 and outside a test-only change.
+
+## Internal miner notes (2026-12-15)
+
+**Why these are rows.** Rows 84 to 86 change production code, in the two files
+of Ergo's internal miner, `ErgoMiningThread` and `CandidateGenerator`. The
+owner asked for the miner to be mended after the rehearsal of the release
+(`docs/testnet-run.md` 9.9), on branch `claude/internal-miner`. Phase `MI`.
+No rule of validity is near any of the three: surgery map 3.2 counts no
+validation site in the first file and two in the second, both in block
+assembly, and these are the thread's own message loop, the generator's handler
+for a solution and a figure for a log line. A node with the changes and a node
+without them take the same headers, blocks and transactions `[S]`, and in every
+run below the two non-mining nodes ran the published release beside miners
+that ran the branch `[E]`.
+
+**What was wrong, in the order it was found.**
+
+1. *The thread held more than one search* (row 84). It sent itself a `MineCmd`
+   for every candidate that replaced another, beside the one going round, so it
+   held one plus the number of candidates since its last solution. On a chain
+   with other miners that number grows with every block a peer makes first.
+2. *The generator ended on a stale solution* (row 85). Each extra `MineCmd`
+   sent the solution again, and a copy that came after the block was applied
+   met `cachedPreviousCandidate.get` on a `None`.
+3. *The generator could not start on a chain of one block* (row 86). Found by
+   the test for 2: with the handler as it was, the restart it forced happened
+   on a chain of one block, and the generator then threw on every start.
+
+**What was run** `[E]`, Scala 2.12.20, OpenJDK 1.8.0_514, the machine of
+`docs/testnet-run.md` 9.3.
+
+- The new tests against the code as it was. `ErgoMiningThreadSpec`: 3 of 5
+  fail, a second copy of a solution arriving where none should and
+  `5 was not less than or equal to 1` searches of a candidate after its
+  successor was served. `CandidateGeneratorSolutionSpec`: 2 of 5 fail, the
+  first with `NoSuchElementException: None.get` at
+  `CandidateGenerator.scala:259` and no reply, the second with that and then
+  177,121 `scala.MatchError: Vector(<one timestamp>)` at
+  `CandidateGenerator.scala:413` in under 23 seconds. The new property of
+  `CandidateGeneratorPropSpec` fails with the same `MatchError`.
+  `CandidateGeneratorStartSpec` was not run against the old code, since it
+  would only write that loop into the log again.
+- With the three changes: the mining specs, 55 of 55, with no `None.get` and no
+  `MatchError` in the output. The commit of row 85 on its own, before row 86's:
+  the two new specs it can run, 10 of 10.
+- The node suite whole, as CI runs it but without `clean`: 835 passed, 0
+  failed, 2 ignored. It was 823 before, and the twelve more are the new tests.
+- One of the thread's tests was then changed to count searches from the moment
+  the new candidate is in the mailbox, so that a test thread that stalls cannot
+  fail it. The `5` above is from its first form; the spec was run again as
+  committed, 5 of 5.
+- CI runs on `main` only, so it has not run on the branch.
+
+**Three miners, four ways** `[E]` (`docs/testnet-run.md` 9.10). One cold start
+with the published release, node 1 mining alone to block 514, copied for each
+run so that each began at the same block with the same difficulty, 19911 from
+513 to 640. Each run: nodes 1, 5 and 6 mining, nodes 2 and 3 on the published
+release, measured over heights 531 to 640.
+
+| | the release | rows 84 to 86 | and `deliveryTimeout = 2s` | and the experiment below |
+|---|---|---|---|---|
+| solutions sent by the three miners | 555, 406, 385 | 72, 67, 73 | 49, 44, 47 | 40, 28, 50 |
+| blocks completed from them | 31, 66, 78 | 72, 65, 71 | 45, 42, 47 | 38, 26, 47 |
+| answered with an error | 31, 32, 23, as `Block already solved` | 0, 2, 2, as fitting no candidate | 4, 2, 0 | 2, 2, 3 |
+| times a generator ended on `None.get` | 493, 308, 284 | 0 | 0 | 0 |
+| heights with more than one block, of 110 | 53 | 74 | 23 | 1 |
+| blocks off the best chain | 62 | 98 | 24 | 1 |
+| deepest reorganisation on any node | 6 | 11 | 2 | 1 |
+| seconds per block | 17.93 | 10.24 | 7.50 | 5.35 |
+| a peer's block 2 s or more behind its header, nodes 2 and 3 | 71 of 110, 78 of 110 | 75 of 109, 79 of 110 | 72 of 110, 74 of 110 | 0 of 110, 0 of 110 |
+| from a miner completing a block to nodes 2 and 3 holding it, median | 20.05 s | 20.05 s | 4.04 s | 0.05 s |
+
+**What the rows do, and what they do not.** They do what they were written
+for: each solution is sent once and is either made into a block or refused,
+and no generator ends. They do not make a chain of three miners smooth, and
+`docs/outstanding-actions.md` item 11 and `docs/testnet-run.md` 9.9 were wrong
+to say the miner was the cause of the competing blocks. With the release's
+miners the three nodes made a block every 17.93 seconds and with the rows
+every 10.24, at the same difficulty, and more heights held a second block, 74
+of 110 against 53: blocks that come faster meet the same wait more often.
+
+**The cause of the competing blocks** `[E]` `[S]`, and it is not changed here.
+A node announces a block it has mined before it has stored it:
+`CandidateGenerator.sendToNodeView` publishes `NewBlockMined`, and
+`ErgoNodeViewSynchronizer` sends the `Inv` for the header and every section at
+once (upstream's commit `82d7f87`, "immediately announce a new block before
+validation", in the fork base). A peer asks for the sections as soon as it has
+the header. `modifiersReq` answers from history with what it holds and leaves
+the rest out, and the peer's `checkDelivery` asks again after
+`scorex.network.deliveryTimeout`, 10 seconds, of a random peer that may not
+hold the block either. On this chain that wait is as long as a block.
+In the log of 9.9, node 3 got block 611's header from node 1 at 10:29:46.919
+and its transactions at .926, and the two other sections after `has not
+delivered network object ... on time` at 10:29:56.930. Upstream's branch
+`v6.0.9` (`7e5da7e`, not released) keeps a copy of the mined block in the
+synchronizer and serves it until history has it, and its code cites `#2414`.
+
+Two things were tried, and neither is on the branch. `deliveryTimeout = 2s` in
+each node's own config file, which is no code: the third column. And a jar
+with one more change, in which the synchronizer announces a mined block on
+`LocalBlockApplied`, which is what it did before `82d7f87`: the fourth
+column. That jar was built from a scratch branch that is not pushed (sha256
+`8bc4277f...f1f5`).
+
+All of this is one machine, where a peer's request reaches the miner in well
+under a millisecond. Between machines the request arrives later and the miner
+has had longer to store the block, so the share of requests that come too
+early should be smaller `[A]`. It was not measured.
+
+**Upstream.** `ErgoMiningThread.scala` is the same on the fork base, on
+upstream's master (`c1a69f6`, the merge of its 6.0.8) and on its branches
+`v6.0.9`, `v6.0.10` and `v6.0.11`, fetched on 2026-12-15, so row 84 is ahead of
+upstream everywhere. Rows 85 and 86 have counterparts on `v6.0.10` (`0053467`),
+inside a rewrite of the solution handler that also changes whose key a
+solution without one is given, refuses a nonce that is not 8 bytes, and clears
+a solved block in one more case. Only the two cases met here were taken, with
+upstream's wording for the reply, so that a later merge of upstream meets the
+same behaviour.
+
+**Seen, not changed.**
+
+- The announcement before storage, above.
+- A mining node announces the AD proofs of every block it mines, and stores
+  them only for a block it applies. For one that loses its race the peers ask
+  `maxDeliveryChecks` times, 100, and then log `Exceeded max delivery
+  attempts`: three times in the run with the 2 second timeout, where that takes
+  200 seconds, and not in the others, where it takes 1000 `[E]`.
+- `ErgoSettingsReader.readConfig` copies the network's config out of the jar
+  to `java.io.tmpdir/<network>.conf` before it reads it. Two nodes started in
+  the same instant on one machine can leave one with an empty file: it logs
+  `Running in testnet network mode`, then `predicateVerifierId is unset` and
+  another genesis digest, and its peers drop it at the handshake for its magic
+  bytes `[E]`, once, in the first attempt at these runs. Upstream's code. The
+  three lines of `docs/testnet-run.md` section 5 catch it, and the runbook now
+  says to start nodes on one machine one at a time.
+- `completeBlock` serializes a solution's nonce under `require(n.length == 8)`
+  before proof of work is checked, so a solution with a nonce of another length
+  would end the generator as row 85's did `[S]`, not run. The internal miner
+  makes none, and `/mining/solution` reaches the handler only with
+  `useExternalMiner = true`.
+- The handler still drops both candidates when a solution fits neither of two,
+  as upstream's does on master. Its `v6.0.10` has gone back and forth on that.
+- Every thread of one node's miner starts at nonce 0 with the same candidate
+  and the same key, and under Autolykos 2 a nonce's hit does not depend on the
+  thread, so `internalMinersCount` above 1 searches the same nonces more than
+  once `[S]`. `docs/testnet-run.md` 8.2a measured the crashes that came with
+  it; rows 84 and 85 remove those, and the setting still buys nothing.
+- `Failed to produce proofs for transactions, but emission box is found`, with
+  `Key ... does not exist`, 7 to 24 times on each of the two mining nodes that
+  join a running chain, in every run and the release's among them, and at most
+  once on node 1. Upstream's generator falls back to a candidate with the
+  emission transaction alone. Not looked into.

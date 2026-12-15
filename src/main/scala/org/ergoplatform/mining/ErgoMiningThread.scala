@@ -42,37 +42,48 @@ class ErgoMiningThread(
   override def receive: Receive = {
     case StatusReply.Success(Candidate(candidateBlock, _, _)) =>
       log.info(s"Initiating block mining")
-      context.become(mining(nonce = 0, candidateBlock, solvedBlocksCount = 0))
+      context.become(mining(nonce = 0, candidateBlock, solvedBlocksCount = 0, searching = true))
       self ! MineCmd
     case StatusReply.Error(ex) =>
       log.error(s"Preparing candidate did not succeed", ex)
   }
 
+  /**
+    * @param searching - whether a `MineCmd` of this thread is on its way, in the mailbox or being
+    *                  worked on. Modulus: the thread keeps one. Each `MineCmd` searches one batch
+    *                  of nonces, so a second one adds no hash rate; it stands between the thread
+    *                  and the next candidate, and it finds and sends again a solution that the
+    *                  first has found.
+    */
   def mining(
     nonce: Int,
     candidateBlock: CandidateBlock,
-    solvedBlocksCount: Int
+    solvedBlocksCount: Int,
+    searching: Boolean
   ): Receive = {
     case StatusReply.Success(Candidate(cb, _, _)) =>
       // if we get new candidate instead of a cached one, mine it
       if (cb.timestamp != candidateBlock.timestamp) {
-        context.become(mining(nonce = 0, cb, solvedBlocksCount))
-        self ! MineCmd
+        context.become(mining(nonce = 0, cb, solvedBlocksCount, searching = true))
+        // a search that is running goes on with the new candidate, one that ended is started again
+        if (!searching) self ! MineCmd
       }
     case StatusReply.Error(ex) =>
       log.error(s"Accepting solution or preparing candidate did not succeed", ex)
     case StatusReply.Success(()) =>
       log.info(s"Solution accepted")
-      context.become(mining(nonce, candidateBlock, solvedBlocksCount + 1))
+      context.become(mining(nonce, candidateBlock, solvedBlocksCount + 1, searching))
     case MineCmd =>
       val lastNonceToCheck = nonce + NonceStep
       powScheme.proveCandidate(candidateBlock, sk, nonce, lastNonceToCheck) match {
         case Some(newBlock) =>
           log.info(s"Found solution, sending it for validation")
           candidateGenerator ! newBlock.header.powSolution
+          // the search ends with its solution, and the next candidate starts another
+          context.become(mining(nonce, candidateBlock, solvedBlocksCount, searching = false))
         case None =>
           log.info(s"Trying nonce $lastNonceToCheck")
-          context.become(mining(lastNonceToCheck, candidateBlock, solvedBlocksCount))
+          context.become(mining(lastNonceToCheck, candidateBlock, solvedBlocksCount, searching = true))
           self ! MineCmd
       }
     case GetSolvedBlocksCount =>

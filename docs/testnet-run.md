@@ -175,13 +175,28 @@ the first node has mined it.
 
 **How many nodes mine** `[E]`. A chain with one mining node wastes none of its
 work: as the only miner, node 1 of 9.9 sent 513 solutions for 513 blocks. With
-three nodes mining, most solutions were thrown away by a fault of Ergo's
-internal miner, 162 of 379 heights held more than one block, a node went 68
-blocks without making one, and nodes reorganised up to 14 blocks deep (9.9).
-It stayed one chain and every transaction sent was mined. So mining beside
-others works and is not smooth: an operator who does should expect stretches
-with no block of their own and a log full of `None.get`, and nobody should
-read much into a few confirmations.
+three nodes mining on the release, 162 of 379 heights held more than one
+block, a node went 68 blocks without making one, nodes reorganised up to 14
+blocks deep, and the miners' logs filled with `None.get` (9.9). It stayed one
+chain and every transaction sent was mined.
+
+Two things are behind that, and 9.10 has them apart. The internal miner sent
+each solution several times, and its generator ended on the late copies. That
+is mended on branch `claude/internal-miner` (`DIVERGENCE.md` rows 84 to 86),
+which the release `v0.2.0-testnet.1` does not have. And a node announces a
+block it has mined before it has stored it, so the other nodes often wait
+`scorex.network.deliveryTimeout`, 10 seconds, for the block's body, on a chain
+whose blocks are 10 seconds apart. That is what makes the competing blocks, and
+it is not mended: with the miner mended and nothing else changed, 74 of 110
+heights held more than one block. The same nodes with
+`scorex.network.deliveryTimeout = 2s` in each one's file had 23 of 110.
+
+So mining beside others works and is not smooth. Until the second thing is
+dealt with, an operator who mines beside others should expect competing blocks
+and reorganisations of a few blocks, and nobody should read much into a few
+confirmations. With one mining node there are no competing blocks, and the
+other nodes still hold each block about 10 seconds after it was mined. All of
+this was measured on one machine, which is the worst case for it (9.10).
 
 ## 5. Start, and check the three lines that matter
 
@@ -231,6 +246,13 @@ What the alternatives mean:
 | `Modulus STUB verifier registered ...` | a devnet test-vector file was found. It proves nothing. Never on a network holding value. |
 | `predicateVerifierId is <id> but this node registered <other>` | your library is not this network's verifier. Rebuild, do not edit the config. |
 | a different genesis digest | your chain settings are not this network's. Almost always a missing `--testnet`. |
+| `predicateVerifierId is unset`, and a different genesis digest, with `--testnet` given | another node on this machine was started in the same instant. Stop this one, delete its `.ergo`, start it again. |
+
+That last one is one machine's trouble and not a network's `[E]` (9.10). A node
+copies its network's config out of the jar to `java.io.tmpdir/testnet.conf`
+before it reads it, so of two nodes started together one can read an empty file
+`[S]`. It still logs `Running in testnet network mode`. Start nodes on one
+machine one at a time.
 
 To mine, the wallet must exist and be unlocked:
 
@@ -416,6 +438,14 @@ One thread on each of several nodes meets the same fault, since a peer's block
 replaces a candidate as a second thread's does, and 9.9 has where the late
 solutions come from: the mining thread sends each solution once for every
 candidate it was handed since its last one.
+
+**Mended on branch `claude/internal-miner`**, which the release
+`v0.2.0-testnet.1` does not have: `DIVERGENCE.md` rows 84 and 85, and 9.10 has
+three nodes mining with them. The table above was measured before them and not
+again. The setting still buys nothing: every thread of a node starts at nonce 0
+with the same candidate and the same key, and under Autolykos 2 a nonce's hit
+does not depend on which thread tries it, so more threads search the same
+nonces `[S]`.
 
 ### 8.3 The predicate address at prefix 48
 
@@ -1040,6 +1070,13 @@ chain with one mining node does not meet it. A fix would be two small changes
 to mining code that is the node's own business and no rule of the chain; it is
 not made here.
 
+**Corrected by 9.10.** The three paragraphs above have the cause of the
+solutions sent again and of the generator's failures, and both are mended on
+branch `claude/internal-miner`. They are wrong to give it as the cause of the
+competing blocks. Those come from a block being announced before its miner has
+stored it, which 9.10 found in this rehearsal's own logs, and with the miner
+mended and nothing else changed there were more of them.
+
 **One script's check failed, and the node had not.** `testnet/spend-v2.sh`
 printed `block : not found` for its spend, which was in block 738 with its
 proofs section. The script walked down from the height `/info` gave and the
@@ -1053,3 +1090,132 @@ run beside this rehearsal from the same two files.
 Not run: more than one machine; a Docker image; a JDK other than 8 and 21; the
 library on another distribution; an external miner; a fix for the internal
 miner.
+
+### 9.10 The internal miner mended, and what makes three miners ragged `[E]`
+
+2026-12-15, 12:51 to 15:03 UTC, on the machine of 9.3 with nothing else
+running. Branch `claude/internal-miner`: `DIVERGENCE.md` rows 84 to 86,
+which are not in the release `v0.2.0-testnet.1`. Its jar, built at `81852e0`, is
+`modulus-node-0.2.0-testnet.1-14-81852e0c-SNAPSHOT.jar`, sha256
+`9fe2c829...38ff`. The library is the release's. Every run's output is in
+`docs/devnet-evidence/testnet-miner-rehearsal.txt`.
+
+9.9 ended with a fault of Ergo's internal miner and called it the cause of the
+competing blocks. It was the cause of half of what 9.9 saw. This section has
+the fault mended and the other half found.
+
+**What was mended.** The mining thread held one search for every candidate it
+had been given since its last solution, and sent a solution once for each (row
+84). The candidate generator ended on `None.get` when a copy came after the
+block was applied (row 85). And a generator could not start on a chain of
+exactly one block (row 86), which the tests for row 85 turned up and no
+rehearsal had met. Each has tests that fail on the code as it was and pass
+now, and the node suite is 835 passed, 0 failed, 2 ignored.
+
+**How it was run.** One cold start on the published release: node 1 mined
+alone to block 514, nodes 2 and 3 followed, and the three directories were
+copied. Every run began from that copy, so every run had the same blocks up to
+514 and the same difficulty from 513 to 640, 19911. In each, node 1's wallet
+was unlocked, nodes 5 and 6 were started with nothing and a wallet each, and
+the three mined to block 641. Nodes 2 and 3 ran the published release in every
+run, so each run is also nodes with the changes and nodes without them on one
+chain. What is counted is heights 531 to 640, 110 heights, from every node's
+API and log.
+
+| | the release | the branch | the branch, `deliveryTimeout = 2s` | the branch and the experiment |
+|---|---|---|---|---|
+| solutions the three miners sent | 555, 406, 385 | 72, 67, 73 | 49, 44, 47 | 40, 28, 50 |
+| blocks completed from them | 31, 66, 78 | 72, 65, 71 | 45, 42, 47 | 38, 26, 47 |
+| answered with an error | 31, 32, 23, as `Block already solved` | 0, 2, 2, as found for a block that had been overtaken | 4, 2, 0 | 2, 2, 3 |
+| times a generator ended on `None.get` | 493, 308, 284 | 0 | 0 | 0 |
+| heights with more than one block | 53 of 110 | 74 of 110 | 23 of 110 | 1 of 110 |
+| blocks that ended off the best chain | 62 | 98 | 24 | 1 |
+| reorganisations on a node, and the deepest | 12 to 17, 6 blocks | 14 to 28, 11 blocks | 5 to 10, 2 blocks | 0 or 1, 1 block |
+| seconds per block | 17.93 | 10.24 | 7.50 | 5.35 |
+| on nodes 2 and 3, a peer's block that came 2 s or more after its header | 71 and 78 of 110 | 75 of 109 and 79 of 110 | 72 and 74 of 110 | 0 of 110 on both |
+| from a miner completing a block to nodes 2 and 3 holding it, median | 20.05 s | 20.05 s | 4.04 s | 0.05 s |
+| `has not delivered network object ... on time`, nodes 2 and 3 | 981, 975 | 1246, 1142 | 955, 876 | 0, 0 |
+
+In every run all five nodes held node 1's block at height 640, and no log
+holds a block marked invalid.
+
+**The miner is mended.** In the three runs of the branch every solution a
+miner sent was either made into a block or refused once, and no generator
+ended. On the release node 1 sent 555 solutions for 31 blocks, in runs of up to
+49 with no new nonce tried between them, its generator ended 493 times, and
+it made 8 of the 110 blocks, where on the branch the three made 37, 22 and
+51. A solution that is refused is one a miner found for
+a block that a peer's block had just overtaken, and it is answered with
+`Invalid solution for current candidate and no previous candidate available`.
+The mining thread logs that at `ERROR`, as it logs every reply that is not a
+yes. It is a lost race and nothing to act on.
+
+**The chain is not, and the miner was not why.** With the miner mended and
+nothing else changed, 74 of 110 heights held more than one block and 98 blocks
+ended off the chain, against 53 and 62 with the release's miners. A mended miner wastes less of its time, so
+blocks come faster, and what makes the competing blocks has more to work on.
+
+What makes them `[S]`: a node announces a block it has mined before it has
+stored it. `CandidateGenerator.sendToNodeView` publishes `NewBlockMined`, and
+`ErgoNodeViewSynchronizer` sends the announcement of the header and of every
+section at once, where the block's own node has not yet written them (upstream's
+`82d7f87`, "immediately announce a new block before validation", in the fork
+base). A peer asks for the sections the moment it has the header. The miner
+answers with the sections it holds by then and says nothing of the others, and
+the peer asks again only after `scorex.network.deliveryTimeout`, which is 10
+seconds, of a peer picked at random that may not hold the block either. The
+chain's block interval is 10 seconds.
+
+It is in 9.9's own logs, and it does not need a second miner. Node 3 got the header of block 611 from node 1 at
+10:29:46.919 and the block's transactions at .926, logged `has not delivered
+network object ... on time` for the other two sections at 10:29:56.930, asked
+again and had the block at .950. From block 513 of that run, 83 of the 380
+blocks node 3 took came 2 seconds or more after their headers, 55 of them
+between 9 and 11. And in the five minutes before that, while node 1 mined
+alone, node 3 held each of its blocks a median of 10.03 seconds after node 1
+had completed it.
+
+**Two ways it was made better, neither on the branch.**
+
+*A line of config.* `scorex.network.deliveryTimeout = 2s` in every node's own
+file: the third column. A late block costs 2 seconds where it cost 10, heights with a second block fall from 74 to 23, no node reorganises more than 2 blocks deep
+and the same miners make a block every 7.5 seconds where they made one every
+10.2. It needs no new jar. It leaves the fault where it is: two blocks in
+three still come late. And a node gives up on something a peer never sends
+five times sooner, which showed once: a miner announces the AD proofs of a
+block it mined and then lost the race for, never stores them, and the three
+other nodes each logged `Exceeded max delivery attempts(100)` for them, 5 to
+7.5 minutes after the block was mined.
+
+*One more change to the code, as an experiment.* A jar of the branch with the
+synchronizer announcing a mined block when `LocalBlockApplied` arrives, which
+is when it did before `82d7f87`: the fourth column. One height in 110 held a
+second block, no block was late on any node, and the same miners made a block
+every 5.35 seconds, nearly twice the work of the second column out of the same
+machines. That jar came from a scratch branch that is not pushed, sha256
+`8bc4277f...f1f5`, and nothing of it is in this tree. Upstream's unreleased
+`v6.0.9` mends the same thing another way: it keeps the early announcement and
+has the synchronizer hold a copy of the mined block to answer from until
+history has it. Either is a change to network code, and neither is a rule of
+the chain.
+
+**What one machine does to these numbers** `[A]`. A request from a peer on the
+same machine reaches the miner in well under a millisecond, which is the worst
+case for a race against the miner's own disk. Between machines the request
+comes later and should be too early less often. That was not measured, so the
+second and third columns say that the fault is real and what it costs when it
+is met, and not how often a network of separate machines meets it.
+
+**Two nodes started in the same instant.** The first attempt at these runs
+started nodes 5 and 6 together, and node 5 came up on another chain: `Running
+in testnet network mode`, then `predicateVerifierId is unset` and a genesis
+digest of `cb63aa99...4502`, and node 1 dropped it at every handshake. A node
+copies its network's config out of the jar to `java.io.tmpdir/testnet.conf`
+before reading it (`ErgoSettingsReader.readConfig`, upstream's), so two that
+start together on one machine can leave one reading an empty file `[S]`. The
+three lines of section 5 show it. Nodes on one machine are started one at a
+time; the run was thrown away and done again.
+
+Not run: any of this on more than one machine; the published release with the
+2 second timeout; a chain with predicate spends in its blocks under three
+miners; more than one miner thread; an external miner.

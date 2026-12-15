@@ -431,4 +431,12 @@ class CandidateGeneratorPropSpec extends ErgoCorePropertyTest {
     }
     avgMiningTime shouldBe 200.millis
   }
+
+  property("the average block mining time of a chain with one block, or none, is zero") {
+    // The generator asks for this when it starts. One block gives one timestamp and
+    // no interval, and a generator that throws here is restarted to throw again.
+    CandidateGenerator.getBlockMiningTimeAvg(Vector(System.currentTimeMillis())) shouldBe Duration.Zero
+    CandidateGenerator.getBlockMiningTimeAvg(Vector.empty) shouldBe Duration.Zero
+    CandidateGenerator.getBlockMiningTimeAvg(Vector(1000L, 1300L)) shouldBe 300.millis
+  }
 }

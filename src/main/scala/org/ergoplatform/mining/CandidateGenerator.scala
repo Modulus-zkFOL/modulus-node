@@ -251,25 +251,33 @@ class CandidateGenerator(
           preSolution
         }
       val result: StatusReply[Unit] = {
-        val newBlock = state.cachedCandidate
+        val newBlockOpt = state.cachedCandidate
           .map(candidate => completeBlock(candidate.candidateBlock, solution))
           .filter(block => ergoSettings.chainSettings.powScheme.validate(block.header).isSuccess)
-          .getOrElse {
+          .orElse {
             log.info(s"Using previous candidate as a solution: " + state.cachedPreviousCandidate)
-            completeBlock(state.cachedPreviousCandidate.get.candidateBlock, solution)
+            state.cachedPreviousCandidate.map(previous => completeBlock(previous.candidateBlock, solution))
           }
-        log.info(s"New block mined, header: ${newBlock.header}")
-        ergoSettings.chainSettings.powScheme.validate(newBlock.header) match {
-          case Success(_) =>
-            sendToNodeView(newBlock)
-            context.become(initialized(state.copy(solvedBlock = Some(newBlock))))
-            StatusReply.success(())
-          case Failure(exception) =>
-            log.warn(s"Removing candidates due to invalid block", exception)
-            context.become(initialized(state.copy(cachedCandidate = None, cachedPreviousCandidate = None)))
-            StatusReply.error(
-              new Exception(s"Invalid block mined: ${exception.getMessage}", exception)
-            )
+        newBlockOpt match {
+          case Some(newBlock) =>
+            log.info(s"New block mined, header: ${newBlock.header}")
+            ergoSettings.chainSettings.powScheme.validate(newBlock.header) match {
+              case Success(_) =>
+                sendToNodeView(newBlock)
+                context.become(initialized(state.copy(solvedBlock = Some(newBlock))))
+                StatusReply.success(())
+              case Failure(exception) =>
+                log.warn(s"Removing candidates due to invalid block", exception)
+                context.become(initialized(state.copy(cachedCandidate = None, cachedPreviousCandidate = None)))
+                StatusReply.error(
+                  new Exception(s"Invalid block mined: ${exception.getMessage}", exception)
+                )
+            }
+          case None =>
+            // Modulus: there is no previous candidate once a block was applied, and a solution
+            // found for the candidate of the block before it is what a miner sends when another
+            // block came first. It is refused, and the current candidate is kept for its own.
+            StatusReply.error("Invalid solution for current candidate and no previous candidate available")
         }
       }
       log.info(s"Processed solution $solution with the result $result")
@@ -407,12 +415,17 @@ object CandidateGenerator extends ScorexLogging {
   def getBlockMiningTimeAvg(
     timestamps: IndexedSeq[Header.Timestamp]
   ): FiniteDuration = {
+    // Modulus: a chain of one block gives one window of one timestamp, which is no interval
     val miningTimes =
       timestamps.sorted
         .sliding(2, 1)
-        .map { case IndexedSeq(prev, next) => next - prev }
+        .collect { case IndexedSeq(prev, next) => next - prev }
         .toVector
-    Math.round(miningTimes.sum / miningTimes.length.toDouble).millis
+    if (miningTimes.nonEmpty) {
+      Math.round(miningTimes.sum / miningTimes.length.toDouble).millis
+    } else {
+      Duration.Zero
+    }
   }
 
   /** Get average count of transactions per block */

@@ -9,13 +9,14 @@ ergo {
   networkType = "testnet"
   node {
     mining = __MINING__
-    # Local, not consensus. Leave this at 1 unless you have measured otherwise.
-    # Ergo's internal miner races itself above one thread: a late solution for a
-    # candidate that has since been replaced fails PoW validation, and the
-    # fallback path does `cachedPreviousCandidate.get` on a None, killing the
-    # CandidateGenerator actor. Measured here at 3 threads: 76 such crashes for
-    # 3 blocks mined, roughly ten times slower than the same node at 1 thread.
-    # Upstream code, not ours; use an external miner to go wider.
+    # Local, not consensus. Leave this at 1. Every thread starts at nonce 0 with
+    # the same candidate and key, so more threads search the same nonces. In the
+    # release v0.2.0-testnet.1 they also end the CandidateGenerator actor: a
+    # late solution for a candidate that has since been replaced fails PoW
+    # validation, and the fallback does `cachedPreviousCandidate.get` on a None.
+    # Measured there at 3 threads: 76 such crashes for 3 blocks mined, roughly
+    # ten times slower than the same node at 1 thread. DIVERGENCE.md rows 84 and
+    # 85 remove the crash. Use an external miner to go wider.
     internalMinersCount = __MINERS__
     # A lone node makes blocks with no peers. Only node 1 does this, and only
     # because a fresh network has nobody to receive work from.

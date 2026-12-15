@@ -70,7 +70,8 @@ LIB=$ZKFOL/native/zkfol_zinc_plus/target/release/libzkfol_zinc_plus.so
 
 VERIFIER_ID="zkfol-native:zkfol-statement-v1/zinc-plus-66776a3" CONTRACTS_FROM=800 \
   bash devnet/make-configs.sh $BASE
-for N in 1 2 3; do ZKFOL_LIBRARY=$LIB bash devnet/start-node.sh $N $BASE; done
+# one at a time: two nodes started in the same instant can leave one without its network config
+for N in 1 2 3; do ZKFOL_LIBRARY=$LIB bash devnet/start-node.sh $N $BASE; sleep 3; done
 curl -sS -X POST http://127.0.0.1:9052/wallet/init \
   -H "Content-Type: application/json" -H "api_key: hello" \
   -d '{"pass":"modulus-devnet","mnemonicPass":""}'

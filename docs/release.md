@@ -221,6 +221,16 @@ nodes left standing, and two nodes restarted are in `docs/testnet-run.md` 9.9,
 with what the run found about several nodes mining at once. It was one
 machine. No network has run this release.
 
+**Since the release** `[E]`, 2026-12-15. Branch `claude/internal-miner` mends
+the two faults of the internal miner that the rehearsal met with three nodes
+mining, and a third that its tests turned up (`DIVERGENCE.md` rows 84 to 86).
+It is not merged, and this release does not have it. The same work found that
+the competing blocks of that rehearsal have another cause, a block announced
+before its miner has stored it, which is not mended
+(`docs/testnet-run.md` 9.10, `docs/outstanding-actions.md` item 13). Neither is
+a rule of the chain: nodes of this release and nodes of the branch were on one
+chain in every run.
+
 ## Running one
 
 `docs/testnet-run.md`. Section 1 is the four things every operator must have
@@ -230,7 +240,7 @@ work.
 
 ## Before this is a public testnet
 
-Four things, none of them code:
+Four things that are not code, and a fifth that may be:
 
 1. **Seed nodes.** `knownPeers` is empty on purpose, because Ergo's seeds point at
    a chain with different magic bytes. The first operators name each other by
@@ -239,5 +249,10 @@ Four things, none of them code:
    published beside the jar with its checksum.
 3. **A real API key.** Every config in this tree ships `blake2b256("hello")`.
 4. **A human review.** See above.
+5. **More than one mining node.** With one, the chain is smooth. With three on
+   one machine it was not: this release's miner sends a solution several times
+   and its generator fails on the copies, which a branch mends, and a mined
+   block reaches the other nodes late, which nothing mends yet
+   (`docs/outstanding-actions.md` items 11 and 13).
 
 `docs/outstanding-actions.md` section 1b is the live version of this list.
