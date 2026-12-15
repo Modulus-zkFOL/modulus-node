@@ -156,7 +156,11 @@ class ErgoNodeViewSynchronizer(networkControllerRef: ActorRef,
     *
     * A version 2 predicate spend names its proof by digest and the proof travels
     * separately, so the two can arrive in either order. This holds the proof until
-    * its transaction turns up. Bounded by the numbers Ergo already applies to
+    * its transaction turns up. The proofs of a transaction the pool takes are put
+    * here as well, whichever way they came: a peer that takes the same transaction
+    * announces them back, and a node that looked only at proofs still waiting would
+    * ask for what it holds. They are also at hand, then, for another transaction
+    * that names one of them. Bounded by the numbers Ergo already applies to
     * in-flight transactions rather than by new tunables, since a proof with no
     * transaction is the same kind of speculative hold: see `evictStagedProofs`.
     * Nothing else empties this. A staged proof its transaction picked up is a
@@ -819,6 +823,10 @@ class ErgoNodeViewSynchronizer(networkControllerRef: ActorRef,
           penalizeMisbehavingPeer(remote)
           log.warn(s"Unusable mempool proof $id from ${remote.toString}")
       }
+      // The request is over either way. Left open, the delivery check would ask for
+      // the proof again every `deliveryTimeout`, and nothing would end that: the count
+      // of checks only grows while nothing arrives, and the proof arrives each time.
+      deliveryTracker.setUnknown(id, MempoolProof.modifierTypeId)
     }
     evictStagedProofs()
   }
@@ -928,6 +936,10 @@ class ErgoNodeViewSynchronizer(networkControllerRef: ActorRef,
           log.info(s"Got spammy transactions: $spammyTxs")
           penalizeSpammingPeer(remote)
         }
+      } else if (typeId == MempoolProof.modifierTypeId) {
+        // A proof whose request is closed or forgotten: a late one, or a second copy.
+        // It is dropped like a transaction nobody asked for, and its sender is not penalized.
+        log.debug(s"Dropping ${spam.values.map(_.size).sum} mempool proofs not asked for, sent by peer $remote")
       } else {
         spam.foreach { case (status, mods) =>
           log.info(s"Spam attempt: non-requested modifiers of type $typeId and status $status " +
@@ -1221,11 +1233,16 @@ class ErgoNodeViewSynchronizer(networkControllerRef: ActorRef,
           Seq.empty
         }
       case MempoolProof.modifierTypeId =>
-        // Not a block section, so history cannot answer whether we have it: the
-        // staging cache is the only place one lives. Falling through to the
-        // generic branch below would ask `hr` about an id it has never heard of.
+        // Not a block section, so history cannot answer whether we have it: a proof
+        // this node has is staged. One it has asked for is in the delivery tracker,
+        // and is not asked for twice: the second copy would arrive for a request
+        // already closed. Falling through to the generic branch below would ask `hr`
+        // about an id it has never heard of.
         if (txAcceptanceFilter) {
-          invData.ids.filterNot(stagedProofs.contains)
+          invData.ids.filter { id =>
+            !stagedProofs.contains(id) &&
+              deliveryTracker.status(id, modifierTypeId, Seq.empty) == ModifiersStatus.Unknown
+          }
         } else {
           Seq.empty
         }
@@ -1240,10 +1257,19 @@ class ErgoNodeViewSynchronizer(networkControllerRef: ActorRef,
     }
   }
 
-  /** Tell peers which proofs this transaction's spends refer to. */
+  /**
+    * Tell peers which proofs this transaction's spends refer to, and stage them: this node
+    * holds them now, so it does not ask for them when a peer announces them back.
+    */
   protected def announceProofs(utx: UnconfirmedTransaction): Unit =
     if (utx.proofs.nonEmpty) {
-      val ids = utx.proofs.map(p => bytesToId(BlockProofs.proofDigest(p)))
+      val now = System.currentTimeMillis()
+      val ids = utx.proofs.map { p =>
+        val id = bytesToId(BlockProofs.proofDigest(p))
+        stagedProofs.put(id, (p, now))
+        id
+      }
+      evictStagedProofs()
       networkControllerRef ! SendToNetwork(
         Message(InvSpec, Right(InvData(MempoolProof.modifierTypeId, ids)), None),
         Broadcast)
@@ -1349,7 +1375,9 @@ class ErgoNodeViewSynchronizer(networkControllerRef: ActorRef,
       if (deliveryTracker.status(modifierId, modifierTypeId, Seq.empty) == ModifiersStatus.Requested) {
         // If transaction not delivered on time, we just forget about it.
         // It could be removed from other peer's mempool, so no reason to penalize the peer.
-        if (modifierTypeId == ErgoTransaction.modifierTypeId) {
+        // A mempool proof lives where its transaction does and is forgotten the same way:
+        // the next peer to take the transaction announces the proof again.
+        if (modifierTypeId == ErgoTransaction.modifierTypeId || modifierTypeId == MempoolProof.modifierTypeId) {
           deliveryTracker.clearStatusForModifier(modifierId, modifierTypeId, ModifiersStatus.Requested)
         } else {
           // A block section is not delivered on time.
