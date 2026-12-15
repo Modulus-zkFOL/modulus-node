@@ -415,12 +415,17 @@ object CandidateGenerator extends ScorexLogging {
   def getBlockMiningTimeAvg(
     timestamps: IndexedSeq[Header.Timestamp]
   ): FiniteDuration = {
+    // Modulus: a chain of one block gives one window of one timestamp, which is no interval
     val miningTimes =
       timestamps.sorted
         .sliding(2, 1)
-        .map { case IndexedSeq(prev, next) => next - prev }
+        .collect { case IndexedSeq(prev, next) => next - prev }
         .toVector
-    Math.round(miningTimes.sum / miningTimes.length.toDouble).millis
+    if (miningTimes.nonEmpty) {
+      Math.round(miningTimes.sum / miningTimes.length.toDouble).millis
+    } else {
+      Duration.Zero
+    }
   }
 
   /** Get average count of transactions per block */
