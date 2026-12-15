@@ -37,18 +37,21 @@ deliberate: a node that guesses is a node that can split the chain.
 
 ## 2. Get the node and the verifier, or build them
 
-**The release.** `v0.2.0-testnet.1` on the repository's releases page carries
-the two files a node of the second chain runs, with their checksums and a
-manifest of what built them:
+**The release.** A release on the repository's releases page carries the two
+files a node of the second chain runs, with their checksums and a manifest of
+what built them. `v0.2.0-testnet.1` is published. `v0.2.0-testnet.2` is that
+node with mining by several nodes mended (section 4) and the same verifier
+library, byte for byte: it was built and rehearsed on 2026-12-15 (9.12) `[E]`
+and is the owner's to publish, and `docs/release.md` says where that stands.
 
 ```sh
 sha256sum -c SHA256SUMS
-# modulus-node-0.2.0-testnet.1.jar: OK
+# modulus-node-0.2.0-testnet.2.jar: OK      (0.2.0-testnet.1 in the first release)
 # libzkfol_zinc_plus.so: OK
 ```
 
-The four files as GitHub serves them were downloaded again on 2026-12-15, they
-are byte for byte the files built from the tag, and a chain was run on them
+The four files of `v0.2.0-testnet.1` as GitHub serves them were downloaded
+again on 2026-12-15, they are byte for byte the files built from the tag, and a chain was run on them
 (9.9) `[E]`. The node needs a Java runtime: Java 8 is what it is built and
 tested with, and one node of 9.9 ran on Java 21 `[E]`.
 
@@ -182,19 +185,20 @@ chain and every transaction sent was mined.
 
 Two things are behind that, and 9.10 has them apart. The internal miner sent
 each solution several times, and its generator ended on the late copies. That
-is mended on branch `claude/internal-miner` (`DIVERGENCE.md` rows 84 to 86),
-which the release `v0.2.0-testnet.1` does not have. And a node announces a
+is mended by `DIVERGENCE.md` rows 84 to 86, which the release
+`v0.2.0-testnet.1` does not have. And a node of that release announces a
 block it has mined before it has stored it, so the other nodes often wait
 `scorex.network.deliveryTimeout`, 10 seconds, for the block's body, on a chain
 whose blocks are 10 seconds apart. That is what makes the competing blocks:
 with the miner mended and nothing else changed, 74 of 110 heights held more
-than one block. It is mended on branch `claude/announce-when-applied`
-(`DIVERGENCE.md` row 87), where a node announces a mined block once it has
-applied it: 1 of 110 (9.11). Without that change,
+than one block. It is mended by `DIVERGENCE.md` row 87, where a node announces
+a mined block once it has applied it: 1 of 110 (9.11). Without that change,
 `scorex.network.deliveryTimeout = 2s` in each node's file had 23 of 110.
 
-So with both mended, three nodes mining on one machine made a smooth chain. The
-release `v0.2.0-testnet.1` has neither. On it, one mining node makes no
+So with both mended, three nodes mining on one machine made a smooth chain.
+`v0.2.0-testnet.2` is built with both, and the rehearsal of its own files had
+1 height of 210 with a second block (9.12). The release `v0.2.0-testnet.1` has
+neither. On it, one mining node makes no
 competing blocks and the other nodes hold each block about 10 seconds after it
 was mined, and several mining nodes make what 9.9 saw. All of this was measured
 on one machine, which is the worst case for the second thing (9.10).
@@ -440,8 +444,8 @@ replaces a candidate as a second thread's does, and 9.9 has where the late
 solutions come from: the mining thread sends each solution once for every
 candidate it was handed since its last one.
 
-**Mended on branch `claude/internal-miner`**, which the release
-`v0.2.0-testnet.1` does not have: `DIVERGENCE.md` rows 84 and 85, and 9.10 has
+**Mended since, and `v0.2.0-testnet.2` is built with it**. The release
+`v0.2.0-testnet.1` does not have it: `DIVERGENCE.md` rows 84 and 85, and 9.10 has
 three nodes mining with them. The table above was measured before them and not
 again. The setting still buys nothing: every thread of a node starts at nonce 0
 with the same candidate and the same key, and under Autolykos 2 a nonce's hit
@@ -588,7 +592,10 @@ machine, every node a process on loopback (9.3).
 
 Since 2026-12-15 the second chain's node and verifier are release
 `v0.2.0-testnet.1`, cut from `main` at `ff5767e` (`docs/release.md`), and 9.9
-is the rehearsal of the files as published.
+is the rehearsal of the files as published. `v0.2.0-testnet.2`, built from
+`main` at `194e3d0` the same day, is that node with `DIVERGENCE.md` rows 84 to
+88 and the same verifier library, and 9.12 is its rehearsal. It is not
+published at the time of writing.
 
 ### 9.1 What changed, and what did not
 
@@ -653,7 +660,8 @@ proofs and its node stays up (6.3, and 9.8 here). What 6.3 leaves open, the
 work a crafted proof's bytes can ask for among it, is there for whoever decides
 when this network opens to everyone.
 
-1. Take the verifier of release `v0.2.0-testnet.1`, `libzkfol_zinc_plus.so`,
+1. Take the verifier of the release, `libzkfol_zinc_plus.so`, the same file in
+   `v0.2.0-testnet.1` and `v0.2.0-testnet.2`,
    and check it against the release's `SHA256SUMS` (section 2). Or build it
    from the pinned zkFOL commit, and check the id.
 
@@ -668,8 +676,11 @@ when this network opens to everyone.
    with access to the organization's repositories. A library of your own build
    has another checksum than the published one and the same id (section 2).
 
-2. Take the node of the same release, `modulus-node-0.2.0-testnet.1.jar`, and
-   check it the same way. Or build it from the tag `v0.2.0-testnet.1`.
+2. Take the node of the newest published release and check it the same way:
+   `modulus-node-0.2.0-testnet.2.jar` once `v0.2.0-testnet.2` is published
+   (`docs/release.md`), `modulus-node-0.2.0-testnet.1.jar` until then. Or build
+   it from the release's commit, `ff5767e` for the first and `194e3d0` for the
+   second.
 
    ```sh
    . ./env8.sh
@@ -1274,3 +1285,80 @@ best case for showing it gone.
 
 Not run: more than one machine; three miners on blocks with predicate spends;
 the contract runs of 9.9 on this jar.
+
+### 9.12 `v0.2.0-testnet.2`, rehearsed from genesis `[E]`
+
+2026-12-15, 16:01 to 16:37 UTC. The jar and the library of `v0.2.0-testnet.2`
+as `bin/build-release.sh` wrote them (`docs/release.md`), on the machine of
+9.10 and 9.11: Intel Xeon at 2.30 GHz, 4 cores, 15 GiB, Linux 6.18.44, OpenJDK
+1.8.0_514, every node a process on loopback. Six nodes, all on the release's
+jar, with configs from `testnet/make-configs.sh`, started one at a time
+(section 5). The outputs are in
+`docs/devnet-evidence/testnet-release-2-rehearsal.txt`.
+
+**From nothing.** Node 1 mined alone from an empty directory with nodes 2 and
+3 following it, and nodes 5 and 6 began to mine at height 513. Node 1's first
+reward matured at height 721, 31 minutes 14 seconds after block 1.
+
+| heights | difficulty | seconds per block |
+|---|---|---|
+| 1 to 256 | 1 | 0.22 |
+| 257 to 384 | 45 | 0.22 |
+| 385 to 512 | 4043 | 2.73 |
+| 513 to 640 | 20363 | 5.40 |
+| 641 to 741 | 45089 | 9.33 |
+
+**Three nodes mining, heights 531 to 740.**
+
+| | |
+|---|---|
+| heights with more than one block | 1 of 210 |
+| blocks off the best chain | 1 of the 211 made |
+| reorganisations | 1, one block deep, on node 5 |
+| best chain by miner | 72, 63, 75 |
+| seconds per block | 7.11 |
+| a peer's block held whole within 0.5 s of its header | every time, on all five nodes: 138, 210, 210, 146 and 135 times |
+| from a miner completing a block to nodes 2 and 3 holding it | median 0.051 and 0.050 s, 90th percentile 0.105 and 0.110 s, longest 1.10 s, 211 blocks |
+| solutions each miner sent | 76, 67, 78 |
+| blocks each completed | 72, 64, 75 |
+| solutions refused as fitting no candidate (row 85) | 4, 3, 3 |
+| generator ended on `None.get` or `MatchError` | 0 |
+| nonces a second, each miner | 1299, 1297, 1291 |
+
+`ERROR` lines in the whole run: 5 on node 1, 11 on node 5, 22 on node 6, none
+on nodes 2, 3 and 4. All five on node 1 are the mining thread's line for a
+refused solution, which nodes 5 and 6 have 4 and 3 times. The rest, 7 and 19,
+are `Failed to produce proofs for transactions, but emission box is found`, the
+line a joining miner has logged in every run since 9.10 (`DIVERGENCE.md`,
+internal miner notes). No node logged `is marked as invalid` or `Error while
+applying full block`.
+
+**Spends, in blocks mined by three nodes.** `testnet/spend.sh`,
+`testnet/spend-v2.sh` and `VERSION=1 testnet/spend.sh` with the `hop(64)`
+statement and proof, between heights 721 and 738:
+
+| version | the proof travels | tampered proof | empty or absent proof | real proof |
+|---|---|---|---|---|
+| 3 | deflated in the input, 46,506 bytes as 12,895 | HTTP 400 | HTTP 400 | HTTP 200, box spent |
+| 2 | beside the transaction, 46,506 bytes | HTTP 400 | HTTP 400 | HTTP 200, box spent, in block 733 |
+| 1 | raw in the input, 46,506 bytes | HTTP 400 | HTTP 400 | HTTP 200, box spent |
+
+**A node from nothing.** Node 4 was started with an empty directory when node
+1 was at height 738. 35 seconds later it was at height 741 with the others. It
+logged no `ERROR` line, and it holds block 733 with its proofs section, one
+proof of 46,506 bytes.
+
+**At the end** all six nodes were at height 741 on the same block,
+`6f578cf12dcd5adf`, with the same `genesisBlockId`, `848521f122c7930b`, and
+`appVersion` `0.2.0-testnet.2`. Their data directories held 11 to 16 MB.
+
+**What it found.** After the version 2 spend, every node asked a peer for that
+spend's proof again every 10 seconds and was sent it each time, until the
+nodes were stopped: `docs/outstanding-actions.md` item 14. The release
+`v0.2.0-testnet.1` does the same, and the logs of 9.9 have it for 47 minutes.
+No rule of the chain is involved. It costs traffic and log lines.
+
+Not run on these files: more than one machine; the contract runs of 9.9 (four
+source files differ between the releases, in the miner and the block
+announcement, and none of them is contract code); a node on OpenJDK 21; crafted
+proofs; a restart.

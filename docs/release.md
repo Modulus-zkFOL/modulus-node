@@ -221,19 +221,76 @@ nodes left standing, and two nodes restarted are in `docs/testnet-run.md` 9.9,
 with what the run found about several nodes mining at once. It was one
 machine. No network has run this release.
 
-**Since the release** `[E]`, 2026-12-15. Branch `claude/internal-miner` mends
+**Since the release** `[E]`, 2026-12-15. Branch `claude/internal-miner` mended
 the two faults of the internal miner that the rehearsal met with three nodes
 mining, and a third that its tests turned up (`DIVERGENCE.md` rows 84 to 86).
-It is not merged, and this release does not have it. The same work found that
-the competing blocks of that rehearsal have another cause, a block announced
-before its miner has stored it, which is not mended
-(`docs/testnet-run.md` 9.10, `docs/outstanding-actions.md` item 13). Neither is
-a rule of the chain: nodes of this release and nodes of the branch were on one
-chain in every run.
+This release does not have them. The same work found that the competing blocks
+of that rehearsal have another cause, a block announced before its miner has
+stored it (`docs/testnet-run.md` 9.10, `docs/outstanding-actions.md` item 13).
+Neither is a rule of the chain: nodes of this release and nodes of the branch
+were on one chain in every run.
 
-That second cause is mended on branch `claude/announce-when-applied`
+That second cause was mended on branch `claude/announce-when-applied`
 (`DIVERGENCE.md` row 87, `docs/testnet-run.md` 9.11), which this release does
-not have either.
+not have either. Both branches are merged into `main`, as `572275d` and
+`194e3d0`, and `v0.2.0-testnet.2` below is built from the second.
+
+## `v0.2.0-testnet.2`, built and rehearsed, not published `[E]`
+
+2026-12-15. A local tag on `main` at `194e3d0`, the merge that carries
+`DIVERGENCE.md` rows 84 to 88: the internal miner's three faults, a mined block
+announced once it is applied, and one test made patient. CI passed on that
+commit: run 49583107690, every job, on the first attempt. Four source files
+differ between the two release commits, in the miner and in the code that
+announces blocks, and no resource file does: `testnet.conf` is the one of
+`v0.2.0-testnet.1`. `bin/build-release.sh` against zkFOL `c3df89a` wrote:
+
+| file | sha256 |
+|---|---|
+| `modulus-node-0.2.0-testnet.2.jar` | `82cef1bd1281850a33838ec8b5989a0480ce7440cc86c97657a4cf1bab28aad8` |
+| `libzkfol_zinc_plus.so` | `75feb68314c9cb3df50ca87d450bef37b730b3e3dd8644e0620465675387550c` |
+| `MANIFEST.txt` | `b48bdbd08fc6dc91ee7f0b1871ef573c3a63ef85ed254dd63c4760352c17f963` |
+| `SHA256SUMS` | `e0ca84c9705eea19bfd986b09204d04b443bf738f67f54a12f762273163ae7b7` |
+
+The library is byte for byte the file of `v0.2.0-testnet.1`: cargo found it
+current and reused it. The jar was assembled with OpenJDK 1.8.0_514 and sbt
+1.11.1, and a second build from a fresh clone of the tag, on the same machine,
+gave the same jar byte for byte. `MANIFEST.txt` still says the jar's
+reproducibility is unmeasured. That sentence is the build script's, and one
+rebuild on one machine is all that was measured.
+
+A node started from the two files printed the three lines of the runbook's
+section 5 with the id and the genesis digest above, and its `/info` reported
+`appVersion` `0.2.0-testnet.2` on network `testnet`.
+
+**Rehearsed** `[E]`, 2026-12-15, `docs/testnet-run.md` 9.12. Six nodes ran the
+jar and the library as a chain from genesis for 35 minutes, 741 blocks: three
+mining from height 513, and one started with nothing at the end. Over heights
+531 to 740, 1 height of 210 held a second block, the one reorganisation was one
+block deep, every block reached the other nodes whole within half a second of
+its header, and no miner's generator ended. Predicate spends in each of the
+three ways a proof travels were mined by three nodes, each after a tampered
+proof and an empty or absent proof were refused against the same box. The node
+started with nothing held the chain 35 seconds later, proofs section included.
+It was one machine. The contract runs, a node on OpenJDK 21, crafted proofs
+and a restart were not repeated on these files.
+
+A node of `v0.2.0-testnet.1` is upgraded in place. In the runs of 9.10 and
+9.11 node 1 continued, on a jar with this release's node code, a data directory
+that the published `v0.2.0-testnet.1` had written, and nodes of that release
+followed the chain it mined `[E]`.
+
+**One fault found, which `v0.2.0-testnet.1` has too** `[E]`. After a spend
+whose proof travels beside its transaction (proposition versions 2 and 5),
+every node asks a peer for that proof again every 10 seconds, is sent it, and
+asks again, until the node is restarted. It is traffic and log lines and no
+rule of the chain. `docs/outstanding-actions.md` item 14 has the evidence and
+the cause. It is not mended.
+
+**Not published.** The session that built it can push branches and not tags,
+and may not create releases, as with `v0.2.0-testnet.1`. Publishing is the
+owner's, and so is the decision whether this release goes out as built or
+waits for item 14. The release text is `docs/release-notes-v0.2.0-testnet.2.md`.
 
 ## Running one
 
@@ -244,7 +301,7 @@ work.
 
 ## Before this is a public testnet
 
-Four things that are not code, and a fifth that may be:
+Four things that are not code, and two that are:
 
 1. **Seed nodes.** `knownPeers` is empty on purpose, because Ergo's seeds point at
    a chain with different magic bytes. The first operators name each other by
@@ -254,10 +311,13 @@ Four things that are not code, and a fifth that may be:
 3. **A real API key.** Every config in this tree ships `blake2b256("hello")`.
 4. **A human review.** See above.
 5. **More than one mining node.** With one, the chain is smooth. With three on
-   one machine it was not: this release's miner sends a solution several times
-   and its generator fails on the copies, and a mined block reaches the other
-   nodes late. Both are mended since this release, the first on `main` and the
-   second on a branch (`docs/outstanding-actions.md` items 11 and 13), and a
-   release with them has not been built.
+   one machine `v0.2.0-testnet.1` was not: its miner sends a solution several
+   times and its generator fails on the copies, and a mined block reaches the
+   other nodes late. Both are mended in `v0.2.0-testnet.2`
+   (`docs/outstanding-actions.md` items 11 and 13), which is built and
+   rehearsed and not published. Every measurement of it was one machine.
+6. **A proof beside a transaction is asked for again without end.** Both
+   releases do it after a version 2 or version 5 spend. It costs traffic and
+   log lines and breaks no rule (`docs/outstanding-actions.md` item 14).
 
 `docs/outstanding-actions.md` section 1b is the live version of this list.
