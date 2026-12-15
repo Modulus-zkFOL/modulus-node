@@ -186,17 +186,18 @@ is mended on branch `claude/internal-miner` (`DIVERGENCE.md` rows 84 to 86),
 which the release `v0.2.0-testnet.1` does not have. And a node announces a
 block it has mined before it has stored it, so the other nodes often wait
 `scorex.network.deliveryTimeout`, 10 seconds, for the block's body, on a chain
-whose blocks are 10 seconds apart. That is what makes the competing blocks, and
-it is not mended: with the miner mended and nothing else changed, 74 of 110
-heights held more than one block. The same nodes with
-`scorex.network.deliveryTimeout = 2s` in each one's file had 23 of 110.
+whose blocks are 10 seconds apart. That is what makes the competing blocks:
+with the miner mended and nothing else changed, 74 of 110 heights held more
+than one block. It is mended on branch `claude/announce-when-applied`
+(`DIVERGENCE.md` row 87), where a node announces a mined block once it has
+applied it: 1 of 110 (9.11). Without that change,
+`scorex.network.deliveryTimeout = 2s` in each node's file had 23 of 110.
 
-So mining beside others works and is not smooth. Until the second thing is
-dealt with, an operator who mines beside others should expect competing blocks
-and reorganisations of a few blocks, and nobody should read much into a few
-confirmations. With one mining node there are no competing blocks, and the
-other nodes still hold each block about 10 seconds after it was mined. All of
-this was measured on one machine, which is the worst case for it (9.10).
+So with both mended, three nodes mining on one machine made a smooth chain. The
+release `v0.2.0-testnet.1` has neither. On it, one mining node makes no
+competing blocks and the other nodes hold each block about 10 seconds after it
+was mined, and several mining nodes make what 9.9 saw. All of this was measured
+on one machine, which is the worst case for the second thing (9.10).
 
 ## 5. Start, and check the three lines that matter
 
@@ -1219,3 +1220,57 @@ time; the run was thrown away and done again.
 Not run: any of this on more than one machine; the published release with the
 2 second timeout; a chain with predicate spends in its blocks under three
 miners; more than one miner thread; an external miner.
+
+### 9.11 A mined block announced once it is applied `[E]`
+
+2026-12-15, 15:23 to 15:38 UTC, on the machine of 9.3 with nothing else
+running, from the cold start of 9.10. Branch `claude/announce-when-applied` at
+`cf33567`: `DIVERGENCE.md` row 87 on top of rows 84 to 86, none of them in the
+release `v0.2.0-testnet.1`. Jar
+`modulus-node-0.2.0-testnet.1-18-cf335674-SNAPSHOT.jar`, sha256
+`dfa5d217...da70`. The run's output is in
+`docs/devnet-evidence/testnet-announcement-rehearsal.txt`.
+
+This is 9.10's experiment made in the tree. The synchronizer sends the
+announcement of a mined block when `LocalBlockApplied` arrives and nothing when
+`NewBlockMined` does, which is when upstream sent it before its `82d7f87`. Five
+of upstream's tests said the old order and now say this one, three of them
+fail on the code as it was, and the node suite is 835 passed, 0 failed, 2
+ignored.
+
+Run as in 9.10: nodes 1, 5 and 6 mining on the branch's jar, nodes 2 and 3 on
+the published release, heights 531 to 640 at difficulty 19911.
+
+| | the release | rows 84 to 86 | and row 87 |
+|---|---|---|---|
+| solutions the three miners sent | 555, 406, 385 | 72, 67, 73 | 39, 40, 36 |
+| blocks completed from them | 31, 66, 78 | 72, 65, 71 | 35, 40, 36 |
+| times a generator ended on `None.get` | 493, 308, 284 | 0 | 0 |
+| heights with more than one block | 53 of 110 | 74 of 110 | 1 of 110 |
+| blocks that ended off the best chain | 62 | 98 | 1 |
+| the deepest reorganisation on a node | 6 blocks | 11 blocks | 1 block |
+| seconds per block | 17.93 | 10.24 | 5.87 |
+| from a miner completing a block to nodes 2 and 3 holding it, median | 20.05 s | 20.05 s | 0.05 s |
+| `has not delivered network object ... on time`, nodes 2 and 3 | 981, 975 | 1246, 1142 | 0, 0 |
+
+The first two columns are 9.10's. In the third, all five nodes held node 1's
+block at height 640, the three miners made 35, 39 and 36 of the 110 blocks, the
+four solutions that made no block were refused once each as found for a block
+that had been overtaken, and the slowest block reached nodes 2 and 3 in 0.73
+seconds. The same miners at the same difficulty made three blocks in the time
+the release's made one.
+
+**What it costs.** A mined block is announced after its miner has applied it,
+and no longer while it does. From a miner completing a block to its announcing
+it took a median of 13 ms, the longest 116 ms, over 131 blocks that held one
+transaction each. A block of many predicate spends takes its miner longer to
+apply, and its announcement waits that long `[A]`; three miners were not run on
+such blocks.
+
+**What is as it was.** `scorex.network.deliveryTimeout` is 10 seconds, so a
+request that goes unanswered for any other reason waits that long. And it was
+one machine: 9.10 has why that is the worst case for the fault, and so the
+best case for showing it gone.
+
+Not run: more than one machine; three miners on blocks with predicate spends;
+the contract runs of 9.9 on this jar.

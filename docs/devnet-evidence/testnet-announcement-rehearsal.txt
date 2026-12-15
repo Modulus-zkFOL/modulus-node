@@ -1,0 +1,161 @@
+A mined block announced once it is applied: tests, and three miners on one machine
+===================================================================================
+
+2026-12-15, 15:05 to 15:38 UTC. Branch claude/announce-when-applied at cf33567, on main 572275d.
+What this file is evidence for: DIVERGENCE.md rows 87 and 88, docs/testnet-run.md 9.11,
+docs/outstanding-actions.md item 13. The runs it is compared with are in
+testnet-miner-rehearsal.txt beside it.
+Nothing here ran on a network. Every node was a process on one machine, on loopback.
+
+Machine  : Intel Xeon @ 2.30GHz, 4 cores, 15 GiB, Linux 6.18.44
+Software : OpenJDK 1.8.0_514, Scala 2.12.20, sbt 1.11.1
+jar      : modulus-node-0.2.0-testnet.1-18-cf335674-SNAPSHOT.jar, sbt assembly at cf33567, clean tree
+           sha256 dfa5d217ead27aff62dc8092d9b4588ca09c4443a9a565a5b9387ad1d4cfda70
+release  : modulus-node-0.2.0-testnet.1.jar, as downloaded from the GitHub release (nodes 2 and 3)
+           sha256 35435ec1ac9815379f3aaa65810a7184f1479d86173da82f007ea7938e32daf8
+library  : libzkfol_zinc_plus.so of the release
+           sha256 75feb68314c9cb3df50ca87d450bef37b730b3e3dd8644e0620465675387550c
+No wallet's mnemonic is in this file or anywhere in the tree.
+
+1. The properties as rewritten, against the handler as it was (main 572275d)
+----------------------------------------------------------------------------
+  [info] - NodeViewSynchronizer: NewBlockMined should not broadcast invs *** FAILED ***
+  [info]   java.lang.AssertionError: assertion failed: received unexpected message RealMessage(SendToNetwork(Message(MessageSpec(55: Inv),Right(InvData(101,List(855b748dca70fbf518191dd9640a6f5
+  [info] - NodeViewSynchronizer: a mined block should be announced once, on LocalBlockApplied *** FAILED ***
+  [info]   java.lang.AssertionError: assertion failed: received unexpected message RealMessage(SendToNetwork(Message(MessageSpec(55: Inv),Right(InvData(101,List(378665e746cefe8f9a3ba10c66aeaf5
+  [info] - NodeViewSynchronizer: LocalBlockApplied should broadcast invs *** FAILED ***
+  [info]   java.lang.AssertionError: assertion failed: timeout (15 seconds) during expectMsgClass waiting for class scorex.core.network.NetworkController$ReceivableMessages$SendToNetwork
+  [info] - NodeViewSynchronizer: RemoteBlockApplied should broadcast invs
+  [info] - NodeViewSynchronizer: NewBlockMined should broadcast invs for newly mined block
+  [info] - NodeViewSynchronizer: LocalBlockApplied and RemoteBlockApplied should perform cleanup
+  [info] Tests: succeeded 3, failed 3, canceled 0, ignored 0, pending 0
+
+2. The same properties, and the node suite, with the change
+-----------------------------------------------------------
+  The six properties (before the cleanup property was given its four Invs it failed, as
+  it expected silence after LocalBlockApplied):
+  [info] - NodeViewSynchronizer: NewBlockMined should not broadcast invs
+  [info] - NodeViewSynchronizer: a mined block should be announced once, on LocalBlockApplied
+  [info] - NodeViewSynchronizer: LocalBlockApplied should broadcast invs
+  [info] - NodeViewSynchronizer: RemoteBlockApplied should broadcast invs
+  [info] - NodeViewSynchronizer: NewBlockMined and LocalBlockApplied should broadcast invs for newly mined block
+  [info] - NodeViewSynchronizer: LocalBlockApplied and RemoteBlockApplied should perform cleanup *** FAILED ***
+  [info] Tests: succeeded 5, failed 1, canceled 0, ignored 0, pending 0
+  sbt -Denv=test ++2.12.20 test, the node suite whole, with all six as committed:
+  [info] - StateTests: apply modifier
+  [info] - StateTests: do not apply same valid modifier twice
+  [info] - StateTests: do not apply invalid modifier
+  [info] - StateTests: apply valid modifier after rollback
+  [info] - StateTests: application after rollback is possible
+  [info] - HistoryTests: applicable with valid modifier
+  [info] - HistoryTests: append valid modifier
+  [info] - HistoryTests: contain valid modifier after appending
+  [info] - HistoryTests: find valid modifier after appending by modifierId
+  [info] - HistoryTests: report semantically validation after appending valid modifier
+  [info] - HistoryTests: not applicable with invalid modifier
+  [info] - HistoryTests: not append invalid modifier
+  [info] - HistoryTests: not contain invalid modifier after appending
+  [info] - HistoryTests: not finds valid modifier after appending by modifierId
+  [info] - StateTests: apply modifier
+  [info] - StateTests: do not apply same valid modifier twice
+  [info] - StateTests: do not apply invalid modifier
+  [info] - StateTests: apply valid modifier after rollback
+  [info] - StateTests: application after rollback is possible
+  [info] - HistoryTests: applicable with valid modifier
+  [info] - HistoryTests: append valid modifier
+  [info] - HistoryTests: contain valid modifier after appending
+  [info] - HistoryTests: find valid modifier after appending by modifierId
+  [info] - HistoryTests: report semantically validation after appending valid modifier
+  [info] - HistoryTests: not applicable with invalid modifier
+  [info] - HistoryTests: not append invalid modifier
+  [info] - HistoryTests: not contain invalid modifier after appending
+  [info] - HistoryTests: not finds valid modifier after appending by modifierId
+  [info] Run completed in 9 minutes, 55 seconds.
+  [info] Total number of tests run: 835
+  [info] Tests: succeeded 835, failed 0, canceled 0, ignored 2, pending 0
+  [info] All tests passed.
+
+3. Three nodes mining on the jar of cf33567, nodes 2 and 3 on the published release
+-------------------------------------------------------------------------------
+  miners (nodes 1, 5, 6): modulus-node-0.2.0-testnet.1-18-cf335674-SNAPSHOT.jar  sha256 dfa5d217ead27aff
+  others (nodes 2, 3):    modulus-node-0.2.0-testnet.1.jar  sha256 35435ec1ac981537
+  library:                sha256 75feb68314c9cb3d
+  scorex.network.deliveryTimeout: default
+  started 2026-12-15 15:23:32 UTC
+  wallet unlock on node 1: HTTP 200, at height 514
+  wallet init on port 9066: HTTP 200
+  wallet init on port 9067: HTTP 200
+  miners added at 15:23:55 UTC, node 1 at height 514
+  measured at 15:37:38 UTC, node 1 at height 644
+  load average: 4.14 3.48 2.76; java processes: 5
+  stopped at 15:37:46 UTC
+
+  From the nodes' APIs, heights 531 to 640 (110 heights), node 1's chain as the best chain
+    full height of nodes 1, 2, 3, 5, 6 when read: 644, 644, 644, 644, 644
+    nodes whose block at height 640 is node 1's: 5 of 5
+    heights with more than one block: 1 of 110 (1%); with two: 1, with three or more: 0
+    blocks off the best chain: 1 (1% of the 111 blocks made); built on the best chain's block below: 1, on another: 0; headers not served: 0
+    best chain by miner: node 1 35, node 5 39, node 6 36
+    off the chain by miner: node 5 1
+    first best-chain block of each miner in the range: node 1 at 532, node 5 at 531, node 6 at 534
+    seconds per block by the headers' timestamps: 5.87 (from 15:26:38 to 15:37:24 UTC)
+    difficulty: 19911 for 110 heights
+    gap between best-chain blocks, seconds: median 4.1, 90th percentile 12.1, longest 30.8
+  
+  From the nodes' logs, between node 1 appending block 530 (15:26:39) and block 640 (15:37:27): 648 s
+  node 1 (mining)
+    a peer's header became its best header, and the full block came: 75 times; within 0.5 s: 75, 0.5 to 2 s: 0, 2 to 9 s: 0, 9 to 11 s: 0, 11 to 19 s: 0, 19 to 21 s: 0, later: 0; 2 s or more: 0 (0%); median 0.02 s, longest 0.1 s; never: 0
+    'has not delivered network object ... on time': 0; 'Rescheduling request': 0
+    reorganisations: 1; removing 1 block: 1, 2: 0, 3: 0, 4 or more: 0; the deepest removed 1
+    'is marked as invalid' or 'Error while applying full block': 0
+    miner: 'Found solution, sending it for validation' 39 times; blocks completed 35; batches of 1000 nonces that found nothing 773 (1192 nonces a second)
+    miner: solutions sent with no new nonce tried in between, as runs: of length 1: 37, 2: 1, 3 to 5: 0, 6 to 10: 0, longer: 0; the longest 2
+    miner: generator ended on None.get 0 times, on MatchError 0; solutions refused as fitting no candidate 4, as 'Block already solved' 0, as 'Invalid block mined' 0, otherwise 0
+    ERROR lines: 4 (4 x o.e.m.ErgoMiningThread - Accepting solution or preparing candidate did not succeed
+  )
+  node 2
+    a peer's header became its best header, and the full block came: 110 times; within 0.5 s: 110, 0.5 to 2 s: 0, 2 to 9 s: 0, 9 to 11 s: 0, 11 to 19 s: 0, 19 to 21 s: 0, later: 0; 2 s or more: 0 (0%); median 0.02 s, longest 0.1 s; never: 0
+    'has not delivered network object ... on time': 0; 'Rescheduling request': 0
+    reorganisations: 1; removing 1 block: 1, 2: 0, 3: 0, 4 or more: 0; the deepest removed 1
+    'is marked as invalid' or 'Error while applying full block': 0
+    ERROR lines: 0
+  node 3
+    a peer's header became its best header, and the full block came: 110 times; within 0.5 s: 110, 0.5 to 2 s: 0, 2 to 9 s: 0, 9 to 11 s: 0, 11 to 19 s: 0, 19 to 21 s: 0, later: 0; 2 s or more: 0 (0%); median 0.02 s, longest 0.1 s; never: 0
+    'has not delivered network object ... on time': 0; 'Rescheduling request': 0
+    reorganisations: 1; removing 1 block: 1, 2: 0, 3: 0, 4 or more: 0; the deepest removed 1
+    'is marked as invalid' or 'Error while applying full block': 0
+    ERROR lines: 0
+  node 5 (mining)
+    a peer's header became its best header, and the full block came: 70 times; within 0.5 s: 70, 0.5 to 2 s: 0, 2 to 9 s: 0, 9 to 11 s: 0, 11 to 19 s: 0, 19 to 21 s: 0, later: 0; 2 s or more: 0 (0%); median 0.01 s, longest 0.1 s; never: 0
+    'has not delivered network object ... on time': 0; 'Rescheduling request': 0
+    reorganisations: 1; removing 1 block: 1, 2: 0, 3: 0, 4 or more: 0; the deepest removed 1
+    'is marked as invalid' or 'Error while applying full block': 0
+    miner: 'Found solution, sending it for validation' 40 times; blocks completed 40; batches of 1000 nonces that found nothing 776 (1197 nonces a second)
+    miner: solutions sent with no new nonce tried in between, as runs: of length 1: 36, 2: 2, 3 to 5: 0, 6 to 10: 0, longer: 0; the longest 2
+    miner: generator ended on None.get 0 times, on MatchError 0; solutions refused as fitting no candidate 0, as 'Block already solved' 0, as 'Invalid block mined' 0, otherwise 0
+    ERROR lines: 0
+  node 6 (mining)
+    a peer's header became its best header, and the full block came: 75 times; within 0.5 s: 74, 0.5 to 2 s: 0, 2 to 9 s: 0, 9 to 11 s: 0, 11 to 19 s: 1, 19 to 21 s: 0, later: 0; 2 s or more: 1 (1%); median 0.02 s, longest 16.9 s; never: 0
+    'has not delivered network object ... on time': 0; 'Rescheduling request': 0
+    reorganisations: 0; removing 1 block: 0, 2: 0, 3: 0, 4 or more: 0; the deepest removed 0
+    'is marked as invalid' or 'Error while applying full block': 0
+    miner: 'Found solution, sending it for validation' 36 times; blocks completed 36; batches of 1000 nonces that found nothing 788 (1215 nonces a second)
+    miner: solutions sent with no new nonce tried in between, as runs: of length 1: 34, 2: 1, 3 to 5: 0, 6 to 10: 0, longer: 0; the longest 2
+    miner: generator ended on None.get 0 times, on MatchError 0; solutions refused as fitting no candidate 0, as 'Block already solved' 0, as 'Invalid block mined' 0, otherwise 0
+    ERROR lines: 0
+
+  node 2: best-chain blocks 111; from the miner completing a block to this node holding it: median 0.051 s, 10th percentile 0.033, 90th 0.101, longest 0.72; within 0.1 s: 99, within 0.5 s: 110
+  node 3: best-chain blocks 111; from the miner completing a block to this node holding it: median 0.050 s, 10th percentile 0.031, 90th 0.102, longest 0.73; within 0.1 s: 97, within 0.5 s: 110
+  from a miner completing a block ('New block <id> w. nonce') to its announcing it ('Announcing mined
+  block <id>'), nodes 1, 5 and 6, the whole run: 131 blocks; median 0.013 s, 90th percentile 0.026,
+  longest 0.116; mined and never announced: 0
+
+4. The test of row 88
+---------------------
+  CI on main 572275d, job 'Run node tests (ubuntu-latest, 2.12.20, adopt@1.8)':
+    - should ignore cached candidate when forced = true *** FAILED ***
+      1797348082715 was not equal to 1797348082691 (CandidateGeneratorSpec.scala:983)
+    Tests: succeeded 834, failed 1, canceled 0, ignored 2, pending 0
+  testOnly org.ergoplatform.mining.CandidateGeneratorSpec with the test as changed:
+    [info] - should ignore cached candidate when forced = true
+    [info] Tests: succeeded 20, failed 0, canceled 0, ignored 0, pending 0

@@ -1515,27 +1515,27 @@ class ErgoNodeViewSynchronizer(networkControllerRef: ActorRef,
       }
 
     /**
-      * Immediately announce a newly mined block to all connected peers.
-      * This is called before the block is applied by NodeViewHolder, reducing
-      * propagation latency. LocalBlockApplied arrives later and skips broadcast
-      * since the block was already announced.
+      * A newly mined block is announced once it is applied, on LocalBlockApplied below.
+      * Modulus: upstream announced it here, before this node had stored it. A peer asks for
+      * a block's sections as soon as it has the header, a request is answered with what
+      * history holds by then, and the peer asks for the rest only after `deliveryTimeout`.
       */
     case NewBlockMined(header) =>
+      log.debug(
+        s"Newly mined block ${header.encodedId} at height ${header.height} " +
+        s"is announced once it is applied"
+      )
+
+    // Locally mined block applied - this node holds all of it, so announce it to our peers
+    case LocalBlockApplied(header, _) =>
       log.info(
-        s"Immediately announcing newly mined block ${header.encodedId} " +
+        s"Announcing mined block ${header.encodedId} " +
         s"at height ${header.height} to all peers"
       )
       broadcastModifierInv(Header.modifierTypeId, header.id)
       header.sectionIds.foreach { case (mtId, id) =>
         broadcastModifierInv(mtId, id)
       }
-
-    // Locally mined block applied - skip broadcast (already done via NewBlockMined)
-    case LocalBlockApplied(header, _) =>
-      log.debug(
-        s"Local block applied at height ${header.height}, " +
-        s"header id: ${header.encodedId}, skipping broadcast"
-      )
       clearDeclined()
       clearInterblockCost()
       perPeerCost.clear()

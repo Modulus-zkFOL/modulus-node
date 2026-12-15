@@ -981,9 +981,11 @@ class ErgoNodeViewSynchronizerSpecification extends AnyPropSpec
   }
 
   /**
-    * Test that NewBlockMined immediately broadcasts invs for header and all block sections.
+    * Test that a newly mined block is not announced before it is applied. Modulus: its miner
+    * has not stored it by then, and a peer that asks at once is left to wait out the delivery
+    * timeout for whatever was not there yet.
     */
-  property("NodeViewSynchronizer: NewBlockMined should immediately broadcast invs") {
+  property("NodeViewSynchronizer: NewBlockMined should not broadcast invs") {
     withFixture2 { ctx =>
       import ctx._
 
@@ -998,6 +1000,74 @@ class ErgoNodeViewSynchronizerSpecification extends AnyPropSpec
 
       // Send NewBlockMined to synchronizer
       synchronizerMockRef ! NewBlockMined(newBlock.header)
+
+      // Nothing goes to the network until the block is applied
+      ncProbe.expectNoMessage(2.seconds)
+    }
+  }
+
+  /**
+    * Test that a mined block is announced once, when it is applied.
+    */
+  property("NodeViewSynchronizer: a mined block should be announced once, on LocalBlockApplied") {
+    withFixture2 { ctx =>
+      import ctx._
+
+      // Build base chain and state
+      val hhistory = ErgoHistory.readOrGenerate(settings)(null)
+      val baseChain = genHeaderChain(_.size > 4, None, hhistory.difficultyCalculator, None, false)
+      baseChain.headers.foreach(h => hhistory.append(h).get)
+
+      val (us, bh) = createUtxoState(settings)
+      val bestBlockOpt = hhistory.bestFullBlockOpt
+      val newBlock = validFullBlock(bestBlockOpt, us, bh)
+
+      // First: NewBlockMined sends nothing
+      synchronizerMockRef ! NewBlockMined(newBlock.header)
+      ncProbe.expectNoMessage(1.second)
+
+      // Second: LocalBlockApplied for the same header announces it and its sections
+      synchronizerMockRef ! LocalBlockApplied(newBlock.header, newBlock.transactions.map(_.id))
+
+      val invMessages = (0 until 4).map { _ =>
+        ncProbe.expectMsgType[SendToNetwork](5.seconds)
+      }.filter(_.message.spec.messageCode == InvSpec.messageCode)
+
+      val receivedInvs = invMessages.map { stn =>
+        val invData = stn.message.data.get.asInstanceOf[InvData]
+        invData.typeId -> invData.ids
+      }.toMap
+
+      receivedInvs.get(Header.modifierTypeId) shouldBe defined
+      receivedInvs(Header.modifierTypeId) should contain(newBlock.header.id)
+      newBlock.header.sectionIds.foreach { case (mtId, id) =>
+        receivedInvs.get(mtId) shouldBe defined
+        receivedInvs(mtId) should contain(id)
+      }
+
+      // and only once
+      ncProbe.expectNoMessage(1.second)
+    }
+  }
+
+  /**
+    * Test that LocalBlockApplied broadcasts invs for a locally mined block.
+    */
+  property("NodeViewSynchronizer: LocalBlockApplied should broadcast invs") {
+    withFixture2 { ctx =>
+      import ctx._
+
+      // Build state with some applied blocks
+      var wus = WrappedUtxoState(boxesHolderGen.sample.get, createTempDir, parameters, settings)
+      (0 until 3).foreach { _ =>
+        val block = statefulyValidFullBlock(wus)
+        wus = wus.applyModifier(block, None)(_ => ()).get
+      }
+
+      val newBlock = statefulyValidFullBlock(wus)
+
+      // Send LocalBlockApplied to synchronizer
+      synchronizerMockRef ! LocalBlockApplied(newBlock.header, newBlock.transactions.map(_.id))
 
       // Expect 4 inv messages (1 header + 3 sections)
       val invMessages = (0 until 4).map { _ =>
@@ -1018,75 +1088,6 @@ class ErgoNodeViewSynchronizerSpecification extends AnyPropSpec
         receivedInvs.get(mtId) shouldBe defined
         receivedInvs(mtId) should contain(id)
       }
-    }
-  }
-
-  /**
-    * Test that LocalBlockApplied does not duplicate broadcast when NewBlockMined already fired.
-    */
-  property("NodeViewSynchronizer: NewBlockMined should prevent duplicate broadcast on LocalBlockApplied") {
-    withFixture2 { ctx =>
-      import ctx._
-
-      // Build base chain and state
-      val hhistory = ErgoHistory.readOrGenerate(settings)(null)
-      val baseChain = genHeaderChain(_.size > 4, None, hhistory.difficultyCalculator, None, false)
-      baseChain.headers.foreach(h => hhistory.append(h).get)
-
-      val (us, bh) = createUtxoState(settings)
-      val bestBlockOpt = hhistory.bestFullBlockOpt
-      val newBlock = validFullBlock(bestBlockOpt, us, bh)
-
-      // First: NewBlockMined triggers immediate broadcast
-      synchronizerMockRef ! NewBlockMined(newBlock.header)
-
-      // Consume all inv messages from NewBlockMined
-      ncProbe.receiveWhile(2.seconds) {
-        case _: SendToNetwork => // consume
-        case _ => // ignore
-      }
-
-      // Second: LocalBlockApplied for same header should NOT send additional invs
-      synchronizerMockRef ! LocalBlockApplied(newBlock.header, newBlock.transactions.map(_.id))
-
-      // Should receive no additional InvSpec messages
-      ncProbe.expectNoMessage(1.second)
-    }
-  }
-
-  /**
-    * Test that LocalBlockApplied does not broadcast (already done via NewBlockMined).
-    */
-  property("NodeViewSynchronizer: LocalBlockApplied should skip broadcast") {
-    withFixture2 { ctx =>
-      import ctx._
-
-      // Build base chain and state
-      val hhistory = ErgoHistory.readOrGenerate(settings)(null)
-      val baseChain = genHeaderChain(_.size > 4, None, hhistory.difficultyCalculator, None, false)
-      baseChain.headers.foreach(h => hhistory.append(h).get)
-
-      val (us, bh) = createUtxoState(settings)
-      val bestBlockOpt = hhistory.bestFullBlockOpt
-      val newBlock = validFullBlock(bestBlockOpt, us, bh)
-
-      // NewBlockMined should broadcast
-      synchronizerMockRef ! NewBlockMined(newBlock.header)
-
-      // Consume the inv messages
-      val deadline1 = System.currentTimeMillis() + 2000
-      while (System.currentTimeMillis() < deadline1) {
-        ncProbe.receiveOne(100.millis) match {
-          case Some(_: SendToNetwork) => // consume
-          case _ => // ignore
-        }
-      }
-
-      // LocalBlockApplied for same block should NOT broadcast again
-      synchronizerMockRef ! LocalBlockApplied(newBlock.header, newBlock.transactions.map(_.id))
-
-      // Should receive no additional InvSpec messages
-      ncProbe.expectNoMessage(1.second)
     }
   }
 
@@ -1132,9 +1133,9 @@ class ErgoNodeViewSynchronizerSpecification extends AnyPropSpec
   }
 
   /**
-    * Test that NewBlockMined broadcasts invs for a newly mined block.
+    * Test that a newly mined block's invs are broadcast when the block has been applied.
     */
-  property("NodeViewSynchronizer: NewBlockMined should broadcast invs for newly mined block") {
+  property("NodeViewSynchronizer: NewBlockMined and LocalBlockApplied should broadcast invs for newly mined block") {
     withFixture2 { ctx =>
       import ctx._
 
@@ -1147,8 +1148,9 @@ class ErgoNodeViewSynchronizerSpecification extends AnyPropSpec
 
       val newBlock = statefulyValidFullBlock(wus)
 
-      // Send NewBlockMined to synchronizer
+      // Send NewBlockMined to synchronizer, and LocalBlockApplied as the node view holder does after it
       synchronizerMockRef ! NewBlockMined(newBlock.header)
+      synchronizerMockRef ! LocalBlockApplied(newBlock.header, newBlock.transactions.map(_.id))
 
       // Expect 4 inv messages (1 header + 3 sections)
       val invMessages = (0 until 4).map { _ =>
@@ -1188,9 +1190,9 @@ class ErgoNodeViewSynchronizerSpecification extends AnyPropSpec
 
       val newBlock = statefulyValidFullBlock(wus)
 
-      // Send LocalBlockApplied - should not broadcast but should perform cleanup
+      // Send LocalBlockApplied - should broadcast the mined block (1 header + 3 sections) and perform cleanup
       synchronizerMockRef ! LocalBlockApplied(newBlock.header, newBlock.transactions.map(_.id))
-      ncProbe.expectNoMessage(500.millis)
+      (0 until 4).foreach(_ => ncProbe.expectMsgType[SendToNetwork](5.seconds))
 
       // Send RemoteBlockApplied - should broadcast (different block)
       val newBlock2 = statefulyValidFullBlock(wus)

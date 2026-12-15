@@ -539,6 +539,16 @@ it is code that does not exist; it is decisions and operations.
     and no release; or have the synchronizer changed, in one of the two ways,
     which is production network code and a release, and no rule of the chain.
 
+    **The owner had the synchronizer changed** `[E]`, on branch
+    `claude/announce-when-applied`: a mined block is announced once it is
+    applied (`DIVERGENCE.md` row 87). Three nodes mining with it, from the same
+    start at the same difficulty: 1 height of 110 with a second block, no block
+    late on any node, a median of 0.05 seconds from a miner to another node,
+    and a block every 5.87 seconds (`docs/testnet-run.md` 9.11). The branch is
+    not merged, and the release `v0.2.0-testnet.1` has neither it nor item
+    11's. Still open: all of it was one machine, and three miners were not run
+    on blocks that carry predicate spends.
+
 Closed since this list was written: a real predicate spend is confirmed in a
 Modulus testnet block, with a tampered proof and an empty proof both refused
 against the same unspent box (`docs/testnet-run.md` section 8.5); and the
