@@ -30,6 +30,7 @@ import org.scalatest.concurrent.Eventually
 import org.scalatest.flatspec.AnyFlatSpec
 import sigma.ast.ErgoTree
 import org.scalatest.matchers.should.Matchers
+import org.scalatest.time.{Millis, Seconds, Span}
 import scorex.util.encode.Base16
 import sigma.data.ProveDlog
 import sigma.serialization.ErgoTreeSerializer
@@ -972,9 +973,17 @@ class CandidateGeneratorSpec extends AnyFlatSpec with Matchers with ErgoTestHelp
       case _ => false
     }
 
-    // Get first candidate after chain is established
-    candidateGenerator.tell(GenerateCandidate(Seq.empty, reply = true, forced = false), testProbe.ref)
-    val candidate1 = nextCandidate(testProbe, candidateGenDelay)
+    // Get first candidate after chain is established. The generator hears of the applied
+    // block on a subscription of its own, and can come to it after this probe has seen its
+    // copy: until then it answers with the candidate it had, and then it clears that one.
+    // So ask until the candidate is the one built on the applied block, which nothing is
+    // left to clear.
+    val candidate1 = eventually(timeout(Span(30, Seconds)), interval(Span(50, Millis))) {
+      candidateGenerator.tell(GenerateCandidate(Seq.empty, reply = true, forced = false), testProbe.ref)
+      val candidate = nextCandidate(testProbe, candidateGenDelay)
+      candidate.candidateBlock.parentOpt.map(_.id) shouldBe Some(initBlock.header.id)
+      candidate
+    }
 
     // Request with forced = false should return cached candidate immediately
     candidateGenerator.tell(GenerateCandidate(Seq.empty, reply = true, forced = false), testProbe.ref)
