@@ -329,6 +329,11 @@ are the interpreter it builds and the proofs section, and on a chain with no
 predicate spends the header bytes it emits are byte-identical to upstream's. Use
 an external miner to go wider; `internalMinersCount` stays at 1.
 
+One thread on each of several nodes meets the same fault, since a peer's block
+replaces a candidate as a second thread's does, and 9.9 has where the late
+solutions come from: the mining thread sends each solution once for every
+candidate it was handed since its last one.
+
 ### 8.3 The predicate address at prefix 48
 
 ```
@@ -750,11 +755,13 @@ with several miners comes with this noise in the miners' logs.
   Making that chain is 720 blocks of mining before its first spend.
 - A contract box on this configuration, as 9.3 to 9.5 ran it. It had no
   contract height. 9.7 is the configuration with one, and it has them.
-- A reorganisation deeper than competing blocks at one height.
+- A reorganisation deeper than competing blocks at one height. 9.9 has them
+  since, up to 14 blocks deep.
 - A fix for the candidate generator's fault, or for the second half of the
   race (9.5). The first half is fixed by row 78, now on `main`, and that fix
   was not run on a chain of several miners: the race came once in 70
-  minutes, and a rehearsal that does not meet it shows nothing.
+  minutes, and a rehearsal that does not meet it shows nothing. 9.9 is that
+  run, and says what it does and does not show.
 
 ### 9.7 The configuration with a contract height, rehearsed `[E]`
 
@@ -848,3 +855,110 @@ genesis digest `396c9b7f...b402` with the library of `c3df89a`. With the library
 of `05801cf` it printed `predicateVerifierId is ...-ad21f9e but this node
 registered {...-55bf115}, so every Modulus predicate spend will be` refused.
 Both are in the same evidence file.
+
+### 9.9 The release as published, rehearsed `[E]`
+
+2026-12-15, 09:59:02 to 11:50:14 UTC, on the machine of 9.3. Nothing before
+this had run the release itself as a chain. 9.7 ran the jar of `b196e41` with
+the library of zkFOL `38cca7b`, and 9.8 and the contract runs of
+`docs/contracts-devnet-run.md` section 18 ran the new library on a devnet. The
+release is `main` at `ff5767e`, which has rows 78 and 79 together.
+
+The jar and the library are the files the GitHub release serves: downloaded
+through its API, checked against its `SHA256SUMS`, and byte for byte the files
+`bin/build-release.sh` wrote. The scripts are the tag's. The statement and the
+proof of 9.4 were written again by `testnet/hop-spend.exs` in a checkout of
+zkFOL `c3df89a`, and came out byte for byte as `38cca7b` wrote them. The log
+lines and every run's output are in
+`docs/devnet-evidence/testnet-release-rehearsal.txt`.
+
+Node 1 mined from genesis and held the wallet every run paid from. Nodes 2 and
+3 validated, node 3 under a 12 GB address-space cap. Node 4 validated on
+OpenJDK 21, where every other node ran OpenJDK 8. Nodes 5 and 6 joined as
+miners at block 513. Node 9 ran the same jar with the library of zkFOL
+`05801cf`, the one this chain named before row 79. Node 7 was started with
+nothing at the end.
+
+| What ran | What it did |
+|---|---|
+| Seven nodes of the release | Each registered `zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e`, logged that it matches `chainSettings.predicateVerifierId`, and generated the genesis digest `396c9b7f...b402`. The chain reached block 892, and at the last reading all seven were at 892 on one best block. No log holds a block marked invalid. |
+| The node on OpenJDK 21 | It took the chain from block 1 to block 892, every spend below among it, with no `ERROR` line. |
+| The node with the older library | At startup: `predicateVerifierId is ...-ad21f9e but this node registered {...-55bf115}, so every Modulus predicate spend will be rejected`. It followed the chain for 732 blocks and refused block 733, the first that spends a predicate box. It was still at 732 at the end. |
+| The wallet paid itself 1 ERG, and then again | The second payment's three inputs held two of the first payment's outputs under the wallet's key, and it was mined in block 727. |
+| `testnet/spend.sh`, `testnet/spend-v2.sh`, and `spend.sh` with `VERSION=1` | As in 9.4, for each of the three: a tampered proof refused at `(false,21627)`, an empty one at `(false,10000)`, the real one mined, in blocks 733, 738 and 743. Block 738 carries a proofs section of 46506 bytes that its header commits to. |
+| `devnet/signed-e2e.sh` | 27 checks, 27 as expected. |
+| `devnet/ownership-e2e.sh` | 29 checks, 29 as expected. |
+| `devnet/escrow-e2e.sh` | 76 checks, 76 as expected: settlements in blocks 790, 792, 795 and 798, and the buyer's box taken back in block 822, the timeout being 820. |
+| Three crafted proofs against one more box at the `hop(64)` commitment, sent to node 3 and then to node 1, the miner: a Merkle leaf count of `2^63 + 1`, and a variable count and a group count of `2^32 - 1` | HTTP 400 each of the six times, within 0.13 s, "Scripts of all transaction inputs should pass verification". Both nodes stayed up and the box stayed unspent. The honest proof, sent to node 3, was mined in block 827. |
+| A node with an empty directory, started with node 1 at 827 | At 827 after 57 seconds. It held the three proofs sections the chain had by then, of blocks 738, 754 and 798. |
+| Node 2 stopped and started again on its directory | With the chain again 9 seconds after it was started, 4 blocks on. |
+| Node 6, a mining node, stopped and started again | It logged `Miner can't load secret key from wallet: Wallet is locked` every four seconds and mined none of the next 21 blocks. After `/wallet/unlock` it mined 10 of the next 20. A mining node that is restarted does not mine until its wallet is unlocked. |
+
+Difficulty from the cold start, from node 1:
+
+| height | difficulty | seconds per block | mining nodes |
+|---|---|---|---|
+| 1 to 256 | 1 | 0.22 | 1 |
+| 257 to 384 | 45 | 0.22 | 1 |
+| 385 to 512 | 4047 | 3.46 | 1 |
+| 513 to 640 | 16252 | 13.22 | 3 |
+| 641 to 768 | 18118 | 15.97 | 3 |
+| 769 to 892 | 17338 | 19.21 | 3 |
+
+Block 721 came 59 minutes 4 seconds after block 1. The machine was also
+building the jar, running the two nodes of section 4's experiment, proving for
+the contract runs and answering the scripts that read it, so the pace is this
+machine under that load and says nothing of three machines. At the end a node
+held 390 to 1265 MB of resident memory under `-Xmx2G` and 11 to 18 MB of data.
+
+**Row 78 on a chain of several miners.** 9.6 had this as not run. Three nodes
+mined for 101 minutes, 162 of the 379 heights from 513 hold more than one
+block, and the nodes that ran throughout reorganised 43 to 48 times each, 5 or
+6 blocks deep at the deepest and 14 on node 5. The verdict of 9.5's race,
+`... <config.keepVersions>. None`, is in no log, the synchronizer marked no
+modifier invalid on any node, and all seven ended on one block. The race came
+once in 70 minutes before the fix, so a run without it is weak evidence about
+the race. What the run does show is the changed rule on a chain with more
+competing headers than any before it, refusing none.
+
+**Three miners make far more competing blocks than two rehearsals suggested**
+`[E]`, and why `[S]`. In the rehearsal of 9.7, read back from its data, 37 of
+396 heights hold more than one block, and one key mined 357 of blocks 519 to
+908: two of its three mining nodes had all but stopped making blocks by block
+579. Here the three mined 147, 117 and 114 of blocks 514 to 891, in bursts: in
+stretches of 20 blocks one node often made nearly all, and node 6 made none of
+blocks 764 to 831. 202 blocks ended off the best chain, 85 of them built on
+another such block.
+
+The cause is in Ergo's internal miner, unchanged in this tree.
+`ErgoMiningThread` sends itself one more `MineCmd` each time a candidate
+replaces the one it is working on, and withdraws none. A solution ends only the
+`MineCmd` that found it, so each of the others finds the same solution again
+and sends it again. A copy that arrives after the block is applied meets a
+generator with a new candidate and no previous one, and that is the
+`cachedPreviousCandidate.get` on `None` of 8.2a. A peer's block replaces a
+candidate as a second thread's did there. Node 1 as the only miner sent 513
+solutions for 513 blocks and its generator never failed. As one of three it
+sent 1113 for 204 blocks, in runs of up to 22 with no new nonce tried in
+between, and its generator failed 822 times; node 5's numbers are 1327, 186
+and 1039.
+
+It is a waste of work and a ragged chain, and not a fault of validity: every
+node took every block of the best chain and every spend above was mined. A
+chain with one mining node does not meet it. A fix would be two small changes
+to mining code that is the node's own business and no rule of the chain; it is
+not made here.
+
+**One script's check failed, and the node had not.** `testnet/spend-v2.sh`
+printed `block : not found` for its spend, which was in block 738 with its
+proofs section. The script walked down from the height `/info` gave and the
+block was one above, as it would be if `/info` trailed the UTXO set the box had
+just left `[A]`. The script now starts two heights higher and looks at every
+block of a height. Run again at the end, it found its spend in block 891.
+
+**Two first miners.** Section 4 has what two nodes that each start a chain do,
+run beside this rehearsal from the same two files.
+
+Not run: more than one machine; a Docker image; a JDK other than 8 and 21; the
+library on another distribution; an external miner; a fix for the internal
+miner.

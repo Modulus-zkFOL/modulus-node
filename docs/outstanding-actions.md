@@ -280,6 +280,13 @@ it is code that does not exist; it is decisions and operations.
    Ergo's seeds point at a chain with different magic bytes. The first operators
    name each other by hand; once one node is stable and reachable, its address
    belongs in the config and in a release. `docs/testnet-run.md` section 4.
+
+   **One operator starts the chain, and only one** `[E]`. Two nodes that each
+   mined from genesis with `offlineGeneration = true` stayed on two chains
+   after they were connected, with no error in either log. Every other node
+   starts with the setting off and a node of the chain among its peers, and
+   the id of the first block, `genesisBlockId` in `/info`, is what tells an
+   operator they are on it. The same section.
 2. ~~**Publish the verifier.**~~ **Done for `v0.2.0-testnet.1`** `[E]`: the
    library is an asset of that release beside the jar, with its sha256 in
    `SHA256SUMS`, and the zkFOL commit it is built from is in `MANIFEST.txt`
@@ -401,7 +408,11 @@ it is code that does not exist; it is decisions and operations.
    done, as `v0.2.0-testnet.1` at `ff5767e`, built and checked here and
    published by the owner on 2026-12-15 (`docs/release.md`); and have every
    operator start from an empty data directory with the new jar and the new
-   library, still to do. The first rehearsal ran without a
+   library, still to do. The files as GitHub serves them were run as a chain
+   of seven nodes from genesis on 2026-12-15, with every spend of the earlier
+   rehearsals, crafted proofs and restarts among it `[E]`
+   (`docs/testnet-run.md` 9.9); no network of more than one machine has run
+   any of this. The first rehearsal ran without a
    contract height and met what that costs on its second payment `[E]`: a
    wallet puts its own change into what it spends, and the node refused the
    payment whole. The owner named the height at 1 after it, and the second
@@ -428,11 +439,37 @@ it is code that does not exist; it is decisions and operations.
     `[E]`. The second half, how a node answers a sync message from fork
     blocks, is unchanged.
 
+    The fix ran on a chain of three miners for 101 minutes on 2026-12-15,
+    with more competing headers than any rehearsal before it: no log holds
+    the race's verdict and every node ended on one block `[E]`
+    (`docs/testnet-run.md` 9.9). That is not proof the window is closed by a
+    run; the spec is what holds the state that was refused.
+
 11. **Several mining nodes meet item 4's fault** `[E]`. Item 4 says several
     miners from genesis and one thread each. With three nodes at one thread
     each, the candidate generator's fallback failed 1437, 1188 and 20 times in
     70 minutes, a peer's block doing what a second thread did `[A]`. The chain
     kept 14s a block. The advice stands, and a miner's log will show it.
+
+    **Measured again with the release, and it is worse than that reads**
+    `[E]`, with the cause `[S]` (`docs/testnet-run.md` 9.9). In the two
+    earlier rehearsals two of the three mining nodes had all but stopped
+    making blocks, which is why the chain looked calm. With three that kept
+    on: 162 of 379 heights with more than one block, 202 blocks off the best
+    chain, reorganisations up to 14 blocks deep, a node 68 blocks without one
+    of its own, and 13 to 19 seconds a block. Node 1 sent 1113 solutions for
+    204 blocks and its generator failed 822 times; as the only miner it had
+    sent 513 for 513 and never failed. The cause is `ErgoMiningThread`, which
+    sends itself one more `MineCmd` for every candidate that replaces
+    another and so sends each solution several times, and the generator's
+    `cachedPreviousCandidate.get` on the late copies. Upstream's code, on no
+    consensus path. Every node still took every block, and every spend sent
+    was mined.
+
+    What a person decides: start the testnet with one mining node, which does
+    not meet it; or accept the ragged chain; or have the two places fixed,
+    which is a change to production code and a release of its own, and
+    changes no rule of the chain, so nodes with and without it share one.
 
 12. ~~**A crafted proof stops any node that verifies it**~~ **Fixed in the
     testnet's library, 2026-12-14** `[E]`. The owner chose the fix in the
