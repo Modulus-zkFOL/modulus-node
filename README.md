@@ -1,8 +1,9 @@
 # Modulus
 
 A layer one chain whose contracts are first order logic predicates, and whose
-state transitions are admitted by a zkFOL zero knowledge proof rather than by a
-script.
+state transitions are admitted by a zkFOL proof rather than by a script. The
+proofs are Zinc+ proofs: succinct, and not zero knowledge. A proof can reveal
+part of its witness (`docs/outstanding-actions.md` item 15).
 
 Modulus is a fork of the [Ergo](https://ergoplatform.org/) reference client. It
 keeps everything Ergo ships that has nothing to do with scripting: Autolykos v2

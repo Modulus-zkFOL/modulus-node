@@ -594,6 +594,21 @@ it is code that does not exist; it is decisions and operations.
     code and a release, and no rule of the chain. Whether `v0.2.0-testnet.2`
     waits for it is the owner's decision.
 
+15. **The proofs are not zero knowledge, and this tree said they were** `[S]`.
+    The README opened with "a zkFOL zero knowledge proof". zkFOL's own
+    documentation of its prover says otherwise (`lib/zkfol/zinc_plus.ex` at
+    `c3df89a`: "Zinc+ is not zero-knowledge: the proof reveals part of the
+    witness"), and the backend's README calls itself a SNARK and claims no
+    hiding. The owner caught it in the public docs on 2026-12-15. The node is
+    not affected: it relies on a proof being sound and never on its hiding
+    anything, and what moves coins under a contract is a constraint on the
+    transaction or a signature the node checks itself (rows 62 to 74), not a
+    secret witness. What is affected is what may be said: no document or
+    announcement should call these proofs zero knowledge or promise that a
+    witness stays private, and a contract must not rest on a secret witness.
+    The README and `docs/contracts-design.md` (binding is not ownership) now
+    say so. What a proof reveals, exactly, has not been measured here.
+
 Closed since this list was written: a real predicate spend is confirmed in a
 Modulus testnet block, with a tampered proof and an empty proof both refused
 against the same unspent box (`docs/testnet-run.md` section 8.5); and the
