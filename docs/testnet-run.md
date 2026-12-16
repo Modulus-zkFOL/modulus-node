@@ -39,10 +39,11 @@ deliberate: a node that guesses is a node that can split the chain.
 
 **The release.** A release on the repository's releases page carries the two
 files a node of the second chain runs, with their checksums and a manifest of
-what built them. `v0.2.0-testnet.1` is published. `v0.2.0-testnet.2` is that
-node with mining by several nodes mended (section 4) and the same verifier
-library, byte for byte: it was built and rehearsed on 2026-12-15 (9.14) `[E]`
-and is the owner's to publish, and `docs/release.md` says where that stands.
+what built them. `v0.2.0-testnet.2` is the one to run. It is the node of
+`v0.2.0-testnet.1` with mining by several nodes mended (section 4) and a
+request for a proof that ends, with the same verifier library, byte for byte.
+It was built and rehearsed on 2026-12-15 (9.14) and published on 2026-12-16
+`[E]` (`docs/release.md`).
 
 ```sh
 sha256sum -c SHA256SUMS
@@ -596,7 +597,7 @@ is the rehearsal of the files as published. `v0.2.0-testnet.2`, built from
 `main` at `18176d4` the same day, is that node with `DIVERGENCE.md` rows 84 to
 89 and the same verifier library, and 9.14 is its rehearsal. 9.12 is the
 rehearsal of a first build, which was set aside for the fault it found. The
-release is not published at the time of writing.
+release was published on 2026-12-16.
 
 ### 9.1 What changed, and what did not
 
@@ -677,11 +678,9 @@ when this network opens to everyone.
    with access to the organization's repositories. A library of your own build
    has another checksum than the published one and the same id (section 2).
 
-2. Take the node of the newest published release and check it the same way:
-   `modulus-node-0.2.0-testnet.2.jar` once `v0.2.0-testnet.2` is published
-   (`docs/release.md`), `modulus-node-0.2.0-testnet.1.jar` until then. Or build
-   it from the release's commit, `ff5767e` for the first and `18176d4` for the
-   second.
+2. Take the node of the same release, `modulus-node-0.2.0-testnet.2.jar`, and
+   check it the same way. Or build it from the tag `v0.2.0-testnet.2`, which is
+   on `18176d4`.
 
    ```sh
    . ./env8.sh

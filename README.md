@@ -96,8 +96,7 @@ agent name, the node name and the artifact, say Modulus.
 ## Building and running
 
 To run a node of the testnet, start at `docs/testnet-run.md`: the release
-`v0.2.0-testnet.1` carries the node's jar and the verifier library
-(`v0.2.0-testnet.2` is built and awaits publishing, `docs/release.md`), and the
+`v0.2.0-testnet.2` carries the node's jar and the verifier library, and the
 runbook says what every operator must have identical and which three log lines
 tell you a node came up on the right chain. It is a testnet release: not
 audited, not a mainnet, and a chain that can be restarted from genesis

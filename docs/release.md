@@ -286,10 +286,14 @@ directory that the published `v0.2.0-testnet.1` had written, and nodes of that
 release followed the chain it mined `[E]`. No storage format and no rule
 changed since `[S]`.
 
-**Not published yet.** The session that built it can push branches and not
-tags, and may not create releases, as with `v0.2.0-testnet.1`. The owner
-publishes it: the tag `v0.2.0-testnet.2` on `18176d4`, the four files above,
-and the text of `docs/release-notes-v0.2.0-testnet.2.md`.
+**Published** `[E]`, 2026-12-16, by the owner, as a prerelease:
+https://github.com/Modulus-zkFOL/modulus-node/releases/tag/v0.2.0-testnet.2.
+The tag `v0.2.0-testnet.2` is on `18176d4`. The four files GitHub holds have
+the names and the checksums of the files built above, as GitHub reports them,
+and the release text is `docs/release-notes-v0.2.0-testnet.2.md`, word for
+word. The owner published it because the session that built it can push
+branches and not tags, and may not create releases. The files were not
+downloaded back and run again: 9.14 is the rehearsal of the same bytes.
 
 ## `v0.2.0-testnet.2`: the first build, set aside `[E]`
 
@@ -378,8 +382,8 @@ Four things that are not code, and two that are:
    one machine `v0.2.0-testnet.1` was not: its miner sends a solution several
    times and its generator fails on the copies, and a mined block reaches the
    other nodes late. Both are mended in `v0.2.0-testnet.2`
-   (`docs/outstanding-actions.md` items 11 and 13), which is built and
-   rehearsed and not published. Every measurement of it was one machine.
+   (`docs/outstanding-actions.md` items 11 and 13), which is published.
+   Every measurement of it was one machine.
 6. **A proof beside a transaction is asked for again without end.** The
    published release and the second release's first build do it after a
    version 2 or version 5 spend. It costs traffic and log lines and breaks no
