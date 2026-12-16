@@ -39,10 +39,11 @@ deliberate: a node that guesses is a node that can split the chain.
 
 **The release.** A release on the repository's releases page carries the two
 files a node of the second chain runs, with their checksums and a manifest of
-what built them. `v0.2.0-testnet.1` is published. `v0.2.0-testnet.2` is that
-node with mining by several nodes mended (section 4) and the same verifier
-library, byte for byte: it was built and rehearsed on 2026-12-15 (9.12) `[E]`
-and is the owner's to publish, and `docs/release.md` says where that stands.
+what built them. `v0.2.0-testnet.2` is the one to run. It is the node of
+`v0.2.0-testnet.1` with mining by several nodes mended (section 4) and a
+request for a proof that ends, with the same verifier library, byte for byte.
+It was built and rehearsed on 2026-12-15 (9.14) and published on 2026-12-16
+`[E]` (`docs/release.md`).
 
 ```sh
 sha256sum -c SHA256SUMS
@@ -197,7 +198,7 @@ a mined block once it has applied it: 1 of 110 (9.11). Without that change,
 
 So with both mended, three nodes mining on one machine made a smooth chain.
 `v0.2.0-testnet.2` is built with both, and the rehearsal of its own files had
-1 height of 210 with a second block (9.12). The release `v0.2.0-testnet.1` has
+no height of 238 with a second block (9.14). The release `v0.2.0-testnet.1` has
 neither. On it, one mining node makes no
 competing blocks and the other nodes hold each block about 10 seconds after it
 was mined, and several mining nodes make what 9.9 saw. All of this was measured
@@ -593,9 +594,10 @@ machine, every node a process on loopback (9.3).
 Since 2026-12-15 the second chain's node and verifier are release
 `v0.2.0-testnet.1`, cut from `main` at `ff5767e` (`docs/release.md`), and 9.9
 is the rehearsal of the files as published. `v0.2.0-testnet.2`, built from
-`main` at `194e3d0` the same day, is that node with `DIVERGENCE.md` rows 84 to
-88 and the same verifier library, and 9.12 is its rehearsal. It is not
-published at the time of writing.
+`main` at `18176d4` the same day, is that node with `DIVERGENCE.md` rows 84 to
+89 and the same verifier library, and 9.14 is its rehearsal. 9.12 is the
+rehearsal of a first build, which was set aside for the fault it found. The
+release was published on 2026-12-16.
 
 ### 9.1 What changed, and what did not
 
@@ -676,11 +678,9 @@ when this network opens to everyone.
    with access to the organization's repositories. A library of your own build
    has another checksum than the published one and the same id (section 2).
 
-2. Take the node of the newest published release and check it the same way:
-   `modulus-node-0.2.0-testnet.2.jar` once `v0.2.0-testnet.2` is published
-   (`docs/release.md`), `modulus-node-0.2.0-testnet.1.jar` until then. Or build
-   it from the release's commit, `ff5767e` for the first and `194e3d0` for the
-   second.
+2. Take the node of the same release, `modulus-node-0.2.0-testnet.2.jar`, and
+   check it the same way. Or build it from the tag `v0.2.0-testnet.2`, which is
+   on `18176d4`.
 
    ```sh
    . ./env8.sh
@@ -1286,7 +1286,7 @@ best case for showing it gone.
 Not run: more than one machine; three miners on blocks with predicate spends;
 the contract runs of 9.9 on this jar.
 
-### 9.12 `v0.2.0-testnet.2`, rehearsed from genesis `[E]`
+### 9.12 `v0.2.0-testnet.2`, the first build, rehearsed from genesis `[E]`
 
 2026-12-15, 16:01 to 16:37 UTC. The jar and the library of `v0.2.0-testnet.2`
 as `bin/build-release.sh` wrote them (`docs/release.md`), on the machine of
@@ -1399,3 +1399,84 @@ node 5. At the end the five nodes were at height 772 on the same block.
 Not run: a proof that does not come, and a proof that comes late. Both are in
 `MempoolProofDeliverySpec` and in no rehearsal. A version 5 contract spend
 takes the same path as a version 2 spend `[S]` and was not run here.
+
+### 9.14 `v0.2.0-testnet.2` as built for release, rehearsed from genesis `[E]`
+
+2026-12-15, 18:21 to 19:05 UTC. The jar and the library of `v0.2.0-testnet.2`
+built from `main` at `18176d4` (`docs/release.md`), which is the first build of
+9.12 with `DIVERGENCE.md` row 89, on the same machine: Intel Xeon at 2.30 GHz,
+4 cores, 15 GiB, Linux 6.18.44, OpenJDK 1.8.0_514, every node a process on
+loopback. Six nodes, all on the release's jar, started one at a time. The
+outputs are in `docs/devnet-evidence/testnet-release-2-final-rehearsal.txt`.
+
+**From nothing.** Node 1 mined alone with nodes 2 and 3 following it, and
+nodes 5 and 6 began to mine at height 514. Node 1's first reward matured at
+height 722, 35 minutes 24 seconds after block 1.
+
+| heights | difficulty | seconds per block |
+|---|---|---|
+| 1 to 256 | 1 | 0.22 |
+| 257 to 384 | 45 | 0.22 |
+| 385 to 512 | 4051 | 3.03 |
+| 513 to 640 | 18492 | 5.53 |
+| 641 to 768 | 40107 | 10.95 |
+
+**Three nodes mining, heights 531 to 768.**
+
+| | |
+|---|---|
+| heights with more than one block | 0 of 238 |
+| blocks off the best chain | 0 |
+| reorganisations | 0 on every node |
+| best chain by miner | 79, 69, 90 |
+| seconds per block | 8.55 |
+| a peer's block held whole within 0.5 s of its header | every time, on all five nodes: 159, 238, 238, 169 and 148 times |
+| from a miner completing a block to nodes 2 and 3 holding it | median 0.057 s on both, 90th percentile 0.107 and 0.124 s, longest 0.73 and 0.74 s, 239 blocks |
+| `has not delivered network object`, of any kind, whole run | 0 on every node |
+| solutions each miner sent | 83, 73, 93 |
+| blocks each completed | 79, 69, 90 |
+| solutions refused as fitting no candidate (row 85) | 4, 4, 3 |
+| generator ended on `None.get` or `MatchError` | 0 |
+| nonces a second, each miner | 1242, 1240, 1242 |
+
+`ERROR` lines in the whole run: 4 on node 1, 22 on node 5, 15 on node 6, none
+on nodes 2, 3 and 4. The four on node 1 are the mining thread's line for a
+refused solution, which nodes 5 and 6 have 4 and 3 times. The rest, 18 and 12,
+are `Failed to produce proofs for transactions, but emission box is found`, the
+line a joining miner has logged in every run since 9.10. No node logged `is
+marked as invalid` or `Error while applying full block`.
+
+**Spends, in blocks mined by three nodes**, with the `hop(64)` statement and
+proof, between heights 722 and 745:
+
+| version | the proof travels | tampered proof | empty or absent proof | real proof |
+|---|---|---|---|---|
+| 3 | deflated in the input, 46,506 bytes as 12,895 | HTTP 400 | HTTP 400 | HTTP 200, box spent |
+| 2 | beside the transaction, 46,506 bytes | HTTP 400 | HTTP 400 | HTTP 200, box spent, in block 735 |
+| 1 | raw in the input, 46,506 bytes | HTTP 400 | HTTP 400 | HTTP 200, box spent |
+| 2 again | the same proof beside another transaction | HTTP 400 | HTTP 400 | HTTP 200, box spent, in block 745 |
+
+**A contract.** `devnet/signed-e2e.sh`, a box only its key moves, with spends
+of proposition versions 4 and 5: 27 checks, every one as expected. The
+version 5 spend, sent through node 2, is in block 758 with a proofs section of
+1,354 bytes.
+
+**No proof asked for twice.** No node logged `has not delivered network object
+3`. Each node was sent each proof it did not hold once: the `hop(64)` proof
+went to nodes 2, 3, 5 and 6 at the first version 2 spend and to nobody at the
+second, and the contract's proof went to nodes 1, 3, 5 and 6. Node 1 was never
+sent the proof of a spend it had taken from its own API, and neither was node
+2. In 9.12 the same first spend had every node asking again every 10 seconds.
+
+**A node from nothing.** Node 4 was started with an empty directory when node
+1 was at height 765. 25 seconds later it was at height 769 with the others. It
+logged no `ERROR` line, and it holds blocks 735, 745 and 758 with their proofs
+sections.
+
+**At the end** all six nodes were at height 770 on the same block,
+`77297f01260c4c38`, with the same `genesisBlockId`, `776a2412c83bd46c`, and
+`appVersion` `0.2.0-testnet.2`. Their data directories held 12 to 17 MB.
+
+Not run on these files: more than one machine; the ownership and escrow
+contract runs; a node on OpenJDK 21; crafted proofs; a restart, which 9.13 has
+on the branch's jar; and a node of the first release beside this one.

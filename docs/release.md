@@ -235,7 +235,67 @@ That second cause was mended on branch `claude/announce-when-applied`
 not have either. Both branches are merged into `main`, as `572275d` and
 `194e3d0`, and `v0.2.0-testnet.2` below is built from the second.
 
-## `v0.2.0-testnet.2`, built and rehearsed, not published `[E]`
+## `v0.2.0-testnet.2`, built and checked `[E]`
+
+2026-12-15. Built from `main` at `18176d4`, the merge that carries
+`DIVERGENCE.md` rows 84 to 89: the internal miner's three faults, a mined block
+announced once it is applied, one test made patient, and a request for a proof
+beside a transaction that ends. CI passed on that commit: run 49613636967,
+every job, on the first attempt. Four source files differ from the first
+release's commit, in the miner and the synchronizer, and no resource file
+does: `testnet.conf` is the one of `v0.2.0-testnet.1`. `bin/build-release.sh`
+against zkFOL `c3df89a` wrote:
+
+| file | sha256 |
+|---|---|
+| `modulus-node-0.2.0-testnet.2.jar` | `405f44587890b3ca4767a660746145cb2d2ead2fd0f95601b8736233331d34c7` |
+| `libzkfol_zinc_plus.so` | `75feb68314c9cb3df50ca87d450bef37b730b3e3dd8644e0620465675387550c` |
+| `MANIFEST.txt` | `d3b7e6b41105a20a8579ad0968d8dbe03db79ba34df95943337bbbdc001acd96` |
+| `SHA256SUMS` | `667ac5acea320be0595ee98a665660581c02a2d2656630266c4e7df7760ff1e1` |
+
+The library is byte for byte the file of `v0.2.0-testnet.1`: cargo found it
+current and reused it. The jar was assembled with OpenJDK 1.8.0_514 and sbt
+1.11.1, and a second build from a fresh clone of the tag, on the same machine,
+gave the same jar byte for byte. `MANIFEST.txt` still says the jar's
+reproducibility is unmeasured. That sentence is the build script's, and one
+rebuild on one machine is all that was measured.
+
+A node started from the two files printed the three lines of the runbook's
+section 5 with the id and the genesis digest above, and its `/info` reported
+`appVersion` `0.2.0-testnet.2` on network `testnet`.
+
+**Rehearsed** `[E]`, 2026-12-15, `docs/testnet-run.md` 9.14. Six nodes ran the
+jar and the library as a chain from genesis for 43 minutes, 770 blocks: three
+mining from height 514, and one started with nothing at the end. Over heights
+531 to 768 no height held a second block, no node reorganised, every block
+reached the other nodes whole within half a second of its header, and no
+miner's generator ended. Predicate spends in each of the three ways a proof
+travels, a second version 2 spend with the same proof, and the signed contract
+run with its version 4 and version 5 spends were mined by three nodes, every
+check as expected. No node asked for a proof twice: each was sent each proof it
+did not hold once. The node started with nothing held the chain 25 seconds
+later with its three proofs sections. It was one machine. The ownership and
+escrow contract runs, a node on OpenJDK 21, crafted proofs, a restart and a
+node of the first release beside this one were not run on these files. 9.13
+has a restart, on the branch jar this build's code came from.
+
+A node of `v0.2.0-testnet.1` is upgraded in place: stop it, replace the jar,
+start it on the same data directory. In the runs of 9.10 and 9.11 node 1
+continued, on jars with this release's miner and announcement code, a data
+directory that the published `v0.2.0-testnet.1` had written, and nodes of that
+release followed the chain it mined `[E]`. No storage format and no rule
+changed since `[S]`.
+
+**Published** `[E]`, 2026-12-16, by the owner, as a prerelease:
+https://github.com/Modulus-zkFOL/modulus-node/releases/tag/v0.2.0-testnet.2.
+The tag `v0.2.0-testnet.2` is on `18176d4`. The four files GitHub holds have
+the names and the checksums of the files built above, as GitHub reports them,
+and the release text is `docs/release-notes-v0.2.0-testnet.2.md`, word for
+word. The owner published it because the session that built it can push
+branches and not tags, and may not create releases. The files were not
+downloaded back and run again: 9.14 is the rehearsal of the same bytes.
+
+## `v0.2.0-testnet.2`: the first build, set aside `[E]`
 
 2026-12-15. A local tag on `main` at `194e3d0`, the merge that carries
 `DIVERGENCE.md` rows 84 to 88: the internal miner's three faults, a mined block
@@ -296,9 +356,9 @@ waits for item 14. The release text is `docs/release-notes-v0.2.0-testnet.2.md`.
 14 mended first. It is, on branch `claude/mempool-proof-delivery`
 (`DIVERGENCE.md` row 89, `docs/testnet-run.md` 9.13), and the release is to be
 built again from the commit that carries it, under the same name: no tag of
-this name was pushed and nothing was published. The checksums above are the
-first build's and will not be the release's, and the release text will be
-written again for the new build.
+this name was pushed and nothing was published. The checksums in this section
+are the first build's. The release's are in the section above, and so is the
+build that took its place.
 
 ## Running one
 
@@ -322,12 +382,12 @@ Four things that are not code, and two that are:
    one machine `v0.2.0-testnet.1` was not: its miner sends a solution several
    times and its generator fails on the copies, and a mined block reaches the
    other nodes late. Both are mended in `v0.2.0-testnet.2`
-   (`docs/outstanding-actions.md` items 11 and 13), which is built and
-   rehearsed and not published. Every measurement of it was one machine.
+   (`docs/outstanding-actions.md` items 11 and 13), which is published.
+   Every measurement of it was one machine.
 6. **A proof beside a transaction is asked for again without end.** The
    published release and the second release's first build do it after a
    version 2 or version 5 spend. It costs traffic and log lines and breaks no
-   rule. It is mended on a branch, and the second release is to be built again
-   with it (`docs/outstanding-actions.md` item 14).
+   rule. It is mended in `v0.2.0-testnet.2` as it was built for release
+   (`docs/outstanding-actions.md` item 14).
 
 `docs/outstanding-actions.md` section 1b is the live version of this list.

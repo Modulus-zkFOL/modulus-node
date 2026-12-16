@@ -1,0 +1,463 @@
+Rehearsal of release v0.2.0-testnet.2 as built for release (main at 18176d4), from genesis, 2026-12-15
+(docs/testnet-run.md 9.14, docs/release.md)
+
+Machine: Intel Xeon at 2.30 GHz, 4 cores, 15 GiB, Linux 6.18.44, OpenJDK 1.8.0_514. Every node a process on loopback.
+Six nodes on modulus-node-0.2.0-testnet.2.jar and libzkfol_zinc_plus.so as bin/build-release.sh wrote them.
+Nodes 1, 5 and 6 mine (5 and 6 from height 514), nodes 2 and 3 follow, node 4 starts with an empty directory at height 765.
+Wallet answers were discarded. No mnemonic is in this file.
+
+==== progress, UTC ====
+18:21:16 tag v0.2.0-testnet.2 on 18176d4, HEAD 18176d4
+18:21:45 built: 405f44587890b3ca jar, 75feb68314c9cb3d library
+18:21:45 chain started
+18:21:58 wallet init on port 9062: HTTP 200
+18:30:04 wallet init on port 9066: HTTP 200
+18:30:05 wallet init on port 9067: HTTP 200
+18:30:05 miners added, node 1 at height 514
+18:30:05 fresh clone built: byte for byte the release's jar
+18:57:40 node 1's first reward matured, height 722
+18:58:34 spend v3 done
+18:59:23 spend v2 done
+19:00:04 spend v1 done
+19:01:07 second spend v2 done, the same proof in another transaction
+19:04:52 signed contract run done: checks that did not match: 0 exit 0 
+19:05:19 fresh node done
+19:05:31 done; java processes left: 0
+
+==== the release's files ====
+modulus-node-0.2.0-testnet.2.jar: OK
+libzkfol_zinc_plus.so: OK
+d3b7e6b41105a20a8579ad0968d8dbe03db79ba34df95943337bbbdc001acd96  MANIFEST.txt
+667ac5acea320be0595ee98a665660581c02a2d2656630266c4e7df7760ff1e1  SHA256SUMS
+total 90520
+-rw-r--r-- 1 root root     1313 Dec 15 18:21 MANIFEST.txt
+-rw-r--r-- 1 root root      187 Dec 15 18:21 SHA256SUMS
+-rwxr-xr-x 1 root root  8135104 Dec 15 18:21 libzkfol_zinc_plus.so
+-rw-r--r-- 1 root root 84541871 Dec 15 18:21 modulus-node-0.2.0-testnet.2.jar
+
+==== MANIFEST.txt ====
+Modulus node, version 0.2.0-testnet.2
+
+node commit    : 18176d4291e6272733d24b162286aace7fb2b51d
+node tag       : v0.2.0-testnet.2
+built          : 2026-12-15T18:21:45Z
+scala          : 2.12.20
+jdk            : openjdk version "1.8.0_514"
+sbt            : 1.11.1
+
+zkFOL      : c3df89abb745c3e08652a45d16c76c9062b18cde
+toolchain  : rustc 1.91.0 (f8297e351 2025-10-28)
+cargo      : cargo 1.91.0 (ea2d97820 2025-10-10)
+sha256     : 75feb68314c9cb3df50ca87d450bef37b730b3e3dd8644e0620465675387550c
+size       : 8135104 bytes
+id         : zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e
+
+network        : testnet, address prefix 48
+verifier id must equal chain.predicateVerifierId in the network config:
+  140:    predicateVerifierId = "zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e"
+  179:    # and named another verifier (chain.predicateVerifierId above). The genesis state
+
+checksums
+  405f44587890b3ca4767a660746145cb2d2ead2fd0f95601b8736233331d34c7  modulus-node-0.2.0-testnet.2.jar
+  75feb68314c9cb3df50ca87d450bef37b730b3e3dd8644e0620465675387550c  libzkfol_zinc_plus.so
+
+The verifier library is not byte reproducible, measured; the jar's
+reproducibility is unmeasured. These checksums identify these artefacts,
+not the source. The verifier id and the zkFOL commit are what pin the
+rules a node enforces.
+
+==== the first node ====
+INFO  [main] org.ergoplatform.ErgoApp$ - Modulus predicate verifier registered from the zkFOL library, as zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e.
+INFO  [main] org.ergoplatform.ErgoApp$ - Modulus predicate verifier zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e matches chainSettings.predicateVerifierId.
+INFO  [ref-critical-dispatcher-6] o.e.n.state.ErgoState$ - Genesis UTXO state generated with hex digest 396c9b7fadbc4e2f96ab3a86bdef133f82617bca22481e3231d4d8f40e53d8b402
+/info: appVersion 0.2.0-testnet.2 network testnet name modulus-testnet-6.0.5
+ERROR lines in node 1's log so far: 0
+
+==== a second build of the jar from a fresh clone of the tag ====
+fresh clone at 18176d4, tag v0.2.0-testnet.2
+405f44587890b3ca4767a660746145cb2d2ead2fd0f95601b8736233331d34c7  modulus-node-0.2.0-testnet.2.jar
+byte for byte the release's jar
+
+==== pace ====
+heights 1 to 770
+heights    1 to  256  difficulty [1]  from 18:22:00 to 18:22:56  0.22 s per block
+heights  257 to  384  difficulty [45]  from 18:22:56 to 18:23:24  0.22 s per block
+heights  385 to  512  difficulty [4051]  from 18:23:24 to 18:29:52  3.03 s per block
+heights  513 to  640  difficulty [18492]  from 18:29:52 to 18:41:40  5.53 s per block
+heights  641 to  768  difficulty [40107]  from 18:41:40 to 19:05:01  10.95 s per block
+heights  769 to  770  difficulty [48485]  from 19:05:01 to 19:05:11  5.15 s per block
+block 1 at 18:22:00  block 721 at 18:57:24  last 770 at 19:05:11
+block 1 to block 721: 35 min 24 s
+
+==== three nodes mining, heights 531 to 768 ====
+From the nodes' APIs, heights 531 to 768 (238 heights), node 1's chain as the best chain
+  full height of nodes 1, 2, 3, 5, 6 when read: 770, 770, 770, 770, 770
+  nodes whose block at height 768 is node 1's: 5 of 5
+  heights with more than one block: 0 of 238 (0%); with two: 0, with three or more: 0
+  blocks off the best chain: 0 (0% of the 238 blocks made); built on the best chain's block below: 0, on another: 0; headers not served: 0
+  best chain by miner: node 1 79, node 5 69, node 6 90
+  off the chain by miner: none
+  first best-chain block of each miner in the range: node 1 at 531, node 5 at 535, node 6 at 532
+  seconds per block by the headers' timestamps: 8.55 (from 18:31:07 to 19:05:01 UTC)
+  difficulty: 18492 for 110 heights, 40107 for 128 heights
+  gap between best-chain blocks, seconds: median 5.7, 90th percentile 19.9, longest 78.0
+
+From the nodes' logs, between node 1 appending block 530 (18:31:08) and block 768 (19:05:01): 2033 s
+node 1 (mining)
+  a peer's header became its best header, and the full block came: 159 times; within 0.5 s: 159, 0.5 to 2 s: 0, 2 to 9 s: 0, 9 to 11 s: 0, 11 to 19 s: 0, 19 to 21 s: 0, later: 0; 2 s or more: 0 (0%); median 0.01 s, longest 0.1 s; never: 0
+  'has not delivered network object ... on time': 0; 'Rescheduling request': 0
+  reorganisations: 0; removing 1 block: 0, 2: 0, 3: 0, 4 or more: 0; the deepest removed 0
+  'is marked as invalid' or 'Error while applying full block': 0
+  miner: 'Found solution, sending it for validation' 83 times; blocks completed 79; batches of 1000 nonces that found nothing 2524 (1242 nonces a second)
+  miner: solutions sent with no new nonce tried in between, as runs: of length 1: 81, 2: 1, 3 to 5: 0, 6 to 10: 0, longer: 0; the longest 2
+  miner: generator ended on None.get 0 times, on MatchError 0; solutions refused as fitting no candidate 4, as 'Block already solved' 0, as 'Invalid block mined' 0, otherwise 0
+  ERROR lines: 4 (4 x o.e.m.ErgoMiningThread - Accepting solution or preparing candidate did not succeed
+)
+node 2
+  a peer's header became its best header, and the full block came: 238 times; within 0.5 s: 238, 0.5 to 2 s: 0, 2 to 9 s: 0, 9 to 11 s: 0, 11 to 19 s: 0, 19 to 21 s: 0, later: 0; 2 s or more: 0 (0%); median 0.01 s, longest 0.1 s; never: 0
+  'has not delivered network object ... on time': 0; 'Rescheduling request': 0
+  reorganisations: 0; removing 1 block: 0, 2: 0, 3: 0, 4 or more: 0; the deepest removed 0
+  'is marked as invalid' or 'Error while applying full block': 0
+  ERROR lines: 0
+node 3
+  a peer's header became its best header, and the full block came: 238 times; within 0.5 s: 238, 0.5 to 2 s: 0, 2 to 9 s: 0, 9 to 11 s: 0, 11 to 19 s: 0, 19 to 21 s: 0, later: 0; 2 s or more: 0 (0%); median 0.01 s, longest 0.1 s; never: 0
+  'has not delivered network object ... on time': 0; 'Rescheduling request': 0
+  reorganisations: 0; removing 1 block: 0, 2: 0, 3: 0, 4 or more: 0; the deepest removed 0
+  'is marked as invalid' or 'Error while applying full block': 0
+  ERROR lines: 0
+node 5 (mining)
+  a peer's header became its best header, and the full block came: 169 times; within 0.5 s: 169, 0.5 to 2 s: 0, 2 to 9 s: 0, 9 to 11 s: 0, 11 to 19 s: 0, 19 to 21 s: 0, later: 0; 2 s or more: 0 (0%); median 0.01 s, longest 0.3 s; never: 0
+  'has not delivered network object ... on time': 0; 'Rescheduling request': 0
+  reorganisations: 0; removing 1 block: 0, 2: 0, 3: 0, 4 or more: 0; the deepest removed 0
+  'is marked as invalid' or 'Error while applying full block': 0
+  miner: 'Found solution, sending it for validation' 73 times; blocks completed 69; batches of 1000 nonces that found nothing 2520 (1240 nonces a second)
+  miner: solutions sent with no new nonce tried in between, as runs: of length 1: 73, 2: 0, 3 to 5: 0, 6 to 10: 0, longer: 0; the longest 1
+  miner: generator ended on None.get 0 times, on MatchError 0; solutions refused as fitting no candidate 4, as 'Block already solved' 0, as 'Invalid block mined' 0, otherwise 0
+  ERROR lines: 4 (4 x o.e.m.ErgoMiningThread - Accepting solution or preparing candidate did not succeed
+)
+node 6 (mining)
+  a peer's header became its best header, and the full block came: 148 times; within 0.5 s: 148, 0.5 to 2 s: 0, 2 to 9 s: 0, 9 to 11 s: 0, 11 to 19 s: 0, 19 to 21 s: 0, later: 0; 2 s or more: 0 (0%); median 0.01 s, longest 0.1 s; never: 0
+  'has not delivered network object ... on time': 0; 'Rescheduling request': 0
+  reorganisations: 0; removing 1 block: 0, 2: 0, 3: 0, 4 or more: 0; the deepest removed 0
+  'is marked as invalid' or 'Error while applying full block': 0
+  miner: 'Found solution, sending it for validation' 93 times; blocks completed 90; batches of 1000 nonces that found nothing 2524 (1242 nonces a second)
+  miner: solutions sent with no new nonce tried in between, as runs: of length 1: 83, 2: 5, 3 to 5: 0, 6 to 10: 0, longer: 0; the longest 2
+  miner: generator ended on None.get 0 times, on MatchError 0; solutions refused as fitting no candidate 3, as 'Block already solved' 0, as 'Invalid block mined' 0, otherwise 0
+  ERROR lines: 3 (3 x o.e.m.ErgoMiningThread - Accepting solution or preparing candidate did not succeed
+)
+
+==== from a miner completing a block to nodes 2 and 3 holding it ====
+testnet node 2: best-chain blocks 239; from the miner completing a block to this node holding it: median 0.057 s, 10th percentile 0.027, 90th 0.107, longest 0.73; within 0.1 s: 210, within 0.5 s: 234
+testnet node 3: best-chain blocks 239; from the miner completing a block to this node holding it: median 0.057 s, 10th percentile 0.027, 90th 0.124, longest 0.74; within 0.1 s: 209, within 0.5 s: 234
+
+==== spend, proposition version 3 ====
+18:57:40 UTC start, node 1 at height 722
+commitment : 26d78155cd0ce0607caf1aa66a32043d7ba8dab88ca715c37ca65048800923b8
+address    : CC8CBwFHxciFwwh47ju5NUnZip8SWjkAxGvkZkLWZM6kP8d71jhQZBCN   (network prefix 48, proposition version 3)
+proof      : 46506 bytes raw, 12895 deflated
+spendable  : 225000000000 nanoErg
+funding tx : 960d7fa9a0440d9ef500118d9bb9f38f1bae469b226d7b6a2fa276415144a1c5
+box        : fd7312c953e52160e21b1dc399891f4c460ac0b58f005e54cac4ff1ccd8b55d5
+
+=== 1. tampered proof, box unspent ===
+HTTP 400
+{
+  "error" : 400,
+  "reason" : "bad.request",
+  "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. 4ebe349b51c57e61852dcf8b020c65e8b6fb5cc8dbaf1d69d6975d377803dc3b: #0 => Success((false,21627))"
+}
+box still unspent: 1
+
+=== 2. empty proof, same box ===
+HTTP 400
+{
+  "error" : 400,
+  "reason" : "bad.request",
+  "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. 4ebe349b51c57e61852dcf8b020c65e8b6fb5cc8dbaf1d69d6975d377803dc3b: #0 => Success((false,10000))"
+}
+
+=== 3. the real proof, same box ===
+HTTP 200
+"4ebe349b51c57e61852dcf8b020c65e8b6fb5cc8dbaf1d69d6975d377803dc3b"
+
+=== every node's view ===
+node1: height 729 peers 4
+node2: height 729 peers 1
+node3: height 729 peers 1
+
+=== SUMMARY ===
+tampered proof : HTTP 400 (expect 400)
+empty proof    : HTTP 400 (expect 400)
+real proof     : HTTP 200 (expect 200)
+box spent      : yes
+18:58:34 UTC end, node 1 at height 729
+
+==== spend, proposition version 2 ====
+18:58:34 UTC start, node 1 at height 729
+commitment : 26d78155cd0ce0607caf1aa66a32043d7ba8dab88ca715c37ca65048800923b8
+address    : CC8CBwDMDSUov6GNtc5VfaCwiroqjpdZEdDugxhST6x4V8y6dF5Lh4Wy   (network prefix 48, proposition version 2)
+proof      : 46506 bytes, carried beside the transaction, not in it
+spendable  : 824998000000 nanoErg
+funding tx : 06cd9f3e9bd18d7c9fd783186aac76a4d18077dde870eb6c24900e48f7dc5662
+box        : 918dd202e9a8f4159706714b1cf6f2ef7cadccc2a839d612fd75a3a80cad55f6
+
+=== 1. tampered proof, box unspent ===
+HTTP 400
+{
+  "error" : 400,
+  "reason" : "bad.request",
+  "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. 1c713e57749ff2eeb8ebb9cd58df5bb5d71a7d40fcea29ac050f19bc6cae0290: #0 => Success((false,21627))"
+}
+box still unspent: 1
+
+=== 2. no proof at all, same box ===
+HTTP 400
+{
+  "error" : 400,
+  "reason" : "bad.request",
+  "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. 1c713e57749ff2eeb8ebb9cd58df5bb5d71a7d40fcea29ac050f19bc6cae0290: #0 => Success((false,10000))"
+}
+
+=== 3. the real proof, same box ===
+HTTP 200
+"1c713e57749ff2eeb8ebb9cd58df5bb5d71a7d40fcea29ac050f19bc6cae0290"
+
+=== the block that carried it ===
+block      : 02dc8b7117a3757b2b5c143d638ba5d5f02e25f44a4b84675faf9b77de7d5483
+header unparsedBytes : 01fb9f0697698a84ad11a1a16996c45eb5c68e3cf520abf6978b5844a8786c97d9
+proofs section       : 1 proof(s), 46506 bytes
+section digest       : fb9f0697698a84ad11a1a16996c45eb5c68e3cf520abf6978b5844a8786c97d9
+transactions         : 3
+
+=== every node's view ===
+node1: height 735 peers 4
+node2: height 735 peers 1
+node3: height 735 peers 1
+
+=== SUMMARY ===
+tampered proof : HTTP 400 (expect 400)
+no proof       : HTTP 400 (expect 400)
+real proof     : HTTP 200 (expect 200)
+box spent      : yes
+spend tx       : 1c713e57749ff2eeb8ebb9cd58df5bb5d71a7d40fcea29ac050f19bc6cae0290
+in block       : 02dc8b7117a3757b2b5c143d638ba5d5f02e25f44a4b84675faf9b77de7d5483
+18:59:23 UTC end, node 1 at height 735
+
+==== spend, proposition version 1 ====
+18:59:23 UTC start, node 1 at height 735
+commitment : 26d78155cd0ce0607caf1aa66a32043d7ba8dab88ca715c37ca65048800923b8
+address    : CC8CBwBQUGFMtEqhfUFuxfdKiuVExuWwWyX4pB4NLroNb9K6EkWdZhXc   (network prefix 48, proposition version 1)
+proof      : 46506 bytes, carried raw
+spendable  : 1199996000000 nanoErg
+funding tx : f7cdeb61859a2ed95e77e07430249932c7fe58143a35c9630eda814321cdc33a
+box        : 40f5b48898e334e5edc75885a300c8e83857691b72437e0c74bd71935c6df95a
+
+=== 1. tampered proof, box unspent ===
+HTTP 400
+{
+  "error" : 400,
+  "reason" : "bad.request",
+  "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. 09a5eb0a56eab1b71d05df9d076f8ac1569fb6536e1f4246f8e8c44ee814e75c: #0 => Success((false,21627))"
+}
+box still unspent: 1
+
+=== 2. empty proof, same box ===
+HTTP 400
+{
+  "error" : 400,
+  "reason" : "bad.request",
+  "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. 09a5eb0a56eab1b71d05df9d076f8ac1569fb6536e1f4246f8e8c44ee814e75c: #0 => Success((false,10000))"
+}
+
+=== 3. the real proof, same box ===
+HTTP 200
+"09a5eb0a56eab1b71d05df9d076f8ac1569fb6536e1f4246f8e8c44ee814e75c"
+
+=== every node's view ===
+node1: height 741 peers 4
+node2: height 741 peers 1
+node3: height 741 peers 1
+
+=== SUMMARY ===
+tampered proof : HTTP 400 (expect 400)
+empty proof    : HTTP 400 (expect 400)
+real proof     : HTTP 200 (expect 200)
+box spent      : yes
+19:00:04 UTC end, node 1 at height 741
+
+==== spend, proposition version 2 again: the same proof beside another transaction ====
+19:00:04 UTC start, node 1 at height 741
+commitment : 26d78155cd0ce0607caf1aa66a32043d7ba8dab88ca715c37ca65048800923b8
+address    : CC8CBwDMDSUov6GNtc5VfaCwiroqjpdZEdDugxhST6x4V8y6dF5Lh4Wy   (network prefix 48, proposition version 2)
+proof      : 46506 bytes, carried beside the transaction, not in it
+spendable  : 1574994000000 nanoErg
+funding tx : 3a63eaa89ad3556aa78c1b58c9b15a3ca48ce9b6a0b9b30671b9e422ac86f1e0
+box        : de18d6c1b6561b9bc007205c394b14a68fa2fc41f14be95e3ae3c6a81e020217
+
+=== 1. tampered proof, box unspent ===
+HTTP 400
+{
+  "error" : 400,
+  "reason" : "bad.request",
+  "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. 86ed4798c9559b6de43440c12d6dfc52bc0ae4a634b75309d30ce432ba12c4db: #0 => Success((false,21627))"
+}
+box still unspent: 1
+
+=== 2. no proof at all, same box ===
+HTTP 400
+{
+  "error" : 400,
+  "reason" : "bad.request",
+  "detail" : "Malformed transaction: Scripts of all transaction inputs should pass verification. 86ed4798c9559b6de43440c12d6dfc52bc0ae4a634b75309d30ce432ba12c4db: #0 => Success((false,10000))"
+}
+
+=== 3. the real proof, same box ===
+HTTP 200
+"86ed4798c9559b6de43440c12d6dfc52bc0ae4a634b75309d30ce432ba12c4db"
+
+=== the block that carried it ===
+block      : 3dbae5d0e9a8dbd550c5bc3121a9c7b665bbfff3f5287501e9986b380dcfc943
+header unparsedBytes : 01fb9f0697698a84ad11a1a16996c45eb5c68e3cf520abf6978b5844a8786c97d9
+proofs section       : 1 proof(s), 46506 bytes
+section digest       : fb9f0697698a84ad11a1a16996c45eb5c68e3cf520abf6978b5844a8786c97d9
+transactions         : 3
+
+=== every node's view ===
+node1: height 745 peers 4
+node2: height 745 peers 1
+node3: height 745 peers 1
+
+=== SUMMARY ===
+tampered proof : HTTP 400 (expect 400)
+no proof       : HTTP 400 (expect 400)
+real proof     : HTTP 200 (expect 200)
+box spent      : yes
+spend tx       : 86ed4798c9559b6de43440c12d6dfc52bc0ae4a634b75309d30ce432ba12c4db
+in block       : 3dbae5d0e9a8dbd550c5bc3121a9c7b665bbfff3f5287501e9986b380dcfc943
+19:01:07 UTC end, node 1 at height 745
+
+==== the signed contract, proposition versions 4 and 5 (devnet/signed-e2e.sh) ====
+19:01:07 UTC start, node 1 at height 745
+
+=== 0. the keys and the contract ===
+commitment 150461398b84385ec2e8f310ef400e250adb041885d216417f419dbb0286faf5 rule 325 B descriptor 48 B
+rule 312      : named in the chain's own file, for every node
+contracts     : named in the chain's own file, for every node
+the owner     : 8FVfd9EfHsTWgs5rXq5dqeUiy1EbVK1h83vfKwVFZLKfBRotpZbF
+known by      : 27501ce26b9e9203da5bb9eb3ac852a8a7a704a8ff574d0526b48835b3ddad89
+descriptor    : 5a4b464301040010000000100200002027501ce26b9e9203da5bb9eb3ac852a8a7a704a8ff574d0526b48835b3ddad89
+the contract  : CC8CBwH6rV4ibAB7id91tJ6PYuMnG8A9UpsaFiuBTdodiTxQMs7tzbrF   (version 4)
+                CC8CBwK3bfJAd1bnwkxbbCg1YrgP33GmCUaR8WYFZsxKcTcQkMivMqPG   (version 5)
+CHECK ok    the descriptor's last entry is SIGNED and the owner's key id: 2027501ce26b9e9203da5bb9eb3ac852a8a7a704a8ff574d0526b48835b3ddad89
+
+=== 1. fund, from the miner's reward ===
+funding transaction: 633eaca91913b2a8d485909f1e3318d8581810d4a009ba8856a94dd4da34d27a
+O   aee8e8703f01a56a6014c99ca4270720a3eead4553270653d6bc77cb6da25a5a  1000000000 nanoERG  0822bc04...
+O5  eb0f4a8ca26ccd9644333b6f3206cb0632b07a54aeaa26d076c23f990242bd54  1000000000 nanoERG  0822bc05...
+
+=== 2. the spend its owner signs ===
+the facts, a signature among them: 1,1000000000,1000000000,1
+commitment 150461398b84385ec2e8f310ef400e250adb041885d216417f419dbb0286faf5 rule 325 B descriptor 48 B proof 1264 B, proved in 1.8 ms
+signed: transaction of 1198 bytes
+
+=== 3. what it is refused for, while the box is unspent ===
+unsigned, the facts are: 1,1000000000,1000000000,0
+CHECK ok    unsigned, compiler: no derivation
+CHECK ok    unsigned, carrying the signed spend's proof, node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. f0f7842deade6c9881f68ed4062c5c83cb4292480f18676659699bfaa02be207: #0 => Success((false,10462))
+CHECK ok    signed by another key, the facts are the same: they do not say who: 1,1000000000,1000000000,1
+CHECK ok    signed by another key, node: 400
+CHECK ok    refused before the proof was looked at: the base cost alone: yes
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. f0f7842deade6c9881f68ed4062c5c83cb4292480f18676659699bfaa02be207: #0 => Success((false,10000))
+CHECK ok    signed by its key, for another transaction: node: 400
+CHECK ok    refused before the proof was looked at: the base cost alone: yes
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. f0f7842deade6c9881f68ed4062c5c83cb4292480f18676659699bfaa02be207: #0 => Success((false,10000))
+CHECK ok    signed, and one nanoERG short: compiler: no derivation
+CHECK ok    signed, and one nanoERG short: node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. b448af352d44ebb16e0d09e733f565dd57b56ae9c06af64c53af202a85948f9c: #0 => Success((false,10865))
+CHECK ok    after every refusal, the box is still unspent: 200
+
+=== 4. signed by its key ===
+sent to node 2, which does not mine:
+CHECK ok    signed, admitted: 200
+CHECK ok    signed, mined by node 1: 404
+signed: in block 756
+CHECK ok    signed, node 2 took the block: the spent box is gone there: 404
+CHECK ok    signed, node 2 holds the box it made: 200
+CHECK ok    node 3 holds the box it made as well: 200
+CHECK ok    the whole value moved: 1000000000
+
+=== 5. the same contract under version 5: signature and proof beside the transaction ===
+commitment 150461398b84385ec2e8f310ef400e250adb041885d216417f419dbb0286faf5 rule 325 B descriptor 48 B proof 1264 B, proved in 6.2 ms
+the input carries 32 bytes, a digest; beside the transaction: [1354] bytes, which is a slot of 90 and the proof
+CHECK ok    version 5 unsigned, node: 400
+      node said: Malformed transaction: Scripts of all transaction inputs should pass verification. 0a6a5f49af5a87944debea07395afa409e89d8e22e8b3b49adbc3da533b488f9: #0 => Success((false,10462))
+CHECK ok    version 5 signed by another key, node: 400
+sent to node 2:
+CHECK ok    fifth, admitted: 200
+CHECK ok    fifth, mined by node 1: 404
+fifth: in block 758
+CHECK ok    fifth, node 2 took the block: the spent box is gone there: 404
+CHECK ok    fifth, node 2 holds the box it made: 200
+CHECK ok    node 3 holds the box it made as well: 200
+CHECK ok    the chain goes on after that block's proofs section: yes
+
+=== 6. the three nodes ===
+node1: full height 765 best full block 2722766817c63783
+node2: full height 765 best full block 2722766817c63783
+node3: full height 765 best full block 2722766817c63783
+CHECK ok    nodes 2 and 3 have node 1's block at 756: 11429bd27026a3948fb347cee020766ddda86a14e168452df80601257536cb14 11429bd27026a3948fb347cee020766ddda86a14e168452df80601257536cb14
+CHECK ok    nodes 2 and 3 have node 1's block at 758: 09fb66bae8c880d6668ee0d1386102c7ee2b2152033edd370884036e32ccb2f9 09fb66bae8c880d6668ee0d1386102c7ee2b2152033edd370884036e32ccb2f9
+
+=== SUMMARY ===
+blocks: signed 756, version 5 758
+checks that did not match: 0
+exit 0
+19:04:52 UTC end, node 1 at height 765
+
+==== node 4, started with an empty directory ====
+node 4, started with an empty directory with node 1 at height 765: at height 769 after 25 s, node 1 then at 769
+node 4: ERROR lines 0, lines with 'is marked as invalid' or 'Error while applying full block' 0
+node 4, block 735 02dc8b7117a3757b: proofs section 1 proof(s), 46506 bytes, header unparsedBytes 01fb9f0697698a84ad11...
+node 4, block 745 3dbae5d0e9a8dbd5: proofs section 1 proof(s), 46506 bytes, header unparsedBytes 01fb9f0697698a84ad11...
+node 4, block 758 09fb66bae8c880d6: proofs section 1 proof(s), 1354 bytes, header unparsedBytes 018d86745755142ec18f...
+node 4, blocks with a proofs section between 720 and 769 : 3
+
+==== the end ====
+9062 height 770 best 77297f01260c4c38 genesis 776a2412c83bd46c peers 5 version 0.2.0-testnet.2
+9063 height 770 best 77297f01260c4c38 genesis 776a2412c83bd46c peers 1 version 0.2.0-testnet.2
+9064 height 770 best 77297f01260c4c38 genesis 776a2412c83bd46c peers 1 version 0.2.0-testnet.2
+9065 height 770 best 77297f01260c4c38 genesis 776a2412c83bd46c peers 1 version 0.2.0-testnet.2
+9066 height 770 best 77297f01260c4c38 genesis 776a2412c83bd46c peers 1 version 0.2.0-testnet.2
+9067 height 770 best 77297f01260c4c38 genesis 776a2412c83bd46c peers 1 version 0.2.0-testnet.2
+load average: 5.08 4.27 3.51
+node 1: ERROR lines 4; 'is marked as invalid' or 'Error while applying full block': 0; None.get: 0; MatchError: 0
+node 2: ERROR lines 0; 'is marked as invalid' or 'Error while applying full block': 0; None.get: 0; MatchError: 0
+node 3: ERROR lines 0; 'is marked as invalid' or 'Error while applying full block': 0; None.get: 0; MatchError: 0
+node 4: ERROR lines 0; 'is marked as invalid' or 'Error while applying full block': 0; None.get: 0; MatchError: 0
+node 5: ERROR lines 22; 'is marked as invalid' or 'Error while applying full block': 0; None.get: 0; MatchError: 0
+node 6: ERROR lines 15; 'is marked as invalid' or 'Error while applying full block': 0; None.get: 0; MatchError: 0
+
+==== ERROR lines by kind, whole run ====
+node 1:
+      4 ERROR o.e.m.ErgoMiningThread - Accepting solution or preparing candidate did not succeed
+node 5:
+     18 ERROR o.e.m.CandidateGenerator$ - Failed to produce proofs for transactions, but emission box is found: 
+      4 ERROR o.e.m.ErgoMiningThread - Accepting solution or preparing candidate did not succeed
+node 6:
+     12 ERROR o.e.m.CandidateGenerator$ - Failed to produce proofs for transactions, but emission box is found: 
+      3 ERROR o.e.m.ErgoMiningThread - Accepting solution or preparing candidate did not succeed
+
+==== requests for a proof beside its transaction (DIVERGENCE.md row 89) ====
+node 1: 'has not delivered network object 3' 0; 'Got 1 modifiers of type 3' 1; 'has not delivered' of any type 0; 'Rescheduling request' 0; 'Spam attempt' 0
+node 2: 'has not delivered network object 3' 0; 'Got 1 modifiers of type 3' 1; 'has not delivered' of any type 0; 'Rescheduling request' 0; 'Spam attempt' 0
+node 3: 'has not delivered network object 3' 0; 'Got 1 modifiers of type 3' 2; 'has not delivered' of any type 0; 'Rescheduling request' 0; 'Spam attempt' 0
+node 4: 'has not delivered network object 3' 0; 'Got 1 modifiers of type 3' 0; 'has not delivered' of any type 0; 'Rescheduling request' 0; 'Spam attempt' 0
+node 5: 'has not delivered network object 3' 0; 'Got 1 modifiers of type 3' 2; 'has not delivered' of any type 0; 'Rescheduling request' 0; 'Spam attempt' 0
+node 6: 'has not delivered network object 3' 0; 'Got 1 modifiers of type 3' 2; 'has not delivered' of any type 0; 'Rescheduling request' 0; 'Spam attempt' 0
+node 1 was sent a proof at: 19:02:37 
+node 2 was sent a proof at: 18:59:03 
+node 3 was sent a proof at: 18:59:03 19:02:37 
+node 5 was sent a proof at: 18:59:03 19:02:37 
+node 6 was sent a proof at: 18:59:03 19:02:37 
+data directories: 17M 16M 16M 12M 13M 13M 
