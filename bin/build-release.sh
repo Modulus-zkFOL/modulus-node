@@ -8,6 +8,7 @@
 #   libzkfol_zinc_plus.so           the predicate verifier
 #   SHA256SUMS                      checksums of both
 #   MANIFEST.txt                    what they are and what built them
+#   THIRD-PARTY-NOTICES.md          licences of everything linked into the library
 #
 # The version comes from the git tag, through sbt-dynver. Run this on a tagged,
 # clean commit or the jar will be named `<something>-SNAPSHOT` and should not be
@@ -58,6 +59,7 @@ JAR=$(ls -t "$HERE"/target/scala-2.12/modulus-node-*.jar | head -1)
 
 cp "$JAR" "$OUT/"
 cp "$HERE/native/libzkfol_zinc_plus.so" "$OUT/"
+python3 "$HERE/bin/third-party-notices.py" "$ZKFOL" "$OUT/THIRD-PARTY-NOTICES.md"
 ( cd "$OUT" && sha256sum "$(basename "$JAR")" libzkfol_zinc_plus.so > SHA256SUMS )
 
 {
