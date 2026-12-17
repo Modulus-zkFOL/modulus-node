@@ -7,10 +7,7 @@ name: CI
 
 on:
   # Modulus develops on `main`. Upstream Ergo used `master` and `develop`, neither
-  # of which exists here, so this workflow could never have fired on a push even
-  # with Actions enabled. That is half of why a commit breaking 98 node tests
-  # survived six further commits; the other half is that Actions is off on the
-  # fork. See docs/outstanding-actions.md.
+  # of which exists here, so this workflow is retargeted to `main`.
   push:
     branches:
       - main
@@ -21,14 +18,14 @@ on:
   # So a person can run the suite from the Actions tab without pushing.
   workflow_dispatch:
 
-env:
-  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+# Read only. Nothing here publishes; upstream's snapshot publishing to Sonatype
+# and its release workflows were removed before the repository went public.
+permissions:
+  contents: read
 
 jobs:
   test_wallet:
-    name: Run wallet tests and publish a wallet snapshot
-    env:
-      HAS_SECRETS: ${{ secrets.SONATYPE_PASSWORD != '' }}
+    name: Run wallet tests
     strategy:
       matrix:
         os: [ubuntu-latest]
@@ -42,7 +39,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Java and Scala
-        uses: olafurpg/setup-scala@v10
+        uses: olafurpg/setup-scala@a2db88fb5c57396fbc1ff29a4bb0420072a3d6d8  # v10
         with:
           java-version: ${{ matrix.java }}
 
@@ -61,17 +58,9 @@ jobs:
       - name: Runs wallet tests
         run: sbt ++${{ matrix.scala }} ergoWallet/test
 
-      - name: Publish a wallet snapshot ${{ github.ref }}
-        if: env.HAS_SECRETS == 'true'
-        run: sbt ++${{ matrix.scala }} ergoWallet/publish
-        env:
-          SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
-          SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
 
   test_core:
-    name: Run ergo-core tests and publish a ergo-core snapshot
-    env:
-      HAS_SECRETS: ${{ secrets.SONATYPE_PASSWORD != '' }}
+    name: Run ergo-core tests
     strategy:
       matrix:
         os: [ubuntu-latest]
@@ -85,7 +74,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Java and Scala
-        uses: olafurpg/setup-scala@v10
+        uses: olafurpg/setup-scala@a2db88fb5c57396fbc1ff29a4bb0420072a3d6d8  # v10
         with:
           java-version: ${{ matrix.java }}
 
@@ -104,12 +93,6 @@ jobs:
       - name: Runs ergo-core tests
         run: sbt ++${{ matrix.scala }} ergoCore/test
 
-      - name: Publish a wallet snapshot ${{ github.ref }}
-        if: env.HAS_SECRETS == 'true'
-        run: sbt ++${{ matrix.scala }} ergoCore/publish
-        env:
-          SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
-          SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
 
   test_node:
     name: Run node tests
@@ -126,7 +109,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Java and Scala
-        uses: olafurpg/setup-scala@v10
+        uses: olafurpg/setup-scala@a2db88fb5c57396fbc1ff29a4bb0420072a3d6d8  # v10
         with:
           java-version: ${{ matrix.java }}
 
@@ -183,7 +166,7 @@ jobs:
            fetch-depth: 0
 
        - name: Setup Java and Scala
-         uses: olafurpg/setup-scala@v10
+         uses: olafurpg/setup-scala@a2db88fb5c57396fbc1ff29a4bb0420072a3d6d8  # v10
          with:
            java-version: ${{ matrix.java }}
 
