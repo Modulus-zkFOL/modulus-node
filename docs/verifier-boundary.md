@@ -710,10 +710,9 @@ first fix on either line.
 
 Measured 2026-09-13 against zkFOL 0.5.0 (`a99ce40`), zinc-plus pin `66776a3`.
 
-The question put to Jeremy was how Rust code answers a question asked by Java
-code. Their answer was JVM to BEAM to Rust, by JInterface jars or an Elixir
-daemon, and they called it janky. Reading the code says the jank is avoidable
-and also beside the point.
+The question was how Rust code answers a question asked by Java code. One
+proposed route was JVM to BEAM to Rust, by JInterface jars or an Elixir daemon.
+Reading the code says that detour is avoidable and also beside the point.
 
 ### The call needs no Elixir `[S]`
 

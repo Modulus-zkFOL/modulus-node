@@ -3,9 +3,9 @@
 Work that is known, understood, and not finished. Each entry says what is done,
 what is left, and what a person picking it up needs to decide.
 
-Suggested owner for the proof carrying work below: **Jeremy or Jamie**, whoever
-has more context on Ergo's P2P layer, since the remaining half is block section
-delivery rather than validation.
+The proof carrying work below suits whoever has the most context on Ergo's P2P
+layer, since the remaining half is block section delivery rather than
+validation.
 
 ---
 

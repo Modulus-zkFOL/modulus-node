@@ -204,12 +204,8 @@ recording, neither affecting the baseline:
 1. `apt-get install openjdk-8-jdk-headless` failed the first time with `404 Not
    Found` on the mirror. `apt-get update` then a retry succeeded (8u502 rather
    than the stale 8u482 the old index listed) `[E]`.
-2. Creating the fork repository under the originally requested organisation
-   failed: `POST https://api.github.com/orgs/Axion-Industrial/repos: 403
-   Resource not accessible by integration` `[E]`. Separately, `add_repo` refused
-   `axion-industrial/modulus-node` with `cross-tier adds are not supported in
-   v1` because this session is pinned to the `modulus-zkfol` owner `[E]`. The
-   fork therefore lives at `Modulus-zkFOL/modulus-node`.
+2. Creating the fork repository under another organisation was refused by
+   the tooling `[E]`. The fork therefore lives at `Modulus-zkFOL/modulus-node`.
 
 ## 8. Licences
 
