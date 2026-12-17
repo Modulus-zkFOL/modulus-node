@@ -48,7 +48,7 @@ That rehearsal also spent predicate boxes in each of the three ways a proof trav
 
 The library is byte for byte the file of `v0.2.0-testnet.1`. `MANIFEST.txt` records what built them. The verifier library is not byte reproducible: a build of your own from the commits above reports the same id with another checksum. The id and the zkFOL commit pin the rules a node enforces, and `chain.predicateVerifierId` in `testnet.conf` must equal the id.
 
-The library is for Linux on x86_64. zkFOL and the backend fork are private repositories, so building the library yourself needs read access to both.
+The library is for Linux on x86_64. Building it yourself needs zkFOL (github.com/Modulus-zkFOL/zkFOL) at the commit above and the backend fork (github.com/Modulus-zkFOL/zinc-plus).
 
 ## Starting or upgrading a node
 

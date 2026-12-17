@@ -672,10 +672,10 @@ when this network opens to everyone.
    # id : zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e
    ```
 
-   cargo fetches the backend from `Modulus-zkFOL/zinc-plus`. While that
-   repository is private, cargo needs credentials that can read it, for
-   instance `CARGO_NET_GIT_FETCH_WITH_CLI=true` and a git credential helper
-   with access to the organization's repositories. A library of your own build
+   cargo fetches the backend from `github.com/Modulus-zkFOL/zinc-plus`. If
+   that repository cannot be read anonymously where you build, cargo needs
+   credentials for it, for instance `CARGO_NET_GIT_FETCH_WITH_CLI=true` and a
+   git credential helper. A library of your own build
    has another checksum than the published one and the same id (section 2).
 
 2. Take the node of the same release, `modulus-node-0.2.0-testnet.2.jar`, and

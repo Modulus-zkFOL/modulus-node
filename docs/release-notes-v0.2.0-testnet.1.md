@@ -28,7 +28,7 @@ The node and the zkFOL predicate verifier for the Modulus testnet's second chain
 
 `MANIFEST.txt` records what built them. The verifier library is not byte reproducible: a build of your own from the commits above reports the same id with another checksum. The id and the zkFOL commit pin the rules a node enforces, and `chain.predicateVerifierId` in `testnet.conf` must equal the id.
 
-The library is for Linux on x86_64. zkFOL and the backend fork are private repositories, so building the library yourself needs read access to both.
+The library is for Linux on x86_64. Building it yourself needs zkFOL (github.com/Modulus-zkFOL/zkFOL) at the commit above and the backend fork (github.com/Modulus-zkFOL/zinc-plus).
 
 ## Starting a node
 
