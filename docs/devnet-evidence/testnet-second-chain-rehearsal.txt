@@ -1,7 +1,7 @@
 The second testnet chain, rehearsed from genesis on one machine
 =================================================================
 
-2026-12-13, 14:15:50 to 15:39:05 UTC. Branch claude/testnet-public-line.
+2026-12-13, 14:15:50 to 15:39:05 UTC. Branch testnet-public-line.
 What this file is evidence for: docs/testnet-run.md section 9, DIVERGENCE.md rows 75 and 76.
 Nothing here ran on a network. Every node was a process on one machine, on loopback.
 
@@ -10,7 +10,7 @@ Software : OpenJDK 1.8.0_514, Scala 2.12.20, Elixir 1.18.4 on OTP 25, rustc 1.91
 
 jar      : modulus-node-0.0.0-624-3286511c-SNAPSHOT.jar, built at 3286511
            sha256 1af5620f224973b1745e5ef552cf5fe028a495062705cab00d41e46bbcd9ab6e
-library  : zkFOL claude/public-line at 38cca7b, id zkfol-native:zkfol-statement-v2/zinc-plus-55bf115
+library  : zkFOL public-line at 38cca7b, id zkfol-native:zkfol-statement-v2/zinc-plus-55bf115
            the nodes loaded   sha256 68a9d699fadf9aca3af8f2d57ada69b86060f6072e4199946cb95b8586484339
            the spend tool, built by bin/build-verifier.sh from the same commit,
                               sha256 510cf6e360282b367a7fe4f6ee9341c0058931c129278ad80da1e374eb8cdbf6

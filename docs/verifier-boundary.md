@@ -682,7 +682,7 @@ no verdict. Or in the node, in front of the library: refuse a statement shorter
 than the cells its own header declares, which the library would refuse anyway
 once it had survived asking.
 
-The second is built, on the branch `claude/verifier-statement-guard`, as
+The second is built, on the branch `verifier-statement-guard`, as
 `DIVERGENCE.md` row 68: `NativePredicateVerifier.carriesItsCells`. With it the
 four shapes above are answered `false` through the node's binding and the JVM
 is still there; with the check switched off and nothing else changed, the same
@@ -818,8 +818,8 @@ public-column check on the spend.
 ### 6.2 The library guard, and a crafted proof, 2026-12-14
 
 **The first fix of 6.1 is made, in the library** `[E]`. zkFOL topic
-`claude/guard-public-cells` at `b501917`, based on `1a2902b`, the commit that
-introduced the reservation, and merged into `claude/public-line` as `a583822`,
+`guard-public-cells` at `b501917`, based on `1a2902b`, the commit that
+introduced the reservation, and merged into `public-line` as `a583822`,
 with `05801cf` setting its test to version 2's seven sections. `parse` now holds
 the public cells to the bytes left after the sections before it reserves
 anything for them, and refuses a header that declares more. No verdict moves: a
@@ -913,7 +913,7 @@ The first way is taken, in 6.3.
 
 **The first way of 6.2 is taken** `[E]`: the fix is in the
 backend. `Modulus-zkFOL/zinc-plus` is a fork of `mariari/zinc-plus` with its
-history, and its branch `claude/bound-proof-counts` is three commits on
+history, and its branch `bound-proof-counts` is three commits on
 `55bf115`, the commit the public line pinned:
 
 | Commit | What a proof could name | At `55bf115` | At `ad21f9e` |
@@ -926,9 +926,9 @@ The third is argued from the code and was not run `[A]`: reaching that table
 needs a witness tree that passes its layer checks, which bind nothing until
 the leaves, and so a prover written to fake one. The first two were run.
 
-zkFOL carries the pin as the topic `claude/pin-bounded-zinc-plus` at
+zkFOL carries the pin as the topic `pin-bounded-zinc-plus` at
 `2b9494d`, based on `d6b8b2d`, the commit that set the `55bf115` pin, and merged
-into `claude/public-line` as `c3df89a`. No zkFOL source changed: the backend's
+into `public-line` as `c3df89a`. No zkFOL source changed: the backend's
 name in the verifier id is read from the lockfile, so the id moves by itself, to
 `zkfol-statement-v2/zinc-plus-ad21f9e`. Each changed file of the fork carries a
 line saying it was modified, as the Apache 2.0 licence asks of a modified file.

@@ -4,7 +4,7 @@ Status: settled on 2026-12-11 with the choices recorded in section 15. Phases 2
 to 7 of section 14 are built. Phase 2 is the descriptor codec and fact
 evaluation of section 3.4 in the node. Phase 3 is the compiler's half:
 `Zkfol.Context` and `Zkfol.Contract` on the testnet line, branch
-`claude/contract-spend` (now at `2b77026`), with the vesting rule of section 8
+`contract-spend` (now at `2b77026`), with the vesting rule of section 8
 as its example and vectors this tree checks. Phase 4 is the consensus change: a
 node built from this tree accepts proposition versions 4 and 5 and assembles
 their statements as section 4.3 says (`DIVERGENCE.md` rows 64 to 67), from the
@@ -19,12 +19,12 @@ from the same height (row 72, section 9.7, decision 13). Phase 6 (b) is the
 sections 3.4, 4.2, 6.4 and 9.8, decision 14). Phase 7 is the escrow of section
 16: a rule, its tests and a devnet run, with nothing changed that a node
 accepts (section 9.9, decision 15). Phase P is the port to the public compiler
-line: zkFOL `claude/public-line` is 0.7.0 with the node-facing verifier and the
-contract work on it, and on branch `claude/contracts-public-line` the node
+line: zkFOL `public-line` is 0.7.0 with the node-facing verifier and the
+contract work on it, and on branch `contracts-public-line` the node
 reads the statement version that line writes beside the one it read before
 (row 74, sections 3.2, 9.10 and 11.1, decision 16). The tests and vectors of
 this tree are that line's from phase P on. Phase P moved no chain. The branch
-after it, `claude/testnet-public-line`, is the testnet's restart from genesis
+after it, `testnet-public-line`, is the testnet's restart from genesis
 (decision 16): `testnet.conf` names the version 2 verifier and other
 magic bytes (rows 75 and 76), and reads contracts from the chain's first block
 (row 77), and `docs/testnet-run.md` section 9 has what an operator does and what
@@ -46,7 +46,7 @@ Pinned commits this was written against:
 - compiler, public line: `zkFOL/zkfol` tag `v0.7.0` `b7800687` (Zinc+ `55bf115`)
 - backend: `mariari/zinc-plus`, both pins above
 - from phase P, the compiler the vectors here come from: `Modulus-zkFOL/zkFOL`
-  `claude/public-line` at `38cca7b`, which is that tag merged into the testnet
+  `public-line` at `38cca7b`, which is that tag merged into the testnet
   line, and the library it builds, `zkfol-statement-v2/zinc-plus-55bf115`
 - from row 79, the library the testnet names: the same line at `c3df89a`, with
   the backend pinned to `Modulus-zkFOL/zinc-plus` `ad21f9e` (`55bf115` and
@@ -186,7 +186,7 @@ built such a spend all the same, a proof made at the wide cells beside a
 statement that says i64, and the node's verifier answers no to it: the boundary
 is exact, a fact of `2^62 - 1` verifies and `2^62` does not `[E]`. The compiler
 now refuses to write the statement and names the value (zkFOL
-`claude/fix-statement-width`, based on the commit that introduced the statement
+`fix-statement-width`, based on the commit that introduced the statement
 format, and merged into both lines).
 
 The bound is the released compiler's, and it is lower than what the backend
@@ -716,7 +716,7 @@ beneficiary or back into the box.
 ### 8.2 The relation
 
 This is the relation as the compiler holds it `[E]`
-(`Examples.EContract.vesting/4` on `claude/contract-spend` at `2b77026`), with
+(`Examples.EContract.vesting/4` on `contract-spend` at `2b77026`), with
 the word equalities written as ranges. `^cap`, `^floor` and `^period` are
 constants fixed when the rule is built. `B1..B8` stand for the eight words of
 the beneficiary's script hash.
@@ -900,7 +900,7 @@ README.
 
 ### 9.1 The rule as built
 
-Phase 3, through `Zkfol.Contract.build/3` on `claude/contract-spend` at
+Phase 3, through `Zkfol.Contract.build/3` on `contract-spend` at
 `178548b`. One run each, figures as the prover reported them. This is the rule
 before it had a floor; section 9.4 has it as it stands.
 
@@ -980,7 +980,7 @@ about a tenth of the rule bytes.
 
 ### 9.4 The rule with the floor, and the smallest contract
 
-Phase 4, `claude/contract-spend` at `2b77026`. One run each `[E]`.
+Phase 4, `contract-spend` at `2b77026`. One run each `[E]`.
 
 | Spend | Columns (public) | Program ops | Word lookups | Rule bytes | Statement | Proof raw | Proof deflated | Prove | Verify |
 |---|---|---|---|---|---|---|---|---|---|
@@ -1185,7 +1185,7 @@ the first real one is the escrow's.
 ### 9.9 What was checked in phase 7
 
 All `[E]`, on the machine at the top of this document, OpenJDK 1.8.0_514, the
-node at `c5ef8fb` and zkFOL `claude/contract-escrow` at `06663fe`.
+node at `c5ef8fb` and zkFOL `contract-escrow` at `06663fe`.
 
 - **Who may send an escrow where, in full.** The compiler's
   `an_escrow_pays_only_as_its_signers_may`: every set of the three signers,
@@ -1265,7 +1265,7 @@ behind one payment on a devnet. A wallet. Tokens in an escrow box. The testnet.
 ### 9.10 What was checked in phase P
 
 All `[E]` unless marked, on the machine at the top of this document, OpenJDK
-1.8.0_514, the node at `85e362b` and zkFOL `claude/public-line` at `38cca7b`.
+1.8.0_514, the node at `85e362b` and zkFOL `public-line` at `38cca7b`.
 The verifier library is the one built from that commit: sha256
 `68a9d699fadf9aca...`, id `zkfol-statement-v2/zinc-plus-55bf115`.
 
@@ -1395,7 +1395,7 @@ Found in phase 5, and not part of this design (decision 12):
 | # | Area | Divergence | Consensus-affecting |
 |---|---|---|---|
 | 70 | latent defect | A block that carries a proofs section stops the chain: its header reaches a script context without its `unparsedBytes`, so with another id. Recorded, not fixed | yes, liveness |
-| 71 | consensus fix | `Header.toSigma` passes the header's `unparsedBytes`. Written on a branch of its own, `claude/header-proofs-id`, and closes row 70 there | yes |
+| 71 | consensus fix | `Header.toSigma` passes the header's `unparsedBytes`. Written on a branch of its own, `header-proofs-id`, and closes row 70 there | yes |
 
 Written with phase 6 (a):
 
@@ -1463,7 +1463,7 @@ That last step was taken in phase P, and so was the port.
 
 ### 11.1 What B turned out to be
 
-Built as zkFOL `claude/public-line`: tag `v0.7.0` merged into the testnet line
+Built as zkFOL `public-line`: tag `v0.7.0` merged into the testnet line
 as it stood after phase 7, the way 0.5.0 was merged before it. Nine files had
 changed on both sides. Git merged three, and six were merged by hand: the
 emission, the NIF's entry file, the backend configuration, two example files
@@ -1628,7 +1628,7 @@ Sizes are my estimates.
 | 5 | both, devnet | Vesting end to end with the refusals of section 13. `ModulusTx` learns to build the shapes of section 8.3. **Run**: 80 of 81 checks, the one that failed being the chain after a version 5 block (decision 12) | none new | tooling and a run document; came to a 392 line script, a 100 line compiler script, 130 lines added to `ModulusTx` and the document |
 | 6 | node | Signatures as decided: (a) the rule 312 shape, then (b) `SIGNED`. **(a) built**, gated by the contract height (decision 13). **(b) built**, in both repositories (section 6.4, decision 14) | yes | (a) estimated at about 50 lines and came to 62 in a new file, most of it comment, and 27 in three existing ones, with a 345 line spec; (b) estimated at about 150 and came to 178 lines in a new file and about 190 added to three existing ones, much of both comment, with a 596 line spec, and in the compiler two clauses and an example |
 | 7 | both | Escrow: a buyer, a seller, an arbiter and a timeout, all in a box's registers; uses `SIGNEDBY`. No tokens and no expiry. **Built**, as a rule and its tests (section 16, decision 15) | none: no row, nothing under `src/main` | estimated at 1 to 2 hours; came to about 280 lines of compiler examples, a 470 line spec, six vectors, a 75 line compiler script and a 242 line devnet script, with 20 lines added to `ModulusTx` |
-| P | both | Port to the public line (section 11), independent of 2 to 7, must land before value. **Built**: zkFOL `claude/public-line`, and the node reading statement version 2 beside version 1 (row 74, decision 16). The testnet is not moved | row 74; the verifier id is a chain's to name, row 75 unwritten | a spike first, then the port. In the compiler one merge of 0.7.0 with six files merged by hand, three commits carrying the testnet line's pieces onto it, a fix for a defect the port found (section 3.2) and its examples. In the node four lines that execute, 154 lines of tests added and 48 removed in seven files, one kept version 1 vector, and the vectors remade |
+| P | both | Port to the public line (section 11), independent of 2 to 7, must land before value. **Built**: zkFOL `public-line`, and the node reading statement version 2 beside version 1 (row 74, decision 16). The testnet is not moved | row 74; the verifier id is a chain's to name, row 75 unwritten | a spike first, then the port. In the compiler one merge of 0.7.0 with six files merged by hand, three commits carrying the testnet line's pieces onto it, a fix for a defect the port found (section 3.2) and its examples. In the node four lines that execute, 154 lines of tests added and 48 removed in seven files, one kept version 1 vector, and the vectors remade |
 
 Phases 2 and 3 can be reviewed independently and neither changes what any node
 accepts. Phase 4 is the first consensus change and is small because 2 did the
@@ -1694,7 +1694,7 @@ its phase or its open status where it has one:
     contract's header declares and refuses a cube it cannot pay for first.
     Versions 1 to 3 reach it on `main` today. Two fixes are described there.
     Neither is made in phase 4. The node-side one is built on a branch of its
-    own after phase 4, `claude/verifier-statement-guard`, as `DIVERGENCE.md`
+    own after phase 4, `verifier-statement-guard`, as `DIVERGENCE.md`
     row 68: one check in `NativePredicateVerifier`, no verdict changed. Taking
     it, and fixing the library as well, are decisions of their own.
 12. **A block that carries a proofs section stops the chain. Not part of this
@@ -1708,7 +1708,7 @@ its phase or its open status where it has one:
     2 reaches it the same way. Versions 1, 3 and 4 do not, so the vesting run of
     phase 5 stands on version 4. Until it is fixed, version 5 is usable for
     exactly one block, and so is version 2. The fix is one line, built on a
-    branch of its own after phase 5, `claude/header-proofs-id`, as row 71. It
+    branch of its own after phase 5, `header-proofs-id`, as row 71. It
     changes what a script context holds for such a header, so taking it was a
     decision of its own. On that branch: the stopped devnet, restarted on a jar
     with the fix, went on from the block it had stopped at and through a second
@@ -1795,7 +1795,7 @@ its phase or its open status where it has one:
     The first chain holds nothing of value and its history is all a restart
     loses, while keeping it would leave the fixed-prime verifier on the
     consensus path for every old box, for good, which is what the port was for
-    removing. Built on `claude/testnet-public-line`: `testnet.conf` names the
+    removing. Built on `testnet-public-line`: `testnet.conf` names the
     version 2 verifier (row 75). One thing was added there, as a commit of its
     own: other magic bytes (row 76), because the two chains share a genesis
     state and a restarted node that peered with a node of the first chain would
@@ -1810,7 +1810,7 @@ its phase or its open status where it has one:
     it.
 
     (vi) Settled on 2026-12-13: `contractsFromHeight` is named at height 1, at
-    the restart. Built on `claude/testnet-public-line`: `testnet.conf` names
+    the restart. Built on `testnet-public-line`: `testnet.conf` names
     `contractsFromHeight = 1` (row 77), so the second chain reads contract
     boxes, admits a key's own boxes and evaluates `SIGNED` facts from its first
     block. No code changed, and the genesis state is the one it was `[E]`. The
@@ -1824,8 +1824,8 @@ its phase or its open status where it has one:
     (vii) Settled on 2026-12-14, after a node had died of a real proof with one
     count changed: the backend's proof decoder is fixed in a fork the project
     owns, zkFOL is pinned to it and the testnet's verifier id moves. Built as
-    `Modulus-zkFOL/zinc-plus` `claude/bound-proof-counts`, three commits on
-    `55bf115`, pinned by zkFOL `claude/public-line` at `c3df89a`, and named in
+    `Modulus-zkFOL/zinc-plus` `bound-proof-counts`, three commits on
+    `55bf115`, pinned by zkFOL `public-line` at `c3df89a`, and named in
     `testnet.conf` (row 79). The work found a second way in: the Merkle path
     walk of the Zip+ opening, which eight bytes of any real proof sent into a
     walk without end. It is one of the three commits, and so is a third path
@@ -1876,7 +1876,7 @@ what tells two apart is what their registers say.
 ### 16.2 The relation
 
 As built in zkFOL's `Examples.EContract.escrow/0`, branch
-`claude/contract-escrow`, with a comment added here to each clause:
+`contract-escrow`, with a comment added here to each clause:
 
 ```elixir
 rel :escrow do

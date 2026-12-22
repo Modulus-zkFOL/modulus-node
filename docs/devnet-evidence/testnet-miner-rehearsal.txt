@@ -1,7 +1,7 @@
 The internal miner mended, and three miners run four ways, on one machine
 =========================================================================
 
-2026-12-15, 12:51 to 15:03 UTC. Branch claude/internal-miner at 81852e0, on main 3c30c92.
+2026-12-15, 12:51 to 15:03 UTC. Branch internal-miner at 81852e0, on main 3c30c92.
 What this file is evidence for: DIVERGENCE.md rows 84 to 86 and their notes,
 docs/testnet-run.md 9.10, docs/outstanding-actions.md items 11 and 13.
 Nothing here ran on a network. Every node was a process on one machine, on loopback, where a

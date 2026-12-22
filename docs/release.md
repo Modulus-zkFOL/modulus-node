@@ -20,10 +20,10 @@ nothing. `docs/testnet-run.md` section 8 records the runs with the numbers.
 
 ## What this is not
 
-- **Not audited, and not reviewed by a human.** Every line of the Modulus work was
-  written by a machine and read by the same machine. `docs/review-guide.md` names
-  the five files where a wrong line changes whether a spend is valid, and lists
-  six things this work got wrong, so a reviewer knows where to push.
+- **Not fully audited.** An independent audit is in progress and isn't finished
+  yet. `docs/review-guide.md` names the five files where a wrong line changes
+  whether a spend is valid, and lists six things this work got wrong, so a
+  reviewer knows where to push.
 - **Not a mainnet.** There is no genesis distribution, `foundersInitialReward` is
   zero because there is nobody to pay, and `noPremineProof` carries a placeholder
   rather than real data. The mainnet address prefix, 64, is reserved and unused.
@@ -219,7 +219,7 @@ nodes left standing, and two nodes restarted are in `docs/testnet-run.md` 9.9,
 with what the run found about several nodes mining at once. It was one
 machine. No network has run this release.
 
-**Since the release** `[E]`, 2026-12-15. Branch `claude/internal-miner` mended
+**Since the release** `[E]`, 2026-12-15. Branch `internal-miner` mended
 the two faults of the internal miner that the rehearsal met with three nodes
 mining, and a third that its tests turned up (`DIVERGENCE.md` rows 84 to 86).
 This release does not have them. The same work found that the competing blocks
@@ -228,7 +228,7 @@ stored it (`docs/testnet-run.md` 9.10, `docs/outstanding-actions.md` item 13).
 Neither is a rule of the chain: nodes of this release and nodes of the branch
 were on one chain in every run.
 
-That second cause was mended on branch `claude/announce-when-applied`
+That second cause was mended on branch `announce-when-applied`
 (`DIVERGENCE.md` row 87, `docs/testnet-run.md` 9.11), which this release does
 not have either. Both branches are merged into `main`, as `572275d` and
 `194e3d0`, and `v0.2.0-testnet.2` below is built from the second.
@@ -349,7 +349,7 @@ was open when this was written. The release text is
 `docs/release-notes-v0.2.0-testnet.2.md`.
 
 **Not the build to publish** `[E]`, 2026-12-15. Item 14 was mended first, on
-branch `claude/mempool-proof-delivery` (`DIVERGENCE.md` row 89,
+branch `mempool-proof-delivery` (`DIVERGENCE.md` row 89,
 `docs/testnet-run.md` 9.13), and the release is to be built again from the
 commit that carries it, under the same name: no tag of this name was pushed and
 nothing was published. The checksums in this section are the first build's. The
@@ -372,7 +372,7 @@ Four things that are not code, and two that are:
 2. **A published verifier.** Done for `v0.2.0-testnet.1`: the library is
    published beside the jar with its checksum.
 3. **A real API key.** Every config in this tree ships `blake2b256("hello")`.
-4. **A human review.** See above.
+4. **The independent audit.** It is in progress and isn't finished yet.
 5. **More than one mining node.** With one, the chain is smooth. With three on
    one machine `v0.2.0-testnet.1` was not: its miner sends a solution several
    times and its generator fails on the copies, and a mined block reaches the

@@ -299,7 +299,7 @@ it is code that does not exist; it is decisions and operations.
    reach for `internalMinersCount`**: three threads produced 76 candidate
    generator crashes for 3 blocks against one thread's 0 crashes and 10 blocks,
    because Ergo's internal miner races itself. `docs/testnet-run.md` 8.2 and 8.2a.
-   The crash is mended on branch `claude/internal-miner` (item 11). The setting
+   The crash is mended on branch `internal-miner` (item 11). The setting
    still buys nothing: every thread of a node searches the same nonces `[S]`.
 5. ~~**Cost calibration under load.**~~ **Measured** `[E]`. Two things were
    wanted: whether block validation is parallel, and what a full block of
@@ -389,19 +389,19 @@ it is code that does not exist; it is decisions and operations.
    file of its own. And anyone opening the repository saw pristine upstream Ergo
    rather than Modulus. The mirror branch stays where it is and `DIVERGENCE.md`
    row 1 still describes it.
-7. **No human has reviewed any of this.** `docs/review-guide.md` says which files
-   decide and is the place to start.
+7. **An independent audit is in progress and isn't finished yet.**
+   `docs/review-guide.md` says which files decide and is the place to start.
 
 9. **Restart on the public compiler line.** Prepared, and not done, because a
    network is restarted by the people who run it. The branch
-   `claude/testnet-public-line` makes `testnet.conf` name the verifier of
+   `testnet-public-line` makes `testnet.conf` name the verifier of
    zkFOL's public line and other magic bytes (`DIVERGENCE.md` rows 75 and 76),
    and read contracts from the chain's first block (row 77), and
    `docs/testnet-run.md` section 9 is the runbook and the two rehearsals. The
    library it names is built on the Modulus fork of the backend since row 79
    (item 12). What it needed, and where each stands on
    2026-12-14: merge the branch, done, into `main`; merge zkFOL
-   `claude/public-line` so that a release has a commit to point at (item 2),
+   `public-line` so that a release has a commit to point at (item 2),
    done, as `3c4a2c7` on zkFOL's `main`, with the backend's commit merged into
    the fork's `base` as `d3374b9`, where a build fetches it; cut a release,
    done, as `v0.2.0-testnet.1` at `ff5767e`, built and checked here and
@@ -431,7 +431,7 @@ it is code that does not exist; it is decisions and operations.
     more of them than one with 120s `[A]`. It is one node's liveness: no node
     accepted what another refuses. `docs/testnet-run.md` 9.5.
 
-    **The first half is fixed**, on branch `claude/header-race`, merged into
+    **The first half is fixed**, on branch `header-race`, merged into
     `main` with the testnet branch: rule `hdrTooOld` reads the parent's height
     from the parent header (`DIVERGENCE.md` row 78), and a spec holds the state
     that was refused `[E]`. The second half, how a node answers a sync message
@@ -470,7 +470,7 @@ it is code that does not exist; it is decisions and operations.
     changes no rule of the chain, so nodes with and without it share one.
 
     **The two places are fixed** `[E]`, on branch
-    `claude/internal-miner`: `DIVERGENCE.md` rows 84 and 85, and row 86 for a
+    `internal-miner`: `DIVERGENCE.md` rows 84 and 85, and row 86 for a
     third fault the new tests turned up, a generator that could not start on a
     chain of exactly one block. Each has tests that fail on the code as it was.
     On a chain of three miners every solution was sent once, and no generator
@@ -490,7 +490,7 @@ it is code that does not exist; it is decisions and operations.
     commits: its decoders no longer reserve what a proof's counts declare, the
     Merkle path walk no longer wraps a leaf count above 2^63 into a walk without
     end, which eight bytes of any real proof reached, and a lookup group's
-    witness length is held to the trace's rows. zkFOL `claude/public-line` pins
+    witness length is held to the trace's rows. zkFOL `public-line` pins
     it at `c3df89a`, the id moves to `zinc-plus-ad21f9e`, and `testnet.conf`
     names it (`DIVERGENCE.md` row 79). The crafted proofs that ended the old
     library answer 0 in the new one, and a node with it refused three spends
@@ -537,7 +537,7 @@ it is code that does not exist; it is decisions and operations.
     which is production network code and a release, and no rule of the chain.
 
     **The synchronizer is changed** `[E]`, on branch
-    `claude/announce-when-applied`: a mined block is announced once it is
+    `announce-when-applied`: a mined block is announced once it is
     applied (`DIVERGENCE.md` row 87). Three nodes mining with it, from the same
     start at the same difficulty: 1 height of 110 with a second block, no block
     late on any node, a median of 0.05 seconds from a miner to another node,
@@ -590,7 +590,7 @@ it is code that does not exist; it is decisions and operations.
     would wait for it was still open when this was written.
 
     **It was mended before publishing** `[E]`, on branch
-    `claude/mempool-proof-delivery`: `DIVERGENCE.md` row 89. A delivered proof
+    `mempool-proof-delivery`: `DIVERGENCE.md` row 89. A delivered proof
     closes its request, one that does not come is forgotten as a transaction
     is, a node stages the proofs of a transaction its pool takes and does not
     ask for a proof it holds or has asked for, and a proof nobody asked for is

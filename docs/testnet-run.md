@@ -583,7 +583,7 @@ compresses and so always hits it. `testnet/spend-v2.sh` passes the file.
 
 ## 9. The second chain: the testnet on the public compiler line
 
-Branch `claude/testnet-public-line`, 2026-12-13. As settled in
+Branch `testnet-public-line`, 2026-12-13. As settled in
 `docs/contracts-design.md` decision 16, the testnet moves to the verifier of
 zkFOL's public line by starting again from genesis, where the other way was to
 keep the chain and carry both verifier libraries on every node.
@@ -608,7 +608,7 @@ release was published on 2026-12-16.
 | statements | version 1, as zkFOL 0.5.0 writes them | version 2, as zkFOL 0.7.0 writes them | row 74 |
 | backend's projecting prime | fixed | drawn from the transcript | `[S]`, the design's section 11.1 |
 | network magic | `MODT` | `MOT2` | row 76 |
-| zkFOL commit the library is built from | `1f710154` | `c3df89a`, branch `claude/public-line` | |
+| zkFOL commit the library is built from | `1f710154` | `c3df89a`, branch `public-line` | |
 | genesis state digest | `396c9b7f...b402` | the same | |
 | address prefix, block interval, emission, rule 312 from height 1 | | the same | |
 | `contractsFromHeight` | unset | 1 | rows 69 and 77 |
@@ -858,7 +858,7 @@ sends is the one it refused, whose parent it holds. So a restart should be
 enough there `[A]`. It is a liveness fault of one node: the chain went on, and
 no node accepted anything the others refuse.
 
-The first half is fixed by row 78, written on `claude/header-race` and merged
+The first half is fixed by row 78, written on `header-race` and merged
 into `main`: rule `hdrTooOld` takes the parent's height from the parent header,
 which the validator holds, where it read it back from the index written after
 the header. `HeaderParentHeightSpecification` builds the state the node was
@@ -1083,7 +1083,7 @@ not made here.
 
 **Corrected by 9.10.** The three paragraphs above have the cause of the
 solutions sent again and of the generator's failures, and both are mended on
-branch `claude/internal-miner`. They are wrong to give it as the cause of the
+branch `internal-miner`. They are wrong to give it as the cause of the
 competing blocks. Those come from a block being announced before its miner has
 stored it, which 9.10 found in this rehearsal's own logs, and with the miner
 mended and nothing else changed there were more of them.
@@ -1105,7 +1105,7 @@ miner.
 ### 9.10 The internal miner mended, and what makes three miners ragged `[E]`
 
 2026-12-15, 12:51 to 15:03 UTC, on the machine of 9.3 with nothing else
-running. Branch `claude/internal-miner`: `DIVERGENCE.md` rows 84 to 86,
+running. Branch `internal-miner`: `DIVERGENCE.md` rows 84 to 86,
 which are not in the release `v0.2.0-testnet.1`. Its jar, built at `81852e0`, is
 `modulus-node-0.2.0-testnet.1-14-81852e0c-SNAPSHOT.jar`, sha256
 `9fe2c829...38ff`. The library is the release's. Every run's output is in
@@ -1234,7 +1234,7 @@ miners; more than one miner thread; an external miner.
 ### 9.11 A mined block announced once it is applied `[E]`
 
 2026-12-15, 15:23 to 15:38 UTC, on the machine of 9.3 with nothing else
-running, from the cold start of 9.10. Branch `claude/announce-when-applied` at
+running, from the cold start of 9.10. Branch `announce-when-applied` at
 `cf33567`: `DIVERGENCE.md` row 87 on top of rows 84 to 86, none of them in the
 release `v0.2.0-testnet.1`. Jar
 `modulus-node-0.2.0-testnet.1-18-cf335674-SNAPSHOT.jar`, sha256
@@ -1365,7 +1365,7 @@ proofs; a restart.
 ### 9.13 The proof request mended, rehearsed `[E]`
 
 2026-12-15, 17:21 to 17:27 UTC, on the machine of 9.12. The jar of branch
-`claude/mempool-proof-delivery` at `7313609`
+`mempool-proof-delivery` at `7313609`
 (`modulus-node-0.2.0-testnet.2-1-73136099-SNAPSHOT.jar`, sha256
 `7061b463bfe1a4c6f46c0862e96f19bac5d22a86c3de53d2160593ad6cf16a70`), which is
 the node of 9.12 with `DIVERGENCE.md` row 89, and the same verifier library.

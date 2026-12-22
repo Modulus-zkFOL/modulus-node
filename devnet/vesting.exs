@@ -1,7 +1,7 @@
 # The compiler's half of a vesting box on the devnet: what locks one, and what opens one.
 #
-# Run from a zkFOL checkout that has Zkfol.Contract (branch claude/contract-spend on
-# zkFOL 0.5.0, claude/public-line on 0.7.0), after `mix deps.get` and
+# Run from a zkFOL checkout that has Zkfol.Contract (branch contract-spend on
+# zkFOL 0.5.0, public-line on 0.7.0), after `mix deps.get` and
 # `MIX_ENV=test mix compile`:
 #
 #   CAP=<nanoERG> FLOOR=<nanoERG> PERIOD=<blocks> PAYEE=<64 hex> OUT=<dir> \

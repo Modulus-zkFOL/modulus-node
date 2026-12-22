@@ -3,7 +3,7 @@ Rehearsal of the mended proof request (DIVERGENCE.md row 89), 2026-12-15
 
 Machine: Intel Xeon at 2.30 GHz, 4 cores, 15 GiB, Linux 6.18.44, OpenJDK 1.8.0_514. Every node a process on loopback.
 Nodes 1, 2, 3, 5 and 6 of the rehearsal in testnet-release-2-rehearsal.txt, restarted on their data directories
-with the jar of branch claude/mempool-proof-delivery and the same verifier library. Nodes 1, 5 and 6 mine.
+with the jar of branch mempool-proof-delivery and the same verifier library. Nodes 1, 5 and 6 mine.
 
 ==== the tests, on the synchronizer as it was ====
 [info] - an announced proof the node does not have is asked for, once

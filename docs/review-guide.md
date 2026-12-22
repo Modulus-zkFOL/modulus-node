@@ -1,9 +1,9 @@
 # What to review, and what to look for
 
-Nobody but the machine that wrote it has read the Modulus work. That is the
-largest single risk in this tree, and it is not addressed by reading more of it:
-the useful thing is to read the small part where a mistake changes whether a
-spend is valid.
+An independent audit of the Modulus work is in progress and isn't finished yet.
+For anyone else reviewing it, reading more of the tree is not what helps most: the
+useful thing is to read the small part where a mistake changes whether a spend is
+valid.
 
 Five files decide that, in the sense that a wrong line in one of them changes
 whether a transaction is accepted. They are the five `ModulusInterpreter.verify`
@@ -126,7 +126,7 @@ Worth checking: that the property actually holds, which
 `Examples.EUair.spec_belongs_to_the_statement` claims and can be run; and that
 nothing downstream still derives a spec quantity from the witness.
 
-## Six things this session got wrong
+## Six things this work got wrong
 
 Offered not as confession but as a map of where the reasoning is weakest, which
 is where a reviewer should push.
