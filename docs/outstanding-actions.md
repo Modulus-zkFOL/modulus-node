@@ -1,11 +1,7 @@
 # Outstanding actions
 
 Work that is known, understood, and not finished. Each entry says what is done,
-what is left, and what a person picking it up needs to decide.
-
-The proof carrying work below suits whoever has the most context on Ergo's P2P
-layer, since the remaining half is block section delivery rather than
-validation.
+what is left, and what still needs a decision.
 
 ---
 
@@ -149,8 +145,8 @@ input field still holds opaque bytes, now a digest rather than a proof.
    - a proof field on the transaction relay message, so a proof travels with the
      transaction that needs it and nothing new is announced;
    - a separate network object type, content-addressed by proof digest and
-     announced, requested and served like section 110, which needs a new type id
-     and the same sign-off `DIVERGENCE.md` row 22 got;
+     announced, requested and served like section 110, which needs a new type id,
+     as `DIVERGENCE.md` row 22 did;
    - a node-local store keyed by digest, filled at API submission and never
      relayed, which changes no format and means a transaction is only spendable
      by the node it was submitted to.
@@ -255,7 +251,7 @@ rather than by writing it. Four of the five are now closed:
    `ModifiersSpec.maxMessageSize` is 2 MiB. A proof can be affordable by cost and
    unsendable by protocol, and a vote raising `maxBlockCost` widens the gap.
 
-### Decisions needed from a person
+### Decisions needed
 
 - ~~Whether the section is mandatory or optional in a full block.~~ Settled by
   the shape the code took: mandatory exactly when the header commits to one, and
@@ -383,16 +379,16 @@ it is code that does not exist; it is decisions and operations.
    rows 80 to 83, and CI passed on `ff5767e` twice, run 49386476072
    attempts 1 and 2.
 
-8. ~~**The default branch is `upstream-master`, and should be `main`.**~~ **Done**:
-   the owner made `main` the default branch on 2026-12-14 `[E]`. A repository
-   setting, so it is yours. Three things follow from it. GitHub runs `schedule`
-   triggers only from the default branch, so the container suites cannot be
-   nightly and have to be asked for by hand. A workflow file added on `main` is
-   invisible to GitHub entirely: dispatching one answered 404 `[E]`, which is why
-   that job lives gated inside `ci.yml` rather than in a file of its own. And
-   anyone opening the repository sees pristine upstream Ergo rather than Modulus.
-   Changing it is Settings, Branches, default branch; the mirror branch stays
-   where it is and `DIVERGENCE.md` row 1 still describes it.
+8. ~~**The default branch is `upstream-master`, and should be `main`.**~~
+   **Done**: `main` has been the default branch since 2026-12-14 `[E]`. It is a
+   repository setting. Three things followed from the old default. GitHub runs
+   `schedule` triggers only from the default branch, so the container suites
+   could not be nightly and had to be asked for by hand. A workflow file added
+   on `main` was invisible to GitHub entirely: dispatching one answered 404
+   `[E]`, which is why that job lives gated inside `ci.yml` rather than in a
+   file of its own. And anyone opening the repository saw pristine upstream Ergo
+   rather than Modulus. The mirror branch stays where it is and `DIVERGENCE.md`
+   row 1 still describes it.
 7. **No human has reviewed any of this.** `docs/review-guide.md` says which files
    decide and is the place to start.
 
@@ -403,13 +399,13 @@ it is code that does not exist; it is decisions and operations.
    and read contracts from the chain's first block (row 77), and
    `docs/testnet-run.md` section 9 is the runbook and the two rehearsals. The
    library it names is built on the Modulus fork of the backend since row 79
-   (item 12). What it needed from a person, and where each stands on
+   (item 12). What it needed, and where each stands on
    2026-12-14: merge the branch, done, into `main`; merge zkFOL
    `claude/public-line` so that a release has a commit to point at (item 2),
    done, as `3c4a2c7` on zkFOL's `main`, with the backend's commit merged into
    the fork's `base` as `d3374b9`, where a build fetches it; cut a release,
    done, as `v0.2.0-testnet.1` at `ff5767e`, built and checked here and
-   published by the owner on 2026-12-15 (`docs/release.md`); and have every
+   published on 2026-12-15 (`docs/release.md`); and have every
    operator start from an empty data directory with the new jar and the new
    library, still to do. The files as GitHub serves them were run as a chain
    of seven nodes from genesis on 2026-12-15, with every spend of the earlier
@@ -418,7 +414,7 @@ it is code that does not exist; it is decisions and operations.
    any of this. The first rehearsal ran without a
    contract height and met what that costs on its second payment `[E]`: a
    wallet puts its own change into what it spends, and the node refused the
-   payment whole. The owner named the height at 1 after it, and the second
+   payment whole. The height was then set to 1, and the second
    rehearsal's wallet paid twice `[E]` (`docs/testnet-run.md` 9.5 and 9.7).
 
 10. **A mining node can leave the chain and stay off it** `[E]`. Seen once in
@@ -435,12 +431,11 @@ it is code that does not exist; it is decisions and operations.
     more of them than one with 120s `[A]`. It is one node's liveness: no node
     accepted what another refuses. `docs/testnet-run.md` 9.5.
 
-    **The first half is fixed** on the owner's word, written on branch
-    `claude/header-race` and merged into `main` with the testnet branch: rule
-    `hdrTooOld` reads the parent's height from the parent header
-    (`DIVERGENCE.md` row 78), and a spec holds the state that was refused
-    `[E]`. The second half, how a node answers a sync message from fork
-    blocks, is unchanged.
+    **The first half is fixed**, on branch `claude/header-race`, merged into
+    `main` with the testnet branch: rule `hdrTooOld` reads the parent's height
+    from the parent header (`DIVERGENCE.md` row 78), and a spec holds the state
+    that was refused `[E]`. The second half, how a node answers a sync message
+    from fork blocks, is unchanged.
 
     The fix ran on a chain of three miners for 101 minutes on 2026-12-15,
     with more competing headers than any rehearsal before it: no log holds
@@ -469,12 +464,12 @@ it is code that does not exist; it is decisions and operations.
     consensus path. Every node still took every block, and every spend sent
     was mined.
 
-    What a person decides: start the testnet with one mining node, which does
+    The choices: start the testnet with one mining node, which does
     not meet it; or accept the ragged chain; or have the two places fixed,
     which is a change to production code and a release of its own, and
     changes no rule of the chain, so nodes with and without it share one.
 
-    **The owner had the two places fixed** `[E]`, on branch
+    **The two places are fixed** `[E]`, on branch
     `claude/internal-miner`: `DIVERGENCE.md` rows 84 and 85, and row 86 for a
     third fault the new tests turned up, a generator that could not start on a
     chain of exactly one block. Each has tests that fail on the code as it was.
@@ -490,7 +485,7 @@ it is code that does not exist; it is decisions and operations.
     blocks, 74 of 110 heights.
 
 12. ~~**A crafted proof stops any node that verifies it**~~ **Fixed in the
-    testnet's library, 2026-12-14** `[E]`. The owner chose the fix in the
+    testnet's library, 2026-12-14** `[E]`. The fix is in the
     backend. `Modulus-zkFOL/zinc-plus` at `ad21f9e` is `55bf115` with three
     commits: its decoders no longer reserve what a proof's counts declare, the
     Merkle path walk no longer wraps a leaf count above 2^63 into a walk without
@@ -535,13 +530,13 @@ it is code that does not exist; it is decisions and operations.
     before the miner's own disk does; between machines it should be met less
     often `[A]`, and that was not measured.
 
-    What a person decides: leave it, with one mining node at the start, which
+    The choices: leave it, with one mining node at the start, which
     makes no competing blocks and leaves the other nodes about 10 seconds
     behind; or put the config line in every operator's file, which is no code
     and no release; or have the synchronizer changed, in one of the two ways,
     which is production network code and a release, and no rule of the chain.
 
-    **The owner had the synchronizer changed** `[E]`, on branch
+    **The synchronizer is changed** `[E]`, on branch
     `claude/announce-when-applied`: a mined block is announced once it is
     applied (`DIVERGENCE.md` row 87). Three nodes mining with it, from the same
     start at the same difficulty: 1 height of 110 with a second block, no block
@@ -592,9 +587,9 @@ it is code that does not exist; it is decisions and operations.
     proof the pool already holds, and forget an undelivered mempool proof the
     way an undelivered transaction is forgotten. That is production network
     code and a release, and no rule of the chain. Whether `v0.2.0-testnet.2`
-    waits for it is the owner's decision.
+    would wait for it was still open when this was written.
 
-    **The owner had it mended before publishing** `[E]`, on branch
+    **It was mended before publishing** `[E]`, on branch
     `claude/mempool-proof-delivery`: `DIVERGENCE.md` row 89. A delivered proof
     closes its request, one that does not come is forgotten as a transaction
     is, a node stages the proofs of a transaction its pool takes and does not
@@ -614,7 +609,7 @@ it is code that does not exist; it is decisions and operations.
     documentation of its prover says otherwise (`lib/zkfol/zinc_plus.ex` at
     `c3df89a`: "Zinc+ is not zero-knowledge: the proof reveals part of the
     witness"), and the backend's README calls itself a SNARK and claims no
-    hiding. The owner caught it in the public docs on 2026-12-15. The node is
+    hiding. The mistake was found in the public docs on 2026-12-15. The node is
     not affected: it relies on a proof being sound and never on its hiding
     anything, and what moves coins under a contract is a constraint on the
     transaction or a signature the node checks itself (rows 62 to 74), not a

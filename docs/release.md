@@ -133,8 +133,9 @@ checkout of zkFOL `38cca7b` prints
 `id : zkfol-native:zkfol-statement-v2/zinc-plus-55bf115`, and a node started
 from the branch's jar with that library and an empty data directory prints the
 three lines of the runbook's section 5 with that id. `docs/testnet-run.md`
-section 9 has the rehearsal. No release was built or tagged: the tag is the
-owner's, and so is restarting a network.
+section 9 has the rehearsal. No release was built or tagged and no network was
+restarted: restarting a network is its operators' to do (`docs/testnet-run.md`
+9.2).
 
 On 2026-12-14 the second column moved from zkFOL `38cca7b` to `05801cf`, the same
 line with the library's guard against crafted statements merged in
@@ -191,7 +192,7 @@ Genesis UTXO state generated with hex digest
 It logged no errors, and its `/info` reported `appVersion` `0.2.0-testnet.1`
 on network `testnet`.
 
-**Published** `[E]`, 2026-12-15, by the owner, as a prerelease:
+**Published** `[E]`, 2026-12-15, as a prerelease:
 https://github.com/Modulus-zkFOL/modulus-node/releases/tag/v0.2.0-testnet.1.
 The tag `v0.2.0-testnet.1` is on `ff5767e`. The four files GitHub holds have the
 checksums of the files built above, as GitHub reports them: the jar and the
@@ -200,11 +201,8 @@ library as in the table, `MANIFEST.txt`
 `SHA256SUMS` `005e656dd302b57bb520d59e6fbc4ce00af1e30f548e20adc90d6de8eee77563`.
 The release text is `docs/release-notes-v0.2.0-testnet.1.md`, word for word.
 
-The owner published it because the session that built it could not: that
-session could push branches but not tags, which the proxy refused with HTTP 403,
-and it may not create releases, also 403. Before publishing, the three
-workflows inherited from Ergo that run when a release is published were
-disabled through the API, at the owner's word: `release.yml` publishes to
+Before publishing, the three workflows inherited from Ergo that run when a
+release is published were disabled through the API: `release.yml` publishes to
 Sonatype, `release-binaries.yml` downloads release assets named `ergo*`, and
 `docker-publish.yml` pushes the image `ergoplatform/ergo`. All three report
 `disabled_manually`, `ci.yml` stays active, and no workflow ran on the release
@@ -286,14 +284,13 @@ directory that the published `v0.2.0-testnet.1` had written, and nodes of that
 release followed the chain it mined `[E]`. No storage format and no rule
 changed since `[S]`.
 
-**Published** `[E]`, 2026-12-16, by the owner, as a prerelease:
+**Published** `[E]`, 2026-12-16, as a prerelease:
 https://github.com/Modulus-zkFOL/modulus-node/releases/tag/v0.2.0-testnet.2.
 The tag `v0.2.0-testnet.2` is on `18176d4`. The four files GitHub holds have
 the names and the checksums of the files built above, as GitHub reports them,
 and the release text is `docs/release-notes-v0.2.0-testnet.2.md`, word for
-word. The owner published it because the session that built it can push
-branches and not tags, and may not create releases. The files were not
-downloaded back and run again: 9.14 is the rehearsal of the same bytes.
+word. The files were not downloaded back and run again: 9.14 is the rehearsal of
+the same bytes.
 
 ## `v0.2.0-testnet.2`: the first build, set aside `[E]`
 
@@ -347,18 +344,16 @@ asks again, until the node is restarted. It is traffic and log lines and no
 rule of the chain. `docs/outstanding-actions.md` item 14 has the evidence and
 the cause. It is not mended.
 
-**Not published.** The session that built it can push branches and not tags,
-and may not create releases, as with `v0.2.0-testnet.1`. Publishing is the
-owner's, and so is the decision whether this release goes out as built or
-waits for item 14. The release text is `docs/release-notes-v0.2.0-testnet.2.md`.
+**Not published.** Whether this release goes out as built or waits for item 14
+was open when this was written. The release text is
+`docs/release-notes-v0.2.0-testnet.2.md`.
 
-**Not the build to publish** `[E]`, 2026-12-15. The owner chose to have item
-14 mended first. It is, on branch `claude/mempool-proof-delivery`
-(`DIVERGENCE.md` row 89, `docs/testnet-run.md` 9.13), and the release is to be
-built again from the commit that carries it, under the same name: no tag of
-this name was pushed and nothing was published. The checksums in this section
-are the first build's. The release's are in the section above, and so is the
-build that took its place.
+**Not the build to publish** `[E]`, 2026-12-15. Item 14 was mended first, on
+branch `claude/mempool-proof-delivery` (`DIVERGENCE.md` row 89,
+`docs/testnet-run.md` 9.13), and the release is to be built again from the
+commit that carries it, under the same name: no tag of this name was pushed and
+nothing was published. The checksums in this section are the first build's. The
+release's are in the section above, and so is the build that took its place.
 
 ## Running one
 

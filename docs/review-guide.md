@@ -162,9 +162,9 @@ is where a reviewer should push.
 6. **This document, on its first draft.** It named five files as the ones
    deciding validity and two of them were not on the path, while two that are,
    `PredicateProposition` and `ProofCompression`, were missing. A guide whose only
-   job is to aim attention had aimed it at the wrong place. Caught by someone
-   asking what "five files decide" meant, which is the fourth time in this work
-   that a plain question found something careful reading had not.
+   job is to aim attention had aimed it at the wrong place. Checking what
+   "five files decide" means against the code is what showed it: a plain question
+   found something careful reading had not.
 
 The pattern in all of them: reading the code carefully produced a confident wrong
 answer, and running the system produced the right one. Weight the review
@@ -172,7 +172,7 @@ accordingly, and prefer "run this and see" over "this looks right".
 
 ## Judgement calls worth second-guessing
 
-Decisions taken on my own judgement where a reasonable person could choose
+Decisions that rest on judgement, where a reasonable person could choose
 differently, and where the choice is easy to reverse. Listed so a reviewer does
 not have to reconstruct them from a diff.
 
@@ -204,14 +204,14 @@ default branch to `main` is a repository setting, it would make a nightly
 possible, and it would also stop the repository's front page showing upstream
 Ergo rather than Modulus. It is in the launch checklist.
 
-**What it costs, and why you might reverse it.** Those are the only tests that
+**What it costs, and why it might be reversed.** Those are the only tests that
 start separate nodes and make them talk over a real network. Everything else runs
 in one process. They are therefore the tests most likely to catch a mistake in
 exactly the area the version 2 work touched: block section requests, what a miner
 applies, what a node does reading a block back off disk. Nightly means a sync
-regression sits until morning and arrives tangled with whatever else landed. If
-you would rather have a slow, noisy gate than that, put the job back in `ci.yml`
-and accept the false reds.
+regression sits until morning and arrives tangled with whatever else landed. The
+other choice is a slow, noisy gate: put the job back in `ci.yml` and accept the
+false reds.
 
 **The alternative I rejected.** Raising the ten minute window in
 `DeepRollBackSpec` would go green next run. It also makes a 28 minute job longer

@@ -332,8 +332,8 @@ two ids for any header a node serves).
 **Not fixed in phase 5.** It is recorded as row 70 of `DIVERGENCE.md`. The fix
 is to pass the header's own bytes, one line. It changes what a script context
 holds, so it is not folded into phase 5: it is on a branch of its own,
-`claude/header-proofs-id`, for the owner to take or leave. This copy of the
-document is on that branch, and section 12 is what was run there.
+`claude/header-proofs-id`, not yet taken when this was written, and section 12
+is what was run there.
 
 ## 10. Measured
 

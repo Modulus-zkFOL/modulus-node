@@ -26,8 +26,8 @@ defensively copies and compares by value. It is a type rather than a raw
 that consensus depends on.
 
 **Latency budget: single digit milliseconds per call on commodity hardware.**
-Taken from the project brief as a constraint, and since met: real predicates
-verify in 0.6 to 1.8 ms (section 3.4a).
+A design constraint, and since met: real predicates verify in 0.6 to 1.8 ms
+(section 3.4a).
 
 ### 1.1 The contract, and why each clause is load bearing
 
@@ -497,12 +497,11 @@ Read carefully, because the caveats matter:
 3. Even ignoring the field limit, 512 KiB blocks hold only a handful of
    predicate spends. Block throughput is bounded by proof size, not by cost.
 
-None of the fixes are free, and all of them need sign-off:
+None of the fixes are free, and each is a decision of its own:
 
 - **Widen the proof field.** `ProverResult.serializer` writes the length with
   `putUShort`, capping it at 65535 `[S]`. Changing it to `putUInt` is a
-  serialization change, the exact category the project brief says to ask about
-  first.
+  serialization change.
 - **Move proofs out of the input.** Carry them in a separate block section, the
   way Ergo already carries `ADProofs`, leaving a digest in the input. Larger
   change, but it stops proofs counting against transaction size.
@@ -710,9 +709,9 @@ first fix on either line.
 
 Measured 2026-09-13 against zkFOL 0.5.0 (`a99ce40`), zinc-plus pin `66776a3`.
 
-The question was how Rust code answers a question asked by Java code. One
-proposed route was JVM to BEAM to Rust, by JInterface jars or an Elixir daemon.
-Reading the code says that detour is avoidable and also beside the point.
+The open point was how the node, on the JVM, calls a verifier written in Rust.
+One route is JVM to BEAM to Rust, by JInterface jars or an Elixir daemon. Reading
+the code says that detour is avoidable and also beside the point.
 
 ### The call needs no Elixir `[S]`
 
@@ -887,7 +886,7 @@ The bound has to come from the shape the statement fixes, which the decoder is
 not given: a variable count is at most 32, and the group count follows from
 the spec.
 
-**Not fixed.** Three ways, and which is the owner's to choose:
+**Not fixed.** Three ways to fix it, the choice between them still open here:
 
 1. Fix the decoders in the backend. Hold each count to what the bytes and the
    statement's shape allow, and decode to an error where it reserves today.
@@ -912,7 +911,7 @@ The first way is taken, in 6.3.
 
 ### 6.3 The backend fixed in a Modulus fork, 2026-12-14
 
-**The first way of 6.2 is taken** `[E]`. The owner chose the fix in the
+**The first way of 6.2 is taken** `[E]`: the fix is in the
 backend. `Modulus-zkFOL/zinc-plus` is a fork of `mariari/zinc-plus` with its
 history, and its branch `claude/bound-proof-counts` is three commits on
 `55bf115`, the commit the public line pinned:

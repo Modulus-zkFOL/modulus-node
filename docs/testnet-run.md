@@ -583,8 +583,8 @@ compresses and so always hits it. `testnet/spend-v2.sh` passes the file.
 
 ## 9. The second chain: the testnet on the public compiler line
 
-Branch `claude/testnet-public-line`, 2026-12-13. The owner's choice, put in
-`docs/contracts-design.md` decision 16: the testnet moves to the verifier of
+Branch `claude/testnet-public-line`, 2026-12-13. As settled in
+`docs/contracts-design.md` decision 16, the testnet moves to the verifier of
 zkFOL's public line by starting again from genesis, where the other way was to
 keep the chain and carry both verifier libraries on every node.
 
@@ -637,18 +637,17 @@ the branch, so it can be dropped without the rest.
 
 Other magic does not make another genesis. A chain with its own genesis state
 would be apart from the first by construction, with no handshake to rely on.
-That is a consensus parameter, nobody asked for it to change, and it has not.
+That is a consensus parameter, and it has not changed.
 
-`contractsFromHeight` is 1, named on the owner's decision after the rehearsal
-of 9.3 showed what an unnamed one costs (row 77). It is one height for three
-things: a box of proposition version 4 or 5 is a contract (rows 64 to 67),
-rule 312 admits an input under a bare public key (row 72), and a contract may
-ask who signed (row 73). Rule 312 is on from the first block as well, so
-without the height a wallet's change, a box under its key, could not be spent,
-and a wallet's second ordinary payment was refused `[E]` (9.5). Named at the
-restart, it holds from block 1, no block of the chain is judged under two
-rules, and no operator has to upgrade by a date. 9.7 has the configuration
-rehearsed with it.
+`contractsFromHeight` is 1. It was named once the rehearsal of 9.3 had shown
+what leaving it unnamed costs (row 77). It is one height for three things: a box
+of proposition version 4 or 5 is a contract (rows 64 to 67), rule 312 admits an
+input under a bare public key (row 72), and a contract may ask who signed (row
+73). Rule 312 is on from the first block as well, so without the height a
+wallet's change, a box under its key, could not be spent, and a wallet's second
+ordinary payment was refused `[E]` (9.5). Named at the restart, it holds from
+block 1, no block of the chain is judged under two rules, and no operator has to
+upgrade by a date. 9.7 has the configuration rehearsed with it.
 
 ### 9.2 What an operator does
 
@@ -658,9 +657,9 @@ operator takes them or is on another chain.
 **A crafted proof is refused, from row 79.** The libraries this branch named
 before ended on a crafted proof, and so did any node that verified one
 (`docs/verifier-boundary.md` 6.2). The library step 1 builds refuses those
-proofs and its node stays up (6.3, and 9.8 here). What 6.3 leaves open, the
-work a crafted proof's bytes can ask for among it, is there for whoever decides
-when this network opens to everyone.
+proofs and its node stays up (6.3, and 9.8 here). What 6.3 leaves open, the work
+a crafted proof's bytes can ask for among it, bears on when this network opens
+to everyone.
 
 1. Take the verifier of the release, `libzkfol_zinc_plus.so`, the same file in
    `v0.2.0-testnet.1` and `v0.2.0-testnet.2`,
