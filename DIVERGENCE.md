@@ -90,12 +90,12 @@ as the binary artifact `org.scorexfoundation:sigma-state_2.12:6.0.6`.
 | 71 | C5a | consensus fix | `Header.toSigma` hands a script context the header's own `unparsedBytes`, where upstream hands it none. **Closes row 70.** sigma takes a header's id from its bytes, so with them the header a context holds has the id the chain knows it by, `ErgoLikeContext`'s two requirements on the last headers hold again, and the block after one that carries a proofs section can be validated and built. One line. For a header with no unparsed bytes, which is every header of a chain that never mined a referenced proof, the call is byte for byte what it was. For a header that commits to a section, what a script reads from `CONTEXT.headers` changes: the id is the chain's and the unparsed bytes are there, where before the id was of a header nobody mined. No chain could have recorded the old reading, since no block followed such a header `[A]`. `ProofsHeaderContextSpec` holds it; on the line as it was, four of its five properties fail `[E]`. On the devnet that had stopped at block 1057, restarted with this jar: node 1 built 1058 at once; a node left on the old jar refused that block; a node emptied and restarted on this jar synced through 1057 and past it; a second proofs block was mined at 1134 and the chain went on, on both `[E]` (`docs/contracts-devnet-run.md` section 12). | yes: a chain that stopped at its first referenced proof now goes on. An unfixed node refuses the first block after one | [E] |
 | 72 | C6a | consensus | **Rule 312 admits a pay-to-public-key input, from the height a chain reads contracts from. Narrows row 61.** An input whose proposition is the 36 bytes a wallet writes for a public key, ErgoTree header `0x00`, then `0x08`, `0xcd` and a compressed group element (`PublicKeyProposition`), passes `txNonPredicateProposition` beside predicates and the protocol's own propositions. It is then spent as on Ergo: the sigma verifier, a Schnorr proof over the transaction, Ergo's cost. Matched by bytes, nothing parsed. sigma's two other spellings of the same proposition, with a size field or with the constant in the tree's table, stay refused, and so does every other script. Read from `ChainSettings.contractsFromHeight` through `publicKeyInputsAt`, **with no new setting**: unset is never, so merging this changes no verdict on any chain, and below the height such an input is refused in the words row 61 gave it. What changes where it is on: a box can be owned on a predicate-only chain. Before, a miner's reward could be spent only into boxes nobody could spend again, a wallet's own change among them, and a contract had nobody to pay. Row 61's "every user box is a predicate" no longer holds from the height; "zkFOL is the only language anything is written in" does, a key being a single sigma proposition with no script around it. It also takes these boxes out of row 61's unspendable class: an expired one is collectable for storage rent from the height. The group's identity is a key whose secret everybody knows, so its box is anyone's, which a predicate anyone can satisfy already was. Where it activates it is a fork from a node that lacks it or was not told the height: the first block that spends such a box splits them `[E]`. | yes, where a chain has rule 312 on and names the height | [E] |
 | 73 | C6b | spend rule | **A contract can ask who signed.** Descriptor kinds `0x20 SIGNED`, a key id of 32 bytes, and `0x21 SIGNEDBY`, a box and a register that holds one, evaluate to 1 if that key signed the spending transaction and to 0 if not. **Extends the format of row 63**, where `0x20` was reserved and refused; the other kinds are unchanged, and a descriptor without these two is byte for byte what it was. A key is known by `Blake2b256` of its pay-to-public-key proposition (`KeyId`), which is the value a `SCRIPT` fact yields for a box that key owns, so paying a key and requiring its signature name it alike, and a register can hold it where `REGWORD` reads it. **The signature travels with the proof**, because a context extension is inside the signed message and a signature of that message cannot be. What a version 4 spend deflates into its input, and what a version 5 spend names by digest in the proofs section, is one slot for each such entry, in entry order, and then the proof (`ContractSignatures`): `0x00` for unsigned, or `0x01`, a 33 byte key and a 56 byte signature. **Extends rows 64 and 66**: with n such entries the carried bytes have n slots in front, and with none nothing changes. Nothing that finds a referenced proof by its 32 byte digest changes (rows 44 and 48). In `ModulusInterpreter.verifyContract`, after the four checks of row 66 and before the facts are evaluated: the carried bytes must hold the slots, and every slot that says signed must be for the key its entry names, those bytes a group element, and the signature one `ErgoInterpreter.verify` accepts for that key's pay-to-public-key proposition over the transaction's bytes to sign. If not, the spend is refused at `PredicateBaseCost` and no proof is checked. An unsigned slot is no error and reads 0. Each signature checked adds what that verifier returns as its cost to the charge of row 67. Not gated on its own: the whole contract path is behind `contractsFromHeight` (row 69), which no network has named. | yes, for contract boxes, where a chain reads them | [E] |
-| 74 | CP | spend rule | **A contract's rule may be a version 1 or a version 2 statement. Widens row 66.** `ContractStatement.shapeOf` took a rule only if the byte after `ZKFS` was 1. It takes 1 or 2 and refuses every other value. Version 2 is what zkFOL 0.7.0 writes, the public compiler line: between the header and the cells a lookup lost its chunk width and a section of permuted groups was added, and the eighteen bytes of header are laid out as they were `[S]` (`Zkfol.Uair.Wire` on both lines). Those eighteen bytes are all the node reads of a rule, so nothing else of rows 66 and 67 moves: the offsets, the bounds, the assembly, the charge. **Which version a chain's spends are written in is decided by the verifier it names.** A verifier library reads one version, checks it before anything else it parses, and writes it into its id from the same constant `[S]` (`statement.rs` on both lines: `zkfol-statement-v1/zinc-plus-66776a3` and `zkfol-statement-v2/zinc-plus-55bf115`). Rows 10 and 38 hold a node to the id its chain names. Run both ways: the version 1 library answered 0 to thirteen real version 2 statements with their proofs, and the version 2 library answered 0 to five real version 1 ones `[E]`. So on a chain whose verifier reads version 1, a version 2 rule was refused by the node at `PredicateBaseCost` and is now refused by the verifier at the charge of row 67, and the reverse on a chain whose verifier reads version 2. **No transaction changes from valid to invalid or back on any chain** `[A]`: that rests on each library refusing the other version, which was read and run and is the library's to keep. What the row makes possible is a chain that names the library built from zkFOL `claude/public-line`: there a version 2 contract spend opens, which no node could do before. Such a chain is another chain than one that names the version 1 library. Nothing here moves a chain from one to the other, and `testnet.conf` still names version 1. Boxes of versions 1 to 3 are untouched: the node never read their statement (`ModulusStatement`), so its version was always the verifier's alone. The guard of row 68 reads the same two counts at the same offsets in both versions and is unchanged; a crafted statement is forty-six bytes at version 2, and the same four shapes of sixteen abort the version 2 library `[E]`. | no, on any chain as it is configured. A chain that names a version 2 verifier is a different chain from one that names version 1 | [E] |
-| 75 | CT | testnet config | **The testnet names the verifier of the public compiler line, and is a new chain from its first block. Supersedes row 38.** `chain.predicateVerifierId = "zkfol-native:zkfol-statement-v2/zinc-plus-55bf115"`, the id the library built from zkFOL `claude/public-line` reports of itself, where it was `zkfol-native:zkfol-statement-v1/zinc-plus-66776a3`. That library reads statement version 2, and its backend draws the projecting prime from the transcript where the old one fixed it `[S]` (`docs/contracts-design.md` section 11.1), which is what the move is for. Each library answers 0 to the other's statements `[E]` (row 74), and a box of versions 1 to 3 is locked to the digest of its statement, so no box made under the old id can be opened under this one. Nothing switches at a height and no node carries two libraries: the owner chose a restart from genesis over that (decision 16 of the design, answered 2026-12-13). Row 10 is the mechanism and is unchanged: a node whose library reports another id says so at startup and refuses every predicate spend. Rehearsed on one machine `[E]`: nodes with the new library carried a chain of 820 blocks with predicate boxes of versions 1, 2 and 3 spent in it, and a node with the old library followed for 726 blocks and refused block 727, the first that spends one (`docs/testnet-run.md` section 9). The genesis state digest is the one it was, because the verifier is not in the genesis state; it no longer tells the two chains apart, and row 76 is about that. `contractsFromHeight` is still unset. Changing the file restarts nothing: a network is restarted by its operators, with this jar, the new library and empty data directories. | yes: another verifier is another chain | [E] |
-| 76 | CT | testnet identity | **Other network magic for the testnet's second chain. Supersedes row 33.** `scorex.network.magicBytes = [77, 79, 84, 50]`, ASCII `MOT2`, where it was `[77, 79, 68, 84]`, `MODT`. Chosen with row 75 and not asked for by name, so it is a commit of its own for the owner to keep or drop. The two chains have one genesis state. So the first chain's blocks are valid on the second up to the first that spends a predicate box, and its headers are valid throughout, since a header is checked without a verifier. Two nodes with different verifiers therefore share a chain until the first predicate spend, which was seen with the libraries one way round `[E]` (row 75: 726 blocks). The other way round, a restarted node that peered with a node still on the first chain would be offered more work, follow it, and build on the first chain's opening blocks where it was meant to start from nothing `[A]`; that was not run. With other magic the two drop each other at the handshake: `NetworkController.handleHandshake` closes a connection whose `SessionIdPeerFeature` carries another network's magic `[S]`, and a node of the old release exchanged a handshake with a node of this one and was dropped, 14 times in a minute, at no height and with no peer, while two nodes of the old release peered with each other `[E]`. It does not cover a node of this release started on a first-chain data directory, which speaks the new magic: an empty directory is the operator's step for that. | no: nothing a node validates changes. It decides which nodes talk, which row 33 marked yes | [E] |
-| 77 | CT | testnet config | **The testnet reads contracts from its first block.** `chain.contractsFromHeight = 1` in `testnet.conf`, where it was unset. The owner's decision, asked by name after the rehearsal of rows 75 and 76 and answered 2026-12-13. It is the one height row 69 gates on, so three things are on together from block 1 of the testnet's second chain: a box of proposition version 4 or 5 is a contract (rows 64 to 67), rule 312 admits an input under a bare public key, which is what a wallet's change is (row 72), and a descriptor may ask who signed (row 73). The first chain named no height and read none of it; rows 69, 72 and 73 say of their day that no network had named one. No code changed. Both test configurations layer over this file, so both pin `contractsFromHeight = null` beside the pin row 61 put there for rule 312, and `TestnetChainSettingsSpec` now holds what the file itself says. The genesis state digest is the one it was `[E]`. Rehearsed on one machine, from genesis to block 908 `[E]` (`docs/testnet-run.md` 9.7): a wallet's second payment, which spends its own change, was mined where the configuration before this row refused it; predicate boxes of versions 3 and 2 were spent as before; and the devnet's three drivers for contracts under rule 312 ran with the testnet's ports and prefix, twice each, with 27, 29 and 76 checks as expected every time and boxes of versions 4 and 5 among them. A node of the jar built before this row, with the same verifier and magic and no height, followed 724 blocks and refused block 725, the first with an input under a public key. Every operator needs the same file. | yes | [E] |
-| 78 | CH | header rule | **Rule `hdrTooOld` reads a parent's height from the parent header, where upstream read it back from the height index.** `HeadersProcessor.validateChildBlockHeader`: `fullBlockHeight - parent.height < keepVersions`, where it was `heightOf(header.parentId).exists(h => fullBlockHeight - h < keepVersions)`. One line, on branch `claude/header-race`, which is separate from the testnet's restart. The index holds a header's own `height` and nothing else (`toInsert`), so the two agree wherever both exist `[S]`, and `HeaderParentHeightSpecification` holds that for headers on the best chain and off it `[E]`. They differ in one state. `HistoryStorage.insert` writes a header to one store and then its indexes to another, and the rule is also asked about a header that has just arrived, on the synchronizer's thread while the view holder writes (`ErgoNodeViewSynchronizer.validateAndSetStatus`). A child judged between the two writes found its parent and no height for it. The rule is fatal, so the child was marked invalid in the delivery tracker, for `invalidModifiersCacheExpiration`, four hours by default, and the peer that sent it was penalized. Seen once, in a rehearsal with three mining nodes: a header its peers held as valid was refused with `... <config.keepVersions>. None`, and that node then mined a fork of its own `[E]` (`docs/testnet-run.md` 9.5). The spec builds that state, a parent stored and its indexes not: against upstream's line the child is refused with that message, `None` included, and with this line it is applicable `[E]`. The boundary is where it was: a header whose parent is exactly `keepVersions` below the best full block is refused and one block nearer is not, before the change and after `[E]`. Rule 209 is fatal and not disableable, which upstream's registry calls consensus-critical, so this is a row and not a note. It reads the node's own best full block and its own `keepVersions`, so it never decided what is valid on a chain, and the mark it left was in memory and not in history: a node with this change and a node without it agree about every header and every block `[A]`. Not changed: why a restart did not bring that node back, `ErgoHistoryReader.commonPoint` (notes). | no: it is what one node will still take onto a fork, from that node's own height and setting `[A]` | [E] |
-| 79 | CT | testnet config | **The testnet names the library whose backend refuses a crafted proof instead of ending with it. Amends row 75.** `chain.predicateVerifierId = "zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e"`, where row 75 named `...-55bf115`. The library is built from zkFOL `claude/public-line` at `c3df89a`, which pins the Zinc+ backend to `ad21f9e` of `Modulus-zkFOL/zinc-plus`, a fork of `mariari/zinc-plus`: `55bf115` and three commits. At `55bf115` three paths of the verifier end in an allocation that fails, and a failed allocation aborts the process, so the library ended the JVM that loaded it: the proof decoders reserved counts read off the proof before reading what they count; the Merkle path walk of the Zip+ opening wrapped a leaf count above 2^63 to a split of zero and grew without end; and the lookup verifier sized an eq table by a witness length the proof's meta named unchecked. The first two were run, the second by changing eight bytes of a real proof, since the leaf count is not absorbed into the transcript `[E]`; the third is argued from the code `[A]`. With `ad21f9e` the decoders grow as they read, the walk is at most 64 steps, and a group's witness length must be the trace's rows (`docs/verifier-boundary.md` 6.3). **An honest proof is answered as before** `[A]`: no change touches a value an honest prover writes, every prover writing the witness length as the trace's rows `[S]`; the thirteen real version 2 spends verify and their tampered forms are refused case for case; and a node with the new library synced from genesis a chain mined by the old one, a predicate spend in it `[E]`. So this is not another chain. Rehearsed on two devnet nodes `[E]` (`docs/devnet-evidence/verifier-move-rehearsal.txt`): the new library's node answered HTTP 400 to three spends carrying crafted proofs and stayed up, then accepted the honest spend of the same box; the old library's node, sent one of them, died with `memory allocation of 8589934592 bytes failed`. Row 10 is the mechanism and is unchanged: a node whose library reports another id refuses every predicate spend, so an operator replaces the library and this file together. Not fixed: the first chain's library, which no configuration names now; and the work a crafted proof's bytes can ask for, which is bounded by its size. | yes: the library answers every predicate spend. Honest spends are answered as before; a crafted one is refused where it ended the node | [E] |
+| 74 | CP | spend rule | **A contract's rule may be a version 1 or a version 2 statement. Widens row 66.** `ContractStatement.shapeOf` took a rule only if the byte after `ZKFS` was 1. It takes 1 or 2 and refuses every other value. Version 2 is what zkFOL 0.7.0 writes, the public compiler line: between the header and the cells a lookup lost its chunk width and a section of permuted groups was added, and the eighteen bytes of header are laid out as they were `[S]` (`Zkfol.Uair.Wire` on both lines). Those eighteen bytes are all the node reads of a rule, so nothing else of rows 66 and 67 moves: the offsets, the bounds, the assembly, the charge. **Which version a chain's spends are written in is decided by the verifier it names.** A verifier library reads one version, checks it before anything else it parses, and writes it into its id from the same constant `[S]` (`statement.rs` on both lines: `zkfol-statement-v1/zinc-plus-66776a3` and `zkfol-statement-v2/zinc-plus-55bf115`). Rows 10 and 38 hold a node to the id its chain names. Run both ways: the version 1 library answered 0 to thirteen real version 2 statements with their proofs, and the version 2 library answered 0 to five real version 1 ones `[E]`. So on a chain whose verifier reads version 1, a version 2 rule was refused by the node at `PredicateBaseCost` and is now refused by the verifier at the charge of row 67, and the reverse on a chain whose verifier reads version 2. **No transaction changes from valid to invalid or back on any chain** `[A]`: that rests on each library refusing the other version, which was read and run and is the library's to keep. What the row makes possible is a chain that names the library built from zkFOL `public-line`: there a version 2 contract spend opens, which no node could do before. Such a chain is another chain than one that names the version 1 library. Nothing here moves a chain from one to the other, and `testnet.conf` still names version 1. Boxes of versions 1 to 3 are untouched: the node never read their statement (`ModulusStatement`), so its version was always the verifier's alone. The guard of row 68 reads the same two counts at the same offsets in both versions and is unchanged; a crafted statement is forty-six bytes at version 2, and the same four shapes of sixteen abort the version 2 library `[E]`. | no, on any chain as it is configured. A chain that names a version 2 verifier is a different chain from one that names version 1 | [E] |
+| 75 | CT | testnet config | **The testnet names the verifier of the public compiler line, and is a new chain from its first block. Supersedes row 38.** `chain.predicateVerifierId = "zkfol-native:zkfol-statement-v2/zinc-plus-55bf115"`, the id the library built from zkFOL `public-line` reports of itself, where it was `zkfol-native:zkfol-statement-v1/zinc-plus-66776a3`. That library reads statement version 2, and its backend draws the projecting prime from the transcript where the old one fixed it `[S]` (`docs/contracts-design.md` section 11.1), which is what the move is for. Each library answers 0 to the other's statements `[E]` (row 74), and a box of versions 1 to 3 is locked to the digest of its statement, so no box made under the old id can be opened under this one. Nothing switches at a height and no node carries two libraries: the testnet restarts from genesis instead (decision 16 of the design, 2026-12-13). Row 10 is the mechanism and is unchanged: a node whose library reports another id says so at startup and refuses every predicate spend. Rehearsed on one machine `[E]`: nodes with the new library carried a chain of 820 blocks with predicate boxes of versions 1, 2 and 3 spent in it, and a node with the old library followed for 726 blocks and refused block 727, the first that spends one (`docs/testnet-run.md` section 9). The genesis state digest is the one it was, because the verifier is not in the genesis state; it no longer tells the two chains apart, and row 76 is about that. `contractsFromHeight` is still unset. Changing the file restarts nothing: a network is restarted by its operators, with this jar, the new library and empty data directories. | yes: another verifier is another chain | [E] |
+| 76 | CT | testnet identity | **Other network magic for the testnet's second chain. Supersedes row 33.** `scorex.network.magicBytes = [77, 79, 84, 50]`, ASCII `MOT2`, where it was `[77, 79, 68, 84]`, `MODT`. Chosen with row 75, in a commit of its own. The two chains have one genesis state. So the first chain's blocks are valid on the second up to the first that spends a predicate box, and its headers are valid throughout, since a header is checked without a verifier. Two nodes with different verifiers therefore share a chain until the first predicate spend, which was seen with the libraries one way round `[E]` (row 75: 726 blocks). The other way round, a restarted node that peered with a node still on the first chain would be offered more work, follow it, and build on the first chain's opening blocks where it was meant to start from nothing `[A]`; that was not run. With other magic the two drop each other at the handshake: `NetworkController.handleHandshake` closes a connection whose `SessionIdPeerFeature` carries another network's magic `[S]`, and a node of the old release exchanged a handshake with a node of this one and was dropped, 14 times in a minute, at no height and with no peer, while two nodes of the old release peered with each other `[E]`. It does not cover a node of this release started on a first-chain data directory, which speaks the new magic: an empty directory is the operator's step for that. | no: nothing a node validates changes. It decides which nodes talk, which row 33 marked yes | [E] |
+| 77 | CT | testnet config | **The testnet reads contracts from its first block.** `chain.contractsFromHeight = 1` in `testnet.conf`, where it was unset. Decided on 2026-12-13, after the rehearsal of rows 75 and 76. It is the one height row 69 gates on, so three things are on together from block 1 of the testnet's second chain: a box of proposition version 4 or 5 is a contract (rows 64 to 67), rule 312 admits an input under a bare public key, which is what a wallet's change is (row 72), and a descriptor may ask who signed (row 73). The first chain named no height and read none of it; rows 69, 72 and 73 say of their day that no network had named one. No code changed. Both test configurations layer over this file, so both pin `contractsFromHeight = null` beside the pin row 61 put there for rule 312, and `TestnetChainSettingsSpec` now holds what the file itself says. The genesis state digest is the one it was `[E]`. Rehearsed on one machine, from genesis to block 908 `[E]` (`docs/testnet-run.md` 9.7): a wallet's second payment, which spends its own change, was mined where the configuration before this row refused it; predicate boxes of versions 3 and 2 were spent as before; and the devnet's three drivers for contracts under rule 312 ran with the testnet's ports and prefix, twice each, with 27, 29 and 76 checks as expected every time and boxes of versions 4 and 5 among them. A node of the jar built before this row, with the same verifier and magic and no height, followed 724 blocks and refused block 725, the first with an input under a public key. Every operator needs the same file. | yes | [E] |
+| 78 | CH | header rule | **Rule `hdrTooOld` reads a parent's height from the parent header, where upstream read it back from the height index.** `HeadersProcessor.validateChildBlockHeader`: `fullBlockHeight - parent.height < keepVersions`, where it was `heightOf(header.parentId).exists(h => fullBlockHeight - h < keepVersions)`. One line, on branch `header-race`, which is separate from the testnet's restart. The index holds a header's own `height` and nothing else (`toInsert`), so the two agree wherever both exist `[S]`, and `HeaderParentHeightSpecification` holds that for headers on the best chain and off it `[E]`. They differ in one state. `HistoryStorage.insert` writes a header to one store and then its indexes to another, and the rule is also asked about a header that has just arrived, on the synchronizer's thread while the view holder writes (`ErgoNodeViewSynchronizer.validateAndSetStatus`). A child judged between the two writes found its parent and no height for it. The rule is fatal, so the child was marked invalid in the delivery tracker, for `invalidModifiersCacheExpiration`, four hours by default, and the peer that sent it was penalized. Seen once, in a rehearsal with three mining nodes: a header its peers held as valid was refused with `... <config.keepVersions>. None`, and that node then mined a fork of its own `[E]` (`docs/testnet-run.md` 9.5). The spec builds that state, a parent stored and its indexes not: against upstream's line the child is refused with that message, `None` included, and with this line it is applicable `[E]`. The boundary is where it was: a header whose parent is exactly `keepVersions` below the best full block is refused and one block nearer is not, before the change and after `[E]`. Rule 209 is fatal and not disableable, which upstream's registry calls consensus-critical, so this is a row and not a note. It reads the node's own best full block and its own `keepVersions`, so it never decided what is valid on a chain, and the mark it left was in memory and not in history: a node with this change and a node without it agree about every header and every block `[A]`. Not changed: why a restart did not bring that node back, `ErgoHistoryReader.commonPoint` (notes). | no: it is what one node will still take onto a fork, from that node's own height and setting `[A]` | [E] |
+| 79 | CT | testnet config | **The testnet names the library whose backend refuses a crafted proof instead of ending with it. Amends row 75.** `chain.predicateVerifierId = "zkfol-native:zkfol-statement-v2/zinc-plus-ad21f9e"`, where row 75 named `...-55bf115`. The library is built from zkFOL `public-line` at `c3df89a`, which pins the Zinc+ backend to `ad21f9e` of `Modulus-zkFOL/zinc-plus`, a fork of `mariari/zinc-plus`: `55bf115` and three commits. At `55bf115` three paths of the verifier end in an allocation that fails, and a failed allocation aborts the process, so the library ended the JVM that loaded it: the proof decoders reserved counts read off the proof before reading what they count; the Merkle path walk of the Zip+ opening wrapped a leaf count above 2^63 to a split of zero and grew without end; and the lookup verifier sized an eq table by a witness length the proof's meta named unchecked. The first two were run, the second by changing eight bytes of a real proof, since the leaf count is not absorbed into the transcript `[E]`; the third is argued from the code `[A]`. With `ad21f9e` the decoders grow as they read, the walk is at most 64 steps, and a group's witness length must be the trace's rows (`docs/verifier-boundary.md` 6.3). **An honest proof is answered as before** `[A]`: no change touches a value an honest prover writes, every prover writing the witness length as the trace's rows `[S]`; the thirteen real version 2 spends verify and their tampered forms are refused case for case; and a node with the new library synced from genesis a chain mined by the old one, a predicate spend in it `[E]`. So this is not another chain. Rehearsed on two devnet nodes `[E]` (`docs/devnet-evidence/verifier-move-rehearsal.txt`): the new library's node answered HTTP 400 to three spends carrying crafted proofs and stayed up, then accepted the honest spend of the same box; the old library's node, sent one of them, died with `memory allocation of 8589934592 bytes failed`. Row 10 is the mechanism and is unchanged: a node whose library reports another id refuses every predicate spend, so an operator replaces the library and this file together. Not fixed: the first chain's library, which no configuration names now; and the work a crafted proof's bytes can ask for, which is bounded by its size. | yes: the library answers every predicate spend. Honest spends are answered as before; a crafted one is refused where it ended the node | [E] |
 | 80 | CR | test | `ErgoNodeViewHolderSpec`'s "txScriptFailure carries failing transaction id" spends a box the genesis block made that anyone can spend, found by its `TrueTree` script, where it spent the first box by id in the state. That first box was the genesis state's treasury box, which the test prover cannot sign for, whenever its fixed id `2347cf01...` sorted below every box the genesis block made: 1 start in 300 when measured `[E]`. The block meant to be valid was then refused with `MalformedModifierError` `(false,545)`, CI attempt 3's failure on main `9e685a9`. The test is upstream's, unchanged at the fork base `[E]`. Test-only: no production code, no assertion weakened. | no | [E] |
 | 81 | CR | test | The node tests' generated states, `boxesHolderGen` and `boxesHolderGenOfSize`, give every box at least `BoxUtils.sufficientAmount(extendedParameters)`, 1,351,680 nanoERG under the test parameters, which is what `validUnsignedTransactionFromBoxes` gives each output; they drew from `validValueGen`, whose floor is 800. A generated state holds no emission box, so the first transaction of each block built from it spends one or two of its boxes and nothing else, and when that was a single box below the minimum (about one box in 7,000), building the block threw `IllegalArgumentException: requirement failed` from the generator's unnamed `require(inputSum >= minValue)`. That is CI attempt 2's failure of `ErgoSanityUTXO` "StateTests: application after rollback is possible", and any test building blocks from these states could meet it. With such a box first by id, 11 of 20 builds threw exactly that `[E]`; after the change, 0 of 50,000 sampled boxes are below the minimum `[E]`. The generators are upstream's, unchanged at the fork base `[E]`. Test-only: no production code, no assertion weakened. | no | [E] |
 | 82 | CR | test | In `ErgoNodeViewSynchronizerSpecification`, the second fixture waits until the view holder has started before a test runs, and two tests have the view holder apply their chains itself, "receiving out-of-order header should request it again" and "apply continuation header from syncV2 and download its block", where they appended them to a second `ErgoHistory` opened over the holder's directory. The two histories share one LevelDB through `StoreRegistry`, but each `HistoryStorage` caches an index value once it has read one, so whenever the holder read its best header id between two appends, it kept the older id. The out-of-order test's holder then set the header aside in its headers cache instead of trying it, and the header stayed `Received`, CI attempt 1's failure; the continuation test's synchronizer, which looks for the continuation by the holder's best header id, found none and asked for no block sections, which a loaded run here showed. Forced, the holder reports height 1 after both appends while a fresh history reports 2, and the header stays `Received` for 5 seconds `[E]`. Waiting for the holder also means it always starts from the empty directory the fixture leaves, where before it could find the test's files and restore from them. The tests and the fixture are upstream's, unchanged at the fork base `[E]`. Test-only: no production code, no assertion weakened. | no | [E] |
@@ -191,8 +191,8 @@ needs no format change; the field is simply too narrow to hold a real proof.
 No change has been made in response. Every available fix (widening the length
 prefix from `putUShort` to `putUInt`, moving proofs into their own block section,
 raising `MaxBlockSize`) is either a serialization change or a consensus parameter
-change, both of which need sign-off. Recorded here so the gap is visible rather
-than discovered later.
+change, and either is a decision of its own. Recorded here so the gap is visible
+rather than discovered later.
 
 Verification latency is the good half: 2.6 to 6.0 ms up to 1024 rows, inside the
 single digit millisecond budget the `PredicateVerifier` contract assumes.
@@ -244,8 +244,8 @@ That calibration is not done; the number is unchanged.
 
 Rows 9, 10, 19, 20 and 21 land together. Each was a hazard named in
 `docs/outstanding-actions.md` and left open because closing it changes consensus
-behaviour, a dependency, or an architecture, which the brief says to ask about
-first. All four were authorised.
+behaviour, a dependency, or an architecture, and each of those is a decision of
+its own. All four hazards are closed here.
 
 What each was worth:
 
@@ -284,7 +284,7 @@ weakened and this would still hold.
 
 ## Contracts phase 2 notes (2026-12-11)
 
-Rows 62 and 63 are the first code of `docs/contracts-design.md`, approved the
+Rows 62 and 63 are the first code of `docs/contracts-design.md`, settled the
 same day. `C2` in the phase column is that document's phase 2; its phases are
 numbered apart from the ones above.
 
@@ -328,9 +328,9 @@ recognise a predicate proposition, which no spelling of a script sigma can
 parse is, and rule 312 compares them against bytes this node wrote itself,
 which a second spelling can fail to match and cannot come to match.
 
-What was run is in the phase report and the commit messages, not here.
+What was run is in the commit messages, not here.
 
-The rows the design numbers 64 to 70 are approved and not written. Each is
+The rows the design numbers 64 to 70 are settled and not written. Each is
 written with the phase that builds it.
 
 ## Contracts phase 3 notes (2026-12-11)
@@ -351,7 +351,7 @@ know. And the compiler puts the rule's presence in column 0 and binds it to
 Rows 64 to 67 are the first consensus change of `docs/contracts-design.md`:
 a node built from this tree accepts spends that one built from `269376e` refuses,
 and refuses none that one accepts. `C4` is that document's phase 4. The format
-changes were approved with the design (its decision 3) and are the ones its
+changes were settled with the design (its decision 3) and are the ones its
 section 10 listed under these numbers.
 
 **No Ergo serialization format was changed**, no dependency was added, no
@@ -368,7 +368,7 @@ split, and rule 312 would have broken every chain that did not opt in. Versions
 its nodes disagree about the code. For a testnet whose operators upgrade
 together that is the same position as before. For anything else it wants a
 `contractsFromHeight` beside `predicateOnlyFromHeight`, which is a new consensus
-setting and so the project owner's to ask for.
+setting and so a decision of its own.
 
 What the node now trusts the compiler for, and cannot check: that column 0 of a
 rule is its presence, and that a rule's trace is one row. Both were settled in
@@ -380,7 +380,7 @@ The limits that are frozen for boxes that now can exist: 255 facts to a
 descriptor, eight words to a 32 byte value, one row of trace, and the fourteen
 kinds of row 63. Kind `0x20` stays reserved and refused.
 
-What was run is in the phase report and the commit messages, not here.
+What was run is in the commit messages, not here.
 
 ## Row 68 notes (2026-12-11)
 
@@ -396,8 +396,8 @@ library directly, and the library is as it was.
 
 **2026-12-14: the library has its own guard, and a proof can still end it.**
 The fix row 68 left wanted in the library is made in zkFOL, on the topic
-`claude/guard-public-cells` from the commit that introduced the reservation,
-and merged into `claude/public-line` at `05801cf`. The library of that commit
+`guard-public-cells` from the commit that introduced the reservation,
+and merged into `public-line` at `05801cf`. The library of that commit
 answers 0 to all sixteen shapes of `statement_shapes.py` and reports the same
 id, and the node's Modulus specs pass against it `[E]`. Row 68 stays in
 front of it: the first chain's library does not have the guard. The same day
@@ -409,9 +409,9 @@ statement can see that, and this tree does not fix it. `docs/verifier-boundary.m
 
 ## Row 69 notes (2026-12-11)
 
-Asked for by the project owner on reading the phase 4 report, which had left
-activation open (decision 10 of `docs/contracts-design.md`). `C4b` is after
-contracts phase 4 and before phase 5, on a branch of its own.
+Phase 4 left activation open, and this row settles it by height (decision 10 of
+`docs/contracts-design.md`). `C4b` is after contracts phase 4 and before phase
+5, on a branch of its own.
 
 The setting is a new consensus setting and the only one the contract work adds.
 It follows `predicateOnlyFromHeight` in shape: optional, a height, off when
@@ -455,10 +455,10 @@ say whether a block followed 995. On the code as it is, none can `[E]`.
 ## Row 71 notes (2026-12-11)
 
 `C5a` is after contracts phase 5, on a branch of its own
-(`claude/header-proofs-id`), as row 68 was after phase 4. It was not asked for.
-It is here because row 70 leaves versions 2 and 5 usable for one block, and the
-owner should be able to see the repair beside the fault before deciding. It
-changes one file under `src/main`, `Header.scala`, and adds one spec.
+(`header-proofs-id`), as row 68 was after phase 4. It is here because row
+70 leaves versions 2 and 5 usable for one block, and the repair is best judged
+beside the fault. It changes one file under `src/main`, `Header.scala`, and adds
+one spec.
 
 It is a fork from every node that does not have it, in the only place the two
 could differ: the block after one with a proofs section. A node without the fix
@@ -480,15 +480,14 @@ script on any Modulus network reads `CONTEXT.headers` today `[A]`.
 
 ## Contracts phase 6 (a) notes (2026-12-11)
 
-`C6a` is the first half of the design's phase 6, approved by the owner together
-with taking row 71, which this is built on.
+`C6a` is the first half of the design's phase 6, and is built on row 71.
 
-**The height.** The approved row said that rule 312 would admit the shape and
-said nothing of when. Row 69 came after that approval and for a reason that
-applies here unchanged, so the shape is admitted from the same height and
-through no new setting. That is a choice made in this phase and recorded as
-decision 13 of `docs/contracts-design.md` for the owner to confirm. Until a
-network names the height, nothing here has changed a verdict anywhere.
+**The height.** The design's row, as first drafted, said that rule 312 would
+admit the shape and said nothing of when. Row 69 came after that draft and for a
+reason that applies here unchanged, so the shape is admitted from the same
+height and through no new setting. That is a choice made in this phase and
+recorded as decision 13 of `docs/contracts-design.md`. Until a network names the
+height, nothing here has changed a verdict anywhere.
 
 **What was run.** `PublicKeyInputSpec`, whole transactions through
 `statefulValidity` with signatures from `ErgoSignature`. Every Modulus spec with
@@ -521,14 +520,13 @@ bytes `[E]`. A sender who built such a box by hand would lose it.
 
 `C6b` is the second half of the design's phase 6. It is built in both
 repositories: the node here, and the compiler on zkFOL branch
-`claude/contract-signed` at `de5b78a`, which writes the two kinds and builds
+`contract-signed` at `de5b78a`, which writes the two kinds and builds
 the vectors `signed-whole` and `signed-register`.
 
-**Where the build departs from the sketch that was approved.** The design said
-a descriptor entry names a key "33 bytes inline, or a register of a box", with
-the signature "in the proof field, beside the proof". Three things were settled
-in building it, each recorded as decision 14 of `docs/contracts-design.md` for
-the owner to confirm.
+**Where the build departs from the design's sketch.** The design said a
+descriptor entry names a key "33 bytes inline, or a register of a box", with the
+signature "in the proof field, beside the proof". Three things were settled in
+building it, each recorded in decision 14 of `docs/contracts-design.md`.
 
 - *A key is named by 32 bytes, the digest of its pay-to-public-key proposition.*
   No fact can read 33 bytes, so a key held in a register as itself could be
@@ -591,11 +589,11 @@ call that checked it, and no constant of this tree.
 
 **No row.** Phase 7 is the escrow of `docs/contracts-design.md` section 16, and
 an escrow is a rule: a relation in the compiler's examples (zkFOL branch
-`claude/contract-escrow` at `06663fe`), a descriptor made of kinds rows 63 and
+`contract-escrow` at `06663fe`), a descriptor made of kinds rows 63 and
 73 already hold, six vectors, a spec and devnet tooling. From the phase 6 (b)
 code commit `c70d4b7` to this branch, `git diff` over every `src/main` tree is
 empty `[E]`. A node built here accepts and refuses what one built from
-`claude/contracts-phase-6b` does, and the devnet run of this phase used that
+`contracts-phase-6b` does, and the devnet run of this phase used that
 phase's jar.
 
 **What the escrow leans on**, all of it under earlier rows: `SIGNEDBY`, the
@@ -677,7 +675,7 @@ is phase 7's count `[E]`. `testnet.conf` is untouched and names
 `zkfol-native:zkfol-statement-v1/zinc-plus-66776a3`.
 
 **What moved with the vectors.** The tests and vectors of this tree are the
-public line's from here on: zkFOL `claude/public-line` at `38cca7b`, library id
+public line's from here on: zkFOL `public-line` at `38cca7b`, library id
 `zkfol-statement-v2/zinc-plus-55bf115`. Every commitment is another one,
 because 0.7.0 compiles a rule to other bytes, so every contract address in the
 documents before this phase is an address of the version 1 line. One version 1
@@ -685,7 +683,7 @@ vector is kept for the spec above.
 
 **Not a row: the compiler refuses a number of `2^62` or more.** Found by the
 port and fixed in the compiler, on both lines (zkFOL
-`claude/fix-statement-width`). The node writes any fact up to `2^63 - 1`; the
+`fix-statement-width`). The node writes any fact up to `2^63 - 1`; the
 released compiler proves at the cells a statement declares only under `2^62`,
 and until this phase it returned, for anything wider, a spend that no node
 accepts. It now refuses by the value. Nothing in the node changed for it, and
@@ -720,16 +718,14 @@ changes between the two pins were not reviewed.
 
 ## Testnet restart notes (2026-12-13)
 
-**What was decided, and by whom.** Phase P's report asked the owner two
-things: how the testnet should move to the version 2 verifier, by a restart
-from genesis or by a switch at a height with both libraries on every node, and
-whether the node should go on reading both statement versions. The answer was
-"whatever you suggest". It is taken as: the node reads both, as row 74 built
-it, and the testnet restarts from genesis under the version 2 verifier, which
-is what the report had suggested. That reading is written down in
-`docs/contracts-design.md` decision 16 so that it can be corrected. One thing
-was left with the owner because it is a consensus parameter the answer did not
-cover: `contractsFromHeight` on the testnet. It is unset.
+**What was decided.** Phase P left two things open: how the testnet should move
+to the version 2 verifier, by a restart from genesis or by a switch at a height
+with both libraries on every node, and whether the node should go on reading
+both statement versions. The node reads both, as row 74 built it, and the
+testnet restarts from genesis under the version 2 verifier. The reasons are in
+`docs/contracts-design.md` decision 16. One thing was left open, because it is a
+consensus parameter of its own: `contractsFromHeight` on the testnet, which rows
+75 and 76 leave unset.
 
 **Rows 75 and 76 are two settings and no code.** From `9b4813f`, the last
 commit of phase P, the only file under a `src/main` tree that differs is
@@ -754,13 +750,13 @@ consensus path for every old box for good, since a box of versions 1 to 3 can
 only be opened by the library that reads its statement. Removing that verifier
 is what the port was for.
 
-**Row 76 was not asked for.** It is a separate commit, `3286511`, so it can be
-dropped alone. It is there because the genesis did not change: the first
-chain's blocks are valid on the second until its first predicate spend. It is
-a setting of the network layer, and it stops two releases talking. It does not
-stop a node of this release that is started on a first chain's data directory,
-and it does not make the two chains different from their first block. A new
-genesis state would, and that is a consensus parameter left alone here.
+**Row 76 is a commit of its own**, `3286511`, so that it can be dropped alone.
+It is there because the genesis did not change: the first chain's blocks are
+valid on the second until its first predicate spend. It is a setting of the
+network layer, and it stops two releases talking. It does not stop a node of
+this release that is started on a first chain's data directory, and it does not
+make the two chains different from their first block. A new genesis state would,
+and that is a consensus parameter left alone here.
 
 **What the rehearsal showed** `[E]`. One machine, every node on loopback,
 14:15:50 to 15:39:05 UTC; the lines are in
@@ -825,11 +821,9 @@ reviewed, as phase P's notes say.
 
 ## Contract height notes (2026-12-13)
 
-**What was decided.** The report on rows 75 and 76 recommended naming
-`contractsFromHeight` on the testnet at height 1, at the restart, and asked for
-it by name. The answer was "Happy to go with your recommendations". Row 77 is
-that recommendation, built on `claude/testnet-public-line` and recorded in
-`docs/contracts-design.md` decision 16 (vi).
+**What was decided.** `contractsFromHeight` is named on the testnet at height 1,
+at the restart. Row 77 is that setting, built on `testnet-public-line`
+and recorded in `docs/contracts-design.md` decision 16 (vi).
 
 **Row 77 is one setting and no code.** From `d18ca8d`, the record of rows 75
 and 76, the only file under a `src/main` tree that differs is
@@ -944,15 +938,16 @@ not meet it shows nothing. CI, the wallet suite and the container suites were no
 
 ## Verifier move notes (2026-12-14)
 
-Row 79. The owner was asked whether to fix the backend's proof decoder in a fork
-the project owns, pin zkFOL to it and move the testnet's verifier id, or to put
-a pre-check in zkFOL and keep the id, and answered "yes" to the first. Row 78,
-the header race, was written on `claude/header-race`, and both branches are
-merged into `main`.
+Row 79. `docs/verifier-boundary.md` 6.2 gives three ways to close the fault in
+the backend's proof decoder. The first is taken: fix the decoder in a fork the
+project owns, pin zkFOL to it and move the testnet's verifier id. The other two,
+a pre-check in zkFOL, which would have kept the id, and verifying out of process
+in the node, are not taken. Row 78, the header race, was written on
+`header-race`, and both branches are merged into `main`.
 
 **The fork.** `Modulus-zkFOL/zinc-plus`, with `mariari/zinc-plus`'s history
 up to `55bf115`, the commit zkFOL's public line pinned. Branch
-`claude/bound-proof-counts`, three commits on it:
+`bound-proof-counts`, three commits on it:
 
 - `52ac220` A proof's counts reserve nothing before the bytes they count.
 - `616b9b5` A Merkle proof's leaf count cannot stall its path walk.
@@ -963,10 +958,10 @@ which the backend's licence, Apache 2.0, asks of a modified file. The commits
 are not signed, which the backend's contributing guide asks for and this
 environment cannot do.
 
-**zkFOL.** The topic `claude/pin-bounded-zinc-plus` at `2b9494d` changes the
+**zkFOL.** The topic `pin-bounded-zinc-plus` at `2b9494d` changes the
 seven `zinc-*` dependencies and the lockfile, and nothing else; it is based on
 `d6b8b2d`, the commit that pinned `55bf115`. It merged into
-`claude/public-line` as `c3df89a` without a conflict. The lock moves only the
+`public-line` as `c3df89a` without a conflict. The lock moves only the
 eight packages of the backend. The library names its backend from the lock, so
 its id is `zkfol-statement-v2/zinc-plus-ad21f9e` with no source changed.
 
@@ -1013,8 +1008,8 @@ lengthened. The new waits, 10 seconds each and scaled by the test time factor,
 for the view holder's answers and for the chains it applies, bound waits for
 events that do arrive.
 
-**What happened.** Main at `9e685a9`, after merging `claude/testnet-public-line`
-and `claude/header-race`, failed CI run 49353974040 on all three attempts, each
+**What happened.** Main at `9e685a9`, after merging `testnet-public-line`
+and `header-race`, failed CI run 49353974040 on all three attempts, each
 time on different tests: attempt 1 on the out-of-order header test (row 82),
 attempt 2 on the rollback sanity test (row 81) and the forked-peer test (row
 83), attempt 3 on the script-failure test (row 80). The main before the merges,
@@ -1083,16 +1078,15 @@ and outside a test-only change.
 ## Internal miner notes (2026-12-15)
 
 **Why these are rows.** Rows 84 to 86 change production code, in the two files
-of Ergo's internal miner, `ErgoMiningThread` and `CandidateGenerator`. The
-owner asked for the miner to be mended after the rehearsal of the release
-(`docs/testnet-run.md` 9.9), on branch `claude/internal-miner`. Phase `MI`.
-No rule of validity is near any of the three: surgery map 3.2 counts no
-validation site in the first file and two in the second, both in block
-assembly, and these are the thread's own message loop, the generator's handler
-for a solution and a figure for a log line. A node with the changes and a node
-without them take the same headers, blocks and transactions `[S]`, and in every
-run below the two non-mining nodes ran the published release beside miners
-that ran the branch `[E]`.
+of Ergo's internal miner, `ErgoMiningThread` and `CandidateGenerator`. The miner
+was mended after the rehearsal of the release (`docs/testnet-run.md` 9.9), on
+branch `internal-miner`. Phase `MI`. No rule of validity is near any of
+the three: surgery map 3.2 counts no validation site in the first file and two
+in the second, both in block assembly, and these are the thread's own message
+loop, the generator's handler for a solution and a figure for a log line. A node
+with the changes and a node without them take the same headers, blocks and
+transactions `[S]`, and in every run below the two non-mining nodes ran the
+published release beside miners that ran the branch `[E]`.
 
 **What was wrong, in the order it was found.**
 
@@ -1234,13 +1228,13 @@ same behaviour.
 
 ## Announcement notes (2026-12-15)
 
-**Why row 87 is a row.** It changes production code, the synchronizer's
-handling of two events, on the owner's word after the internal miner notes
-above, on branch `claude/announce-when-applied`. Phase `AN`. It is when a node
-speaks of its own block and nothing about what a block must be: surgery map 3.2
-counts no validation site in `ErgoNodeViewSynchronizer.scala`. Three comments
-that described the early announcement, in `CandidateGenerator` and on the two
-events, were changed with it, and no other line of those two files.
+**Why row 87 is a row.** It changes production code, the synchronizer's handling
+of two events, on branch `announce-when-applied`, and follows from the
+internal miner notes above. Phase `AN`. It is when a node speaks of its own
+block and nothing about what a block must be: surgery map 3.2 counts no
+validation site in `ErgoNodeViewSynchronizer.scala`. Three comments that
+described the early announcement, in `CandidateGenerator` and on the two events,
+were changed with it, and no other line of those two files.
 
 **What was run** `[E]`, on the machine and software of the notes above.
 

@@ -1,7 +1,7 @@
 # The compiler's half of an escrow on the devnet: what locks one, and what settles one.
 #
-# Run from a zkFOL checkout that has the escrow (branch claude/contract-escrow on zkFOL
-# 0.5.0, claude/public-line on 0.7.0), after `mix deps.get` and
+# Run from a zkFOL checkout that has the escrow (branch contract-escrow on zkFOL
+# 0.5.0, public-line on 0.7.0), after `mix deps.get` and
 # `MIX_ENV=test mix compile`:
 #
 #   OUT=<dir> [FACTS=<48 numbers, comma separated>] \

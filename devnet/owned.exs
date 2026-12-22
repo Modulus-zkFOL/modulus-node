@@ -1,7 +1,7 @@
 # The compiler's half of a box only its key moves, on the devnet.
 #
-# Run from a zkFOL checkout that has the signature facts (branch claude/contract-signed
-# on zkFOL 0.5.0, claude/public-line on 0.7.0), after `mix deps.get` and
+# Run from a zkFOL checkout that has the signature facts (branch contract-signed
+# on zkFOL 0.5.0, public-line on 0.7.0), after `mix deps.get` and
 # `MIX_ENV=test mix compile`:
 #
 #   KEY=<64 hex> OUT=<dir> [FACTS=<4 numbers, comma separated>] \

@@ -1,7 +1,7 @@
 A mined block announced once it is applied: tests, and three miners on one machine
 ===================================================================================
 
-2026-12-15, 15:05 to 15:38 UTC. Branch claude/announce-when-applied at cf33567, on main 572275d.
+2026-12-15, 15:05 to 15:38 UTC. Branch announce-when-applied at cf33567, on main 572275d.
 What this file is evidence for: DIVERGENCE.md rows 87 and 88, docs/testnet-run.md 9.11,
 docs/outstanding-actions.md item 13. The runs it is compared with are in
 testnet-miner-rehearsal.txt beside it.

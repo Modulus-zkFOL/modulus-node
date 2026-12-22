@@ -1,7 +1,7 @@
 The testnet configuration with a contract height, rehearsed from genesis on one machine
 ======================================================================================
 
-2026-12-13, 16:06:06 to 17:53:34 UTC. Branch claude/testnet-public-line at b196e41.
+2026-12-13, 16:06:06 to 17:53:34 UTC. Branch testnet-public-line at b196e41.
 What this file is evidence for: docs/testnet-run.md section 9.7, DIVERGENCE.md row 77.
 Nothing here ran on a network. Every node was a process on one machine, on loopback.
 
@@ -11,7 +11,7 @@ Software : OpenJDK 1.8.0_514, Scala 2.12.20, Elixir 1.18.4 on OTP 25, rustc 1.91
 jar      : modulus-node-0.0.0-630-b196e416-SNAPSHOT.jar, built at b196e41
            sha256 dbe12a3b59d75e3b5d73d0b772f229dd1afa2ab273a555f84f5289317f0884bd
            its testnet.conf names contractsFromHeight = 1
-library  : zkFOL claude/public-line at 38cca7b, id zkfol-native:zkfol-statement-v2/zinc-plus-55bf115
+library  : zkFOL public-line at 38cca7b, id zkfol-native:zkfol-statement-v2/zinc-plus-55bf115
            sha256 68a9d699fadf9aca3af8f2d57ada69b86060f6072e4199946cb95b8586484339
 prover   : a checkout of zkFOL at 38cca7b, which devnet/owned.exs, devnet/vesting.exs and
            devnet/escrow.exs are run in

@@ -15,7 +15,7 @@
 # usage: escrow-e2e.sh [base-dir]
 #
 # Needs what signed-e2e.sh needs, with the zkFOL checkout on a branch that has the
-# escrow (claude/contract-escrow, or claude/public-line with the library built
+# escrow (contract-escrow, or public-line with the library built
 # from it), and every node told the contract height.
 #
 # Every line that starts "CHECK" is an expectation and what was seen. The exit code

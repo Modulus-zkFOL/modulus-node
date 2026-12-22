@@ -49,9 +49,9 @@ after block 1057.
 | | |
 |---|---|
 | Machine | Intel Xeon @ 2.30GHz, 4 cores, 15 GiB, Linux 6.18.44, a shared container |
-| Node | this branch, `claude/contracts-phase-5`. The jar is `modulus-node-0.0.0-601-ef953074-20261211-1824-SNAPSHOT.jar`, sha256 `60265c2b047a7d61...`, built by `sbt "++2.12.20" assembly` at `ef95307`, the tip of `claude/contracts-from-height`. Phase 5 changes no file under any `src/` |
+| Node | this branch, `contracts-phase-5`. The jar is `modulus-node-0.0.0-601-ef953074-20261211-1824-SNAPSHOT.jar`, sha256 `60265c2b047a7d61...`, built by `sbt "++2.12.20" assembly` at `ef95307`, the tip of `contracts-from-height`. Phase 5 changes no file under any `src/` |
 | JVM | OpenJDK 1.8.0_514, `-Xmx2G` a node |
-| Compiler | `Modulus-zkFOL/zkFOL` branch `claude/contract-spend` at `2b77026`, Elixir 1.18.4 on OTP 25 |
+| Compiler | `Modulus-zkFOL/zkFOL` branch `contract-spend` at `2b77026`, Elixir 1.18.4 on OTP 25 |
 | Verifier | `libzkfol_zinc_plus.so` built from that tree with rustc 1.91.0, release, sha256 `a26cc68d668501b7...`. It registers as `zkfol-native:zkfol-statement-v1/zinc-plus-66776a3`, and the chain names that id: this run does not use `unchecked` |
 | Network | three nodes on loopback from `devnet/`. Node 1 mines. Nodes 1 and 2 have `contractsFromHeight = 800`. Node 3 has no such line |
 
@@ -65,7 +65,7 @@ vesting rule gives its own box's whole value to the outputs it names.
 sbt -batch "++2.12.20" assembly
 JAR=$(ls -t target/scala-2.12/modulus-node-*.jar | head -1)
 BASE=/home/user/devnet
-ZKFOL=/home/user/zkfol            # a checkout of claude/contract-spend, compiled under MIX_ENV=test
+ZKFOL=/home/user/zkfol            # a checkout of contract-spend, compiled under MIX_ENV=test
 LIB=$ZKFOL/native/zkfol_zinc_plus/target/release/libzkfol_zinc_plus.so
 
 VERIFIER_ID="zkfol-native:zkfol-statement-v1/zinc-plus-66776a3" CONTRACTS_FROM=800 \
@@ -332,8 +332,8 @@ two ids for any header a node serves).
 **Not fixed in phase 5.** It is recorded as row 70 of `DIVERGENCE.md`. The fix
 is to pass the header's own bytes, one line. It changes what a script context
 holds, so it is not folded into phase 5: it is on a branch of its own,
-`claude/header-proofs-id`, for the owner to take or leave. This copy of the
-document is on that branch, and section 12 is what was run there.
+`header-proofs-id`, not yet taken when this was written, and section 12
+is what was run there.
 
 ## 10. Measured
 
@@ -388,7 +388,7 @@ one recorded.
 
 ## 12. The stopped chain, restarted with the fix
 
-On branch `claude/header-proofs-id` only. `[E]` throughout: the output of
+On branch `header-proofs-id` only. `[E]` throughout: the output of
 `docs/probes/contracts/restart-after-proofs-block.sh` and a step done by hand
 after it, both in `docs/devnet-evidence/contracts-header-fix-restart.txt`.
 
@@ -436,7 +436,7 @@ and the fix on any network but this devnet. The spec on the branch,
 
 ## 13. A box somebody owns, with rule 312 on
 
-Phase 6 (a), on branch `claude/contracts-phase-6a`. `[E]` throughout: one run of
+Phase 6 (a), on branch `contracts-phase-6a`. `[E]` throughout: one run of
 `devnet/ownership-e2e.sh`, whose output is
 `docs/devnet-evidence/contracts-ownership-run.txt`.
 
@@ -488,7 +488,7 @@ with the script unchanged from start to end, is the one recorded.
 
 ## 14. A box only its key moves
 
-Phase 6 (b), on branch `claude/contracts-phase-6b`. `[E]` throughout: one run of
+Phase 6 (b), on branch `contracts-phase-6b`. `[E]` throughout: one run of
 `devnet/signed-e2e.sh`, whose output is
 `docs/devnet-evidence/contracts-signed-run.txt`.
 
@@ -497,7 +497,7 @@ Rule 312 on from height 1 and contracts read from height 1 on all three nodes
 nodes agree about the height and none is left out to fork. The jar is
 `modulus-node-0.0.0-611-c70d4b7b-20261212-0043-SNAPSHOT.jar`, sha256
 `44556205698a0a9b...`, built at `c70d4b7`, the commit that adds the `SIGNED`
-fact (`DIVERGENCE.md` row 73). The compiler is zkFOL `claude/contract-signed` at
+fact (`DIVERGENCE.md` row 73). The compiler is zkFOL `contract-signed` at
 `de5b78a`. Machine, JVM and verifier library as in section 2.
 
 The contract is `devnet/owned.exs`: the box's whole value to output 0, and the
@@ -546,7 +546,7 @@ again from the start, on the same chain, and that run is the one recorded.
 
 ## 15. An escrow
 
-Phase 7, on branch `claude/contracts-phase-7`. `[E]` throughout: one run of
+Phase 7, on branch `contracts-phase-7`. `[E]` throughout: one run of
 `devnet/escrow-e2e.sh`, whose output is
 `docs/devnet-evidence/contracts-escrow-run.txt`.
 
@@ -555,7 +555,7 @@ as in section 14. The jar is the one of section 14,
 `modulus-node-0.0.0-611-c70d4b7b-20261212-0043-SNAPSHOT.jar`, sha256
 `44556205698a0a9b...`, built at `c70d4b7`. Phase 7 changes nothing under
 `src/main`: `git diff c70d4b7` over the four `src/main` trees was empty at the
-commit this was run on. The compiler is zkFOL `claude/contract-escrow` at
+commit this was run on. The compiler is zkFOL `contract-escrow` at
 `06663fe`. Machine, JVM and verifier library as in section 2.
 
 The contract is `devnet/escrow.exs`, the rule of section 16 of the design: rule
@@ -635,7 +635,7 @@ with new keys and new boxes on the same chain. That run is the one recorded.
 
 ## 16. The four runs again, on the public compiler line
 
-Phase P, on branch `claude/contracts-public-line`. `[E]` throughout: one run
+Phase P, on branch `contracts-public-line`. `[E]` throughout: one run
 each of the four scripts of sections 3, 13, 14 and 15, unchanged but for
 `devnet/owned.exs` (below), on three fresh chains. Their outputs are
 `docs/devnet-evidence/public-line-vesting-run.txt`,
@@ -647,7 +647,7 @@ each of the four scripts of sections 3, 13, 14 and 15, unchanged but for
 | Machine | as section 2 |
 | Node | the jar is `modulus-node-0.0.0-619-85e362bf-SNAPSHOT.jar`, sha256 `39232b2da460d756...`, built by `sbt "++2.12.20" assembly` at `85e362b`, the commit that moves this tree's vectors to the public line. The commit before it, `f0061f9`, is the one that changes what the node reads (`DIVERGENCE.md` row 74). Later commits of the branch change no file under any `src/` |
 | JVM | OpenJDK 1.8.0_514, `-Xmx2G` a node |
-| Compiler | `Modulus-zkFOL/zkFOL` branch `claude/public-line` at `38cca7b`, which is zkFOL 0.7.0 with the testnet line's node-facing pieces and the contract work carried onto it. Elixir 1.18.4 on OTP 25 |
+| Compiler | `Modulus-zkFOL/zkFOL` branch `public-line` at `38cca7b`, which is zkFOL 0.7.0 with the testnet line's node-facing pieces and the contract work carried onto it. Elixir 1.18.4 on OTP 25 |
 | Verifier | `libzkfol_zinc_plus.so` built from that commit with rustc 1.91.0, release, sha256 `68a9d699fadf9aca...`. It registers as `zkfol-native:zkfol-statement-v2/zinc-plus-55bf115`, and every chain here names that id. Each node logged that the registered verifier matches `chainSettings.predicateVerifierId`. The compiler that made the proofs ran from a second checkout of the same commit, whose own build of the library has another sha256, as `bin/build-verifier.sh` says two builds do |
 
 What is different from the runs above is the line and nothing else: the rule
@@ -801,7 +801,7 @@ and the testnet was not touched.
 
 ## 17. The four runs again, with the drivers taken to the testnet
 
-Branch `claude/testnet-public-line`, 2026-12-14. `[E]` throughout. The scripts
+Branch `testnet-public-line`, 2026-12-14. `[E]` throughout. The scripts
 of sections 3, 13, 14 and 15 were changed so that they can also run against the
 testnet's configuration (`docs/testnet-run.md` 9.7): the nodes' addresses, the
 network's prefix, `TOLD=all` and the wait after a block with a proofs section
@@ -824,7 +824,7 @@ wait 30, as `vesting-e2e.sh` did. The outputs were kept outside the tree.
 
 ## 18. The four runs again, on the library of the Modulus fork
 
-Branch `claude/testnet-public-line` at `609c1e2`, 2026-12-14. `[E]` throughout.
+Branch `testnet-public-line` at `609c1e2`, 2026-12-14. `[E]` throughout.
 The four scripts in their default mode, as in section 17, on three fresh devnet
 chains made the same way, from 16:16 to 17:16 UTC. Three things changed. The
 jar is the branch's own, `modulus-node-0.0.0-635-609c1e27`, sha256

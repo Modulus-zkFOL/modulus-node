@@ -21,14 +21,16 @@ Four claims, each defended below.
    at `ergo-core/.../modifiers/mempool/ErgoTransaction.scala:138` `[S]`.
 2. **Both wire slots already carry arbitrary bytes.** A box locked by a 32-byte
    predicate commitment and an input carrying up to 65535 proof bytes both
-   round-trip through *unmodified* Ergo serialization `[E]`. The brief's hypothesis
-   survives, and more cleanly than stated.
+   round-trip through *unmodified* Ergo serialization `[E]`. The starting
+   hypothesis, that the input proof field can carry zkFOL proof bytes with
+   minimal format change, survives, and more cleanly than stated (section 2.3).
 3. **We inherit 81 registered consensus-visible validation rules**, 64 in the node
    and 17 in the engine, of which 59 are fatal and 38 are fatal and not
    soft-forkable off `[E]`.
 4. **The sigma-state jar cannot be removed, only bypassed.** Autolykos v2 and the
    block header depend on `sigma.crypto` and `sigma.data.ProveDlog` `[S]`. This is
-   the single biggest correction to the framing in the brief.
+   the single biggest correction to the assumption this survey started from
+   (section 4.1).
 
 ## 1. Call sites
 
@@ -79,9 +81,9 @@ ErgoState.execTransactions   UtxoStateReader          CandidateGenerator:995
   +-- UtxoState / DigestState block application
 ```
 
-So the brief's list maps onto exactly five entry points:
+So the script check is reached through exactly five entry points:
 
-| Brief's category | Actual entry point |
+| Category | Entry point |
 |---|---|
 | Stateful transaction validation | `ErgoState.execTransactions` (`nodeView/state/ErgoState.scala:154`) |
 | Mempool admission | `ErgoMemPool:267` via `UtxoStateReader.validateWithCost` |
@@ -116,7 +118,8 @@ time regardless of predicate complexity, which is a real change in the economics
 
 ### 1.4 Deserialization
 
-This is the one place where "bypass, do not delete" meets a structural constraint.
+This is the one place where bypassing rather than deleting meets a structural
+constraint.
 
 `ErgoBoxCandidate.serializer.parseBodyWithIndexedDigests` calls `[S]`:
 
@@ -205,11 +208,10 @@ So the proof field is a VLQ-length-prefixed opaque byte string with a hard ceili
 of **65535 bytes**, and the length prefix costs 1 byte below 128, 2 below 16384,
 3 up to 65535.
 
-### 2.3 Verdict on the brief's hypothesis
+### 2.3 Verdict on the starting hypothesis
 
-> "Verify the hypothesis that the existing input proof field can carry zkFOL proof
-> bytes with minimal format change, and state clearly whether that survives contact
-> with the source."
+The hypothesis was that the existing input proof field can carry zkFOL proof bytes
+with minimal format change.
 
 **It survives, and the required format change is zero, on both sides.**
 
@@ -388,7 +390,7 @@ Definition D, by direct count of the main trees `[S]`:
 | `NipopowAlgos.scala` | 1 |
 | **Total** | **85** |
 
-**The headline number for "what we are inheriting and maintaining" is 81 registered
+**The headline number for what this fork inherits and maintains is 81 registered
 consensus-visible validation rules, 59 of them fatal, 38 of them fatal and not
 soft-forkable off** `[E]`.
 
@@ -411,10 +413,10 @@ rule. Forking Ergo means owning the other eighty.
 
 ## 4. Blast radius
 
-### 4.1 The correction to the brief's framing
+### 4.1 Correcting the starting assumption
 
-> "the script engine largely lives here and is consumed by the node as a library
-> dependency"
+The starting assumption was that the script engine largely lives in
+`sigmastate-interpreter` and is consumed by the node as a library dependency.
 
 True for the *evaluator*. Not true for the *jar*. The node's keep-list modules
 depend on non-script parts of sigma-state `[S]`:
@@ -432,10 +434,9 @@ mean the miner's identity is literally a sigma proposition `[S]`.
 
 **Conclusion `[A]`:** removing the `sigma-state` dependency is not on the table for
 this project. The realistic goal is to stop *evaluating* ErgoTree on the validation
-path while keeping the library for crypto, collections, and serialization. That is
-also exactly what the brief asks for operationally ("bypass rather than delete"),
-so the plan does not change, only the expectation of what a clean end state looks
-like.
+path while keeping the library for crypto, collections, and serialization. The plan
+was already to bypass rather than delete, so it does not change, only the
+expectation of what a clean end state looks like.
 
 `build.sbt` already provides the lever if we later need a modified engine build:
 `SIGMASTATE_VERSION` overrides the dependency pin `[S]`.
@@ -491,7 +492,7 @@ Each item confirmed separable from script evaluation, or flagged where it is not
 ### 5.1 The storage rent finding, expanded
 
 Replacing `ErgoInterpreter.verify` wholesale would silently delete storage rent, a
-consensus rule the brief explicitly says to keep. It must be preserved deliberately.
+consensus rule on the keep list. It must be preserved deliberately.
 
 The same code is also the best news in this document: **Ergo already has a
 non-ErgoTree admission path discriminated by an empty proof plus a context extension

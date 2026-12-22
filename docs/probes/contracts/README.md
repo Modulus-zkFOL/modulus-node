@@ -44,7 +44,7 @@ written and wants rewriting, not deleting.
 ## Phase 3: the node's part, from the compiler's vectors
 
 `contract_vectors.py` reads the file `analysis/contract_vectors.exs` writes in
-the zkFOL repository (branch `claude/contract-spend`), and for each spend does
+the zkFOL repository (branch `contract-spend`), and for each spend does
 what a node will: recompute the commitment from the rule and the descriptor,
 assemble the statement from the rule and the facts, inflate the proof and call
 `zkfol_verify` through the C ABI. Then it moves every fact by one, one at a
@@ -152,7 +152,7 @@ python3 docs/probes/contracts/mutants.py N
 ```
 
 The vectors `signed-whole` and `signed-register` come from
-`analysis/contract_vectors.exs` on zkFOL branch `claude/contract-signed`, with
+`analysis/contract_vectors.exs` on zkFOL branch `contract-signed`, with
 the five before them unchanged. The devnet run is `devnet/signed-e2e.sh`, with
 `devnet/owned.exs` as the compiler's half, described in
 `docs/contracts-devnet-run.md` section 14.
@@ -230,7 +230,7 @@ compiler's half, described in `docs/contracts-devnet-run.md` section 15.
 ## Phase P: the public compiler line
 
 From this phase the vectors in this tree are written by zkFOL
-`claude/public-line`, which is 0.7.0, and the library is the one that branch
+`public-line`, which is 0.7.0, and the library is the one that branch
 builds: `LIB` below is its `libzkfol_zinc_plus.so`, id
 `zkfol-statement-v2/zinc-plus-55bf115`. Sections above that name the testnet
 line's checkout ran there. The scripts that take a checkout run on either line.

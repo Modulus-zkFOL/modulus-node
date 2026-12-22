@@ -97,7 +97,7 @@ third prefix makes every decode throw a `MatchError` inside a `Try`, silently
 turning into a parse failure. Note this is already true of upstream
 `NetworkType.DevNet`, which declares `addressPrefix = 32` while `devnet.conf`
 overrides it back to 16. Fixing it means touching the encoder, which is a
-serialization-adjacent change and needs sign-off.
+serialization-adjacent change and a decision of its own.
 
 ## 4. The stub verifier and its vectors
 
@@ -295,7 +295,7 @@ two nodes is the verifier behind the `PredicateVerifier` seam.
 
 ### 6.6 What this run demonstrates
 
-| Requirement | Result |
+| Claim | Result |
 |---|---|
 | Three node local devnet producing blocks | node1 mining, nodes 2 and 3 following over P2P |
 | Box locked by a predicate commitment | `0822bc01...` in the UTXO set at height 726 |

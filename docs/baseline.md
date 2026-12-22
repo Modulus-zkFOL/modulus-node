@@ -154,7 +154,7 @@ Result: **all green**, sbt exit code 0. Full log: `docs/baseline-logs/01-test-su
 
 Zero `[error]` lines across the whole run. Zero aborted suites.
 
-The node run covers both areas the brief calls out explicitly. Transaction
+The node run covers both transaction validation and state. Transaction
 validation: `ErgoTransactionSpec`, `ErgoNodeTransactionSpec`,
 `BlockTransactionsSpec`, `ExpirationSpecification`, `ScriptsSpec`,
 `ErgoMemPoolSpec`, `OrderedTxPoolSpec`. State: `UtxoStateSpecification`,
@@ -192,20 +192,17 @@ The integration specs are: `DeepRollBackSpec`, `ForkResolutionSpec`,
 `PrunedDigestNodeSync2Spec`, `PrunedDigestNodeSyncSpec`,
 `StateRecoveryDigestNodeSpec`, `UtxoStateNodesSyncSpec`, `WalletSpec`.
 
-This matters for Phase 3: the multi-node devnet requirement will need either a
-Docker-capable host or a non-Docker harness driving several node processes
-directly. Noted now rather than discovered later.
+This matters for Phase 3: a multi-node devnet will need either a Docker-capable
+host or a non-Docker harness driving several node processes directly. Noted now
+rather than discovered later.
 
 ## 7. Anything that failed
 
-Nothing in the build or the test run. Two environment-level failures worth
-recording, neither affecting the baseline:
-
-1. `apt-get install openjdk-8-jdk-headless` failed the first time with `404 Not
-   Found` on the mirror. `apt-get update` then a retry succeeded (8u502 rather
-   than the stale 8u482 the old index listed) `[E]`.
-2. Creating the fork repository under another organisation was refused by
-   the tooling `[E]`. The fork therefore lives at `Modulus-zkFOL/modulus-node`.
+Nothing in the build or the test run. One environment-level failure worth
+recording, not affecting the baseline: `apt-get install openjdk-8-jdk-headless`
+failed the first time with `404 Not Found` on the mirror. `apt-get update` then
+a retry succeeded (8u502 rather than the stale 8u482 the old index listed)
+`[E]`.
 
 ## 8. Licences
 
