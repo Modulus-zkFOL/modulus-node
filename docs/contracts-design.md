@@ -42,7 +42,9 @@ Pinned commits this was written against:
 
 - node: `Modulus-zkFOL/modulus-node` `269376e`
 - compiler, testnet line: `Modulus-zkFOL/zkFOL` `1f710154` (0.5.0 plus the
-  node-facing verifier, Zinc+ `66776a3`)
+  node-facing verifier, Zinc+ `66776a3`). That repository is now called
+  `Modulus-zkFOL/zkFOL-Plus`, and every commit of it named here is in its
+  history
 - compiler, public line: `zkFOL/zkfol` tag `v0.7.0` `b7800687` (Zinc+ `55bf115`)
 - backend: `mariari/zinc-plus`, both pins above
 - from phase P, the compiler the vectors here come from: `Modulus-zkFOL/zkFOL`
@@ -122,7 +124,11 @@ Three more things, found while checking:
   A guard on ERG amounts derives and then fails in the prover with
   `Lookup(FinalEvaluationMismatch)` once the difference passes 2^32 nanoERG,
   about 4.29 ERG `[E]`. Amount comparisons must be written with explicit
-  32-bit limbs (section 7).
+  32-bit limbs (section 7). Since 2026-12-22 zkFOL Plus, the new name of the
+  compiler, compares any two numbers up to 2^62 apart, so a rule compiled there
+  can write `a >= b` on amounts directly. The testnet's pinned compiler,
+  `c3df89a`, still has the 32-bit guard. A rule with a comparison has another
+  commitment under each, so a box is locked and opened with the same one.
 - **The current height cannot be a context fact.** A proof is fixed bytes. If
   the exact inclusion height were a public input, a transaction would be valid
   in one block only. Section 3.3 gives the way round it, which needs no new
@@ -388,7 +394,8 @@ Built in phase 4 as `ModulusInterpreter.verifyContract` over
 
 1. Read variables 0 and 1. Check the commitment over them. Refuse on mismatch.
 2. Parse the descriptor (section 3.4). Refuse if malformed.
-3. Read the fixed-offset rule header: magic `ZKFS`, version 1, `num_vars`,
+3. Read the fixed-offset rule header: magic `ZKFS`, version 1 or 2
+   (`DIVERGENCE.md` row 74), `num_vars`,
    `num_public`, width. Refuse unless the width is i64, `num_vars` is 1 to 32
    (the verifier's own bound `[S]`), and `num_public` equals the entry count,
    which makes it 1 to 255. These are four reads at fixed offsets, not a parse

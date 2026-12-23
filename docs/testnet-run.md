@@ -65,11 +65,12 @@ picks at run time `[E]`. Where it cannot be loaded, the node says
 spend, and the way out is to build the library on that system, below. With the
 two files in hand, go to section 3.
 
-**Building them yourself** needs Java 8, sbt and a Rust toolchain. The Rust
-compiler version is pinned inside the zkFOL tree by
-`native/zkfol_zinc_plus/rust-toolchain.toml`; do not override it. The zkFOL
-commit of the release is `c3df89abb745c3e08652a45d16c76c9062b18cde`, and the
-node's is the tag.
+**Building them yourself** needs Java 8, sbt and a Rust toolchain. The verifier
+is built from zkFOL, whose repository is now called zkFOL Plus:
+https://github.com/Modulus-zkFOL/zkFOL-Plus. Clone it and check out the commit
+of the release, `c3df89abb745c3e08652a45d16c76c9062b18cde`. The node's commit is
+the tag. The Rust compiler version is pinned inside the zkFOL tree by
+`native/zkfol_zinc_plus/rust-toolchain.toml`; do not override it.
 
 ```sh
 # 1. the verifier. Needs a zkFOL checkout; prints the id and the SHA-256.
