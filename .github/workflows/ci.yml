@@ -140,12 +140,12 @@ jobs:
   # usually means "the runner was slow" is a red mark people stop reading, and this
   # repository has already lost 98 tests for six commits to nobody watching.
   #
-  # This wants to be nightly and is not, because GitHub runs `schedule` only from
-  # a repository's default branch and this one's is `upstream-master`, the pristine
-  # fork mirror. A workflow living only on `main` is invisible to GitHub: tried as
-  # a separate `integration.yml` and dispatching it answered 404. Moving the
-  # default branch to `main` is a repository setting and would make a nightly
-  # possible; until then this runs when a person asks for it.
+  # This wants to be nightly and is not. GitHub runs `schedule` only from a
+  # repository's default branch, which was `upstream-master`, the pristine fork
+  # mirror, when this was decided. A workflow living only on `main` was invisible
+  # to GitHub: tried as a separate `integration.yml`, dispatching it answered 404.
+  # `main` has been the default branch since 2026-12-14, so a nightly is possible
+  # now. None is set up, and this runs when a person asks for it.
   #
   # docs/review-guide.md, "Judgement calls worth second-guessing", has the cost of
   # this and how to reverse it.

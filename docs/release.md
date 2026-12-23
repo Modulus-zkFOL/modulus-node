@@ -21,7 +21,7 @@ nothing. `docs/testnet-run.md` section 8 records the runs with the numbers.
 ## What this is not
 
 - **Not fully audited.** An independent audit is in progress and isn't finished
-  yet. `docs/review-guide.md` names the five files where a wrong line changes
+  yet. `docs/review-guide.md` names the files where a wrong line changes
   whether a spend is valid, and lists six things this work got wrong, so a
   reviewer knows where to push.
 - **Not a mainnet.** There is no genesis distribution, `foundersInitialReward` is

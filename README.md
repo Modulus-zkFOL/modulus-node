@@ -5,6 +5,12 @@ state transitions are admitted by a zkFOL proof rather than by a script. The
 proofs are Zinc+ proofs: succinct, and not zero knowledge. A proof can reveal
 part of its witness (`docs/outstanding-actions.md` item 15).
 
+Predicates are written and proved with
+[zkFOL Plus](https://github.com/Modulus-zkFOL/zkFOL-Plus), which the documents
+here call zkFOL because most were written before it took that name. zkFOL Plus
+also has provers over prime and binary fields, some with private proofs. This
+node verifies Zinc+ proofs only.
+
 Modulus is a fork of the [Ergo](https://ergoplatform.org/) reference client. It
 keeps everything Ergo ships that has nothing to do with scripting: Autolykos v2
 proof of work, the peer to peer layer, AVL+ authenticated state, data inputs,
@@ -30,7 +36,7 @@ it is where ErgoScript stops being consulted.
 - **`docs/ergo-surgery-map.md`** is the survey the work was planned from.
 - **`docs/verifier-boundary.md`** is the contract the proof verifier answers to.
 - **`docs/outstanding-actions.md`** is what is left.
-- **`docs/review-guide.md`** is the five files where a mistake changes whether a
+- **`docs/review-guide.md`** lists the files where a mistake changes whether a
   spend is valid, and six mistakes this work has already made.
 - **`docs/contracts-design.md`** is the design of box contracts, and
   **`docs/contracts-devnet-run.md`** is what was run of them.
@@ -43,20 +49,23 @@ it is where ErgoScript stops being consulted.
 
 A predicate is proved over a trace, and the proof has to reach the node inside a
 transaction. Both ends are bounded, and the numbers below are measured rather
-than estimated: zkFOL `analysis/PROOF_SIZE.md` section 2c has the method and the
-full table.
+than estimated: zkFOL `analysis/PROOF_SIZE.md` has the method in section 2c, and
+in section 2d the figures for zkFOL 0.7.0, the version behind the testnet's
+second chain. The figures here are from 2d, measured on 2026-12-12 and 13.
 
-- **A derivation of about 512 steps is the practical ceiling** at eight committed
-  columns. Ergo's spending proof field holds 65535 bytes. A 512 row trace proves
-  to 130900 bytes, which deflates to 58413 and fits with 7122 to spare; 1024 rows
-  proves to 148501, deflates to 74546, and is 9011 over. There is nothing between
-  them to try, because the trace height is a power of two.
+- **A trace of 512 rows is the practical ceiling** for a register recurrence
+  taken modulo a number, which commits 25 columns. Ergo's spending proof field
+  holds 65535 bytes. A recurrence of 256 steps, on 512 rows, proves to 129138
+  bytes, which deflates to 62542 and fits with 2993 to spare. One of 512 steps
+  needs 1024 rows, proves to 171163, deflates to 85404, and is 19869 over. A
+  length between the two has to be measured.
 - **Rows are not the only axis.** The doubled `fibonacci` kernel is sixteen rows
-  and thirty-eight columns and already costs 54546 deflated, so a wide shallow
-  predicate reaches the ceiling as fast as a narrow deep one.
-- **Compression is not a lever you can count on.** It runs from 8.5x on an eight
-  row trace to 1.86x on a 2048 row one, because a shallow trace opens the same
-  codeword positions repeatedly and a deep one does not.
+  and 71 columns and already costs 50742 deflated, so a wide shallow predicate
+  can come near the ceiling as a narrow deep one does.
+- **Compression is not a lever you can count on.** Over these predicates it runs
+  from about 3.7x on an eight row `hop` trace to about 1.7x on a 2048 row
+  recurrence, because a shallow trace opens the same codeword positions repeatedly
+  and a deep one does not.
 - **A claim has to be public to mean anything.** Two witnesses of one predicate at
   one trace length emit byte identical specs: `hop(5)` and `hop(16)` differ only
   in a committed cell. A box pinned to the spec alone is opened by either. Naming
@@ -76,8 +85,9 @@ A box can also be locked by a contract: proposition versions `0x04` and `0x05`
 commit to a rule and to a descriptor of the facts the rule reads, and the node
 assembles the statement the proof must open from the spending transaction
 itself, so a rule can depend on the height, on what the transaction pays, and
-on who signed it. Vesting, ownership, signed payments and escrow have run end
-to end on a devnet, refusals included. A chain reads contracts from the height
+on who signed it. Ownership, signed payments and escrow have run end to end
+on the testnet's configuration (`docs/testnet-run.md` 9.7 and 9.9), and vesting
+on a devnet, refusals included. A chain reads contracts from the height
 it names in `contractsFromHeight` and not before; the testnet's second chain
 names 1. `docs/contracts-design.md` is the design and its decisions,
 `docs/contracts-devnet-run.md` the runs, and `DIVERGENCE.md` rows 62 to 77

@@ -49,7 +49,7 @@ for (name, ver), (lic, repo) in sorted(want.items()):
     if not files:
         files = licence_files(os.path.join(extra, name.split("_")[0]))
     if name == "zkfol_zinc_plus":
-        lic, repo = "MIT", "https://github.com/Modulus-zkFOL/zkFOL"
+        lic, repo = "MIT", "https://github.com/Modulus-zkFOL/zkFOL-Plus"
     if not files:
         missing.append(name)
     rows.append((name, ver, lic, repo))

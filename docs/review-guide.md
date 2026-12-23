@@ -5,12 +5,28 @@ For anyone else reviewing it, reading more of the tree is not what helps most: t
 useful thing is to read the small part where a mistake changes whether a spend is
 valid.
 
-Five files decide that, in the sense that a wrong line in one of them changes
-whether a transaction is accepted. They are the five `ModulusInterpreter.verify`
-consults, in the order it consults them, plus the Rust the fifth is a bridge to,
-listed as 5b because it is in the other repository and in another language rather
-than because it matters less. Everything else either fails loudly or is
-measurement.
+Five files decide that for a predicate spend, in the sense that a wrong line in
+one of them changes whether a transaction is accepted. They are the five
+`ModulusInterpreter.verify` consults, in the order it consults them, plus the
+Rust the fifth is a bridge to, listed as 5b because it is in the compiler's
+repository and in another language rather than because it matters less. That
+repository, called zkFOL below, is now
+[zkFOL Plus](https://github.com/Modulus-zkFOL/zkFOL-Plus). Read it at the commit
+the release pins, `c3df89a`, since its `main` has moved on.
+
+A contract spend, proposition version 4 or 5, is decided by four more files as
+well: `ContractStatement.scala`, `ContextDescriptor.scala`, `ContextFacts.scala`
+and `ContractSignatures.scala`, which `ModulusInterpreter.verifyContract`
+consults. Section 4.3 of `docs/contracts-design.md` is the procedure they carry
+out. Two smaller pieces decide one too: `ChainSettings.contractsAt` says from
+which height such a box is a contract, and the constants in
+`PublicKeyProposition.scala` go into the id by which a contract names a signer's
+key (`KeyId.of`).
+
+On the testnet a box that is neither a predicate nor a contract is rule 312's to
+admit or refuse, in `ErgoTransaction.verifyInput`: `PublicKeyProposition.scala`
+admits one under a key, and `ProtocolPropositions.scala` the few the protocol
+spends itself. Everything else either fails loudly or is measurement.
 
 Two more are worth a reader's time for different reasons, and are listed after,
 rather than pretending they are on the same path.
@@ -95,9 +111,13 @@ real bug, found by running four threads at it rather than by reading it.
 
 ### `ChainSettings.scala`
 
-Not a validity decision: on chain a box is its proposition bytes, and this only
-decides how addresses parse for wallets and the API. It is here because one
-line, `addressEncoder`, was wrong in a way nobody noticed for a whole phase: the widened encoder was installed on
+This file is here for one line, `addressEncoder`, which is not a validity
+decision: on chain a box is its proposition bytes, and the encoder only decides
+how addresses parse for wallets and the API. The activation heights in the same
+file are validity decisions: `contractsAt` says from which height a contract box
+is read as one, and `predicateOnlyFromHeight` from which height rule 312 applies.
+The encoder was wrong in a way nobody noticed for a whole phase: the widened
+encoder was installed on
 `ErgoSettings` alone while nine other sites built their own, and the claim that
 one site covered the node sat in a docstring being false. It is now the only
 construction site.
@@ -194,15 +214,13 @@ six commits to nobody watching, which is the failure this is meant to avoid
 repeating.
 
 **It should be nightly and is not.** GitHub runs `schedule` triggers only from a
-repository's default branch, and this repository's default branch is
-`upstream-master`, the pristine fork mirror, not `main`. A workflow file that
-exists only on `main` is invisible to GitHub: I tried it as a separate
-`integration.yml`, and asking the API to dispatch it answered 404. Gating the job
-inside `ci.yml` works because `ci.yml` does exist on the default branch, so it is
-registered, and a dispatch against `main` reads `main`'s copy of it. Moving the
-default branch to `main` is a repository setting, it would make a nightly
-possible, and it would also stop the repository's front page showing upstream
-Ergo rather than Modulus. It is in the launch checklist.
+repository's default branch. When this was decided, that branch was
+`upstream-master`, the pristine fork mirror, and a workflow file that existed
+only on `main` was invisible to GitHub: a separate `integration.yml` was tried,
+and asking the API to dispatch it answered 404. Gating the job inside `ci.yml`
+worked because `ci.yml` was on the default branch as well. `main` has been the
+default branch since 2026-12-14 (`docs/outstanding-actions.md` 1b, item 8), so a
+nightly is possible now. None is set up.
 
 **What it costs, and why it might be reversed.** Those are the only tests that
 start separate nodes and make them talk over a real network. Everything else runs
